@@ -30,6 +30,7 @@
 #include "alarm.h"
 #include "tz.h"
 #include "tfn/theme.h"
+#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "haptic.h"
 // the path of the parents fits in the circle at R_UP_BASE
 static bool r_up_fits(const char *s)
@@ -293,6 +294,9 @@ void men_round_update(int64_t now, float dt)
 static uint8_t s_rta[3] = {40, 60, 140};  // the colour of the sky now (round_render)
 static uint16_t r_bg(int y)
 {
+    if (theme_glass()) {
+        return theme_role(THEME_R_BG);  // (AMOLED NERO: true black)
+    }
     int k = abs(y - R_CY) * 255 / gfx_h;
     return rgb((uint8_t)((s_rta[0] * (255 - k) / 255) / 4 + 6), (uint8_t)((s_rta[1] * (255 - k) / 255) / 4 + 8),
                (uint8_t)((s_rta[2] * (255 - k) / 255) / 3 + 22));
@@ -318,7 +322,7 @@ static void r_corners(int x, int y, int s, int r, uint16_t c)
 static void r_tile(int i, int x, int y, int s, bool sel, int64_t now)
 {
     const int rr = s / 6;  // the radius of the corners
-    if (sel) {
+    if (sel && !theme_glass()) {
         // the glow and the ring of the selected tile (the corners of the tile get the colour of the ring)
         // (only the bands out of the tile: the tile covers the middle; the full boxes cost 25 ms a frame)
         ui_rrect_band(x - 12, y - 12, s + 24, s + 24, rr + 12, THEME_MENU_ROUND_ACCENT, 40, 12);
@@ -353,6 +357,16 @@ static void r_tile(int i, int x, int y, int s, bool sel, int64_t now)
     if (!sel) {
         gfx_darken_rect(x, y, s, s, 1);
     }
+    if (theme_glass()) {
+        // AMOLED NERO: round corners on black, then a thin gold edge with a soft gold glow (the selected card)
+        r_corners(x, y, s, rr, 0);
+        if (sel) {
+            theme_glass_ring(x, y, s, s, rr, 12, THEME_MENU_ROUND_ACCENT, 26);
+            theme_glass_ring(x, y, s, s, rr, 6, THEME_MENU_ROUND_ACCENT, 40);
+            theme_glass_ring(x, y, s, s, rr, 3, THEME_MENU_ROUND_ACCENT, 255);
+        }
+        return;
+    }
     r_corners(x, y, s, rr, sel ? THEME_MENU_ROUND_ACCENT : 0);
 }
 
@@ -360,6 +374,13 @@ static const char *r_name(int i)
 {
     const item_t *it = &men_items[i];
     return it->kind == IT_APP ? it->app->name : it->kind == IT_BACK ? "BACK" : men_gname(it->cat);
+}
+
+// AMOLED NERO: the sky is true black (the pixels are off), with the thin glass edge of the circle
+static void r_glass_sky(void)
+{
+    gfx_fill(theme_role(THEME_R_BG));
+    ui_ring(gfx_w / 2, gfx_h / 2, gfx_w / 2 - 2, 1, theme_role(THEME_R_STROKE), 255);
 }
 
 void men_round_render(int64_t now)
@@ -371,7 +392,10 @@ void men_round_render(int64_t now)
         men_cat_colors(men_gstyle(men_level), ta, tb);
     }
     memcpy(s_rta, ta, 3);
-    for (int y = 0; y < gfx_h; y += 4) {
+    if (theme_glass()) {
+        r_glass_sky();
+    }
+    for (int y = 0; !theme_glass() && y < gfx_h; y += 4) {
         int k = abs(y - R_CY) * 255 / gfx_h;
         uint8_t r = (uint8_t)((ta[0] * (255 - k) / 255) / 4 + 6), g = (uint8_t)((ta[1] * (255 - k) / 255) / 4 + 8),
                 b = (uint8_t)((ta[2] * (255 - k) / 255) / 3 + 22);
@@ -384,7 +408,7 @@ void men_round_render(int64_t now)
             gfx_fill_rect(cx - hw, y, 2 * hw, 4, rgb(r, g, b));
         }
     }
-    for (int i = 0; i < N_STARS; i++) {
+    for (int i = 0; !theme_glass() && i < N_STARS; i++) {
         int sx = (int)(men_stars[i].x - now * men_stars[i].speed / 60 - men_rpos * men_stars[i].speed * 12) % gfx_w;
         int sy = men_stars[i].y % gfx_h;
         if (sx < 0) {
@@ -394,7 +418,9 @@ void men_round_render(int64_t now)
         gfx_fill_rect(sx, sy, men_stars[i].speed > 2 ? 2 : 1, 1, rgb(v, v, v + 40 > 255 ? 255 : v + 40));
     }
     // the rim: a thin ring in the group colour
-    gfx_ring(cx, cy, gfx_w / 2, gfx_w / 2 - 3, rgb(ta[0] / 2 + 40, ta[1] / 2 + 40, ta[2] / 2 + 60));
+    if (!theme_glass()) {
+        gfx_ring(cx, cy, gfx_w / 2, gfx_w / 2 - 3, rgb(ta[0] / 2 + 40, ta[1] / 2 + 40, ta[2] / 2 + 60));
+    }
 
     // the top, like a watch face: the battery and the WiFi, the time (big), the title (the level; in a group in a group,
     // the path of its parents before it)
@@ -423,9 +449,9 @@ void men_round_render(int64_t now)
             snprintf(s_rclock, sizeof s_rclock, "%02d:%02d", m / 60, m % 60);
         }
     }
-    ui_text_c(&KF_TITLE, cx, R_TIME_Y, s_rclock, THEME_MENU_ROUND_TEXT);
+    ui_text_c(theme_kf_num(&KF_TITLE), cx, R_TIME_Y, s_rclock, THEME_MENU_ROUND_TEXT);
     ui_text_c(&KF_LABEL, cx, R_TITLE_Y, ui_text_w(&KF_LABEL, line) <= RS(230) ? line : title,
-              rgb(ta[0] / 2 + 125, ta[1] / 2 + 125, ta[2] / 2 + 125));
+              theme_glass() ? THEME_MENU_ROUND_TEXT_SOFT : rgb(ta[0] / 2 + 125, ta[1] / 2 + 125, ta[2] / 2 + 125));
 
     // the tiles: the far ones first
     int order[N_CAP + G_MAX + 4], n = 0;

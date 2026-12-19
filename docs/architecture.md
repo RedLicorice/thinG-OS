@@ -85,7 +85,12 @@ header in `main/` with the same name (for example `main/gfx.h`) is the view of t
 and adds the names that only the OS uses.
 
 The CI check `tests/style/check_api.py` stops an app or a lib that includes a header of `main/` that is not public.
-The colours of the system screens have names in `main/tfn/theme.h`.
+The colours of the system screens have names in `main/tfn/theme.h`. With `CONFIG_TFN_THEMES` (the AMOLED-1.75C) the
+system changes its look at run time: `main/theme.c` keeps the active theme (SETUP > THEME, the store key `theme`), and
+a name written `THEME_V(classic, ROLE)` takes the colour of the role of that theme. The palette of AMOLED NERO comes
+from the colour tokens of Minerva (`third_party/minerva_theme/palette.json`, copied by `main/theme_gen.py --sync`;
+the build makes the C table from the copy). Its faces (Lato, JetBrains Mono) are in `main/theme_font.inc`
+(`main/theme_fonts.py`). A system screen includes `main/theme_text.h` to draw its text in the face of the theme.
 
 ### 1.5 libs/ and apps/
 

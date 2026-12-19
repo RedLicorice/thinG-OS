@@ -10,7 +10,7 @@
 // The parts: app_settings_wifi.c (the WiFi and QR pages), app_settings_draw.c (the drawing of the list).
 
 #include "app_settings_priv.h"
-#include "tfn/theme.h"
+#include "theme.h"
 
 // the rows that this board shows (R_*), from the top
 uint8_t set_rows[N_ROWS];
@@ -91,6 +91,10 @@ static int ctrl_right(int r)
 #endif
     case R_LANG:
         return CTRL_LANG;
+#if CONFIG_TFN_THEMES
+    case R_THEME:
+        return CTRL_THEME;
+#endif
     case R_DEV:
         return CTRL_DEV;
     case R_MOVE:
@@ -287,6 +291,29 @@ static void dev_answer(int a)
     }
 }
 
+// the colours of the pages (the theme now)
+static void set_colours(void)
+{
+    set_c_text = THEME_SETUP_TEXT;
+    set_c_dim = THEME_SETUP_TEXT_DIM;
+    set_c_box = THEME_SETUP_BOX;
+    set_c_box_on = THEME_SETUP_BOX_ON;
+    set_c_accent = THEME_SETUP_ACCENT;
+    set_c_card = THEME_SETUP_CARD;
+    set_c_card2 = THEME_SETUP_CARD2;
+    set_c_line = THEME_SETUP_LINE;
+}
+
+#if CONFIG_TFN_THEMES
+// THEME: the next theme, at once (the colours of SETUP too)
+static void do_ctrl_theme(void)
+{
+    theme_set((theme_id_t)((theme_id() + 1) % THEME_N));
+    set_colours();
+    sfx_ui(SFX_CLICK);
+}
+#endif
+
 // DEVELOPER MODE (on / off), or ADMIN ACCESS of a protected build (lock, or the keyboard for the web password). ON is a
 // consent (an app with no signature runs native code with each permission class of its own manifest): a question, and
 // only a tap by a finger on the panel turns it on (the rule of input.h; a tap of the web or of the console does not).
@@ -463,6 +490,11 @@ static void do_ctrl(int c)
         settings_lang_all_set(settings_lang_all() == 0 ? 1 : 0);
         sfx_ui(SFX_CLICK);
         break;
+#if CONFIG_TFN_THEMES
+    case CTRL_THEME:
+        do_ctrl_theme();
+        break;
+#endif
     case CTRL_MOVE:  // WAKE ON MOVE (main.c check_motion): OFF = only a touch or a key lights the screen
         store_set("wake_mv", store_get("wake_mv", 1) ? 0 : 1);
         sfx_ui(SFX_CLICK);
@@ -627,14 +659,7 @@ static void list_input(const input_event_t *ev)
 
 static void set_init(void)
 {
-    set_c_text = THEME_SETUP_TEXT;
-    set_c_dim = THEME_SETUP_TEXT_DIM;
-    set_c_box = THEME_SETUP_BOX;
-    set_c_box_on = THEME_SETUP_BOX_ON;
-    set_c_accent = THEME_SETUP_ACCENT;
-    set_c_card = THEME_SETUP_CARD;
-    set_c_card2 = THEME_SETUP_CARD2;
-    set_c_line = THEME_SETUP_LINE;
+    set_colours();
     // with no IMU, AUTO ROTATE and the TILT TEST have no use
     bool imu = (app_board_caps() & APP_NEEDS_IMU) != 0;
     set_nrows = 0;

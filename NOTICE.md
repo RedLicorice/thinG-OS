@@ -256,6 +256,25 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 - **Licence:** the [SIL Open Font License 1.1](docs/licenses/JetBrainsMono-OFL.txt). The glyph data is under the same
   licence.
 
+## The faces of the theme AMOLED NERO
+
+- **File:** `main/theme_font.inc` (the glyph bitmaps, made by `main/theme_fonts.py` from the font files Lato 2.015
+  and JetBrains Mono 2.304; the font files are not in the repo).
+- **Source:** [Lato](https://www.latofonts.com), Copyright 2010-2015 by tyPoland Lukasz Dziedzic, with the Reserved
+  Font Name "Lato"; [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Copyright 2020 The JetBrains Mono
+  Project Authors.
+- **Licence:** the SIL Open Font License 1.1 ([Lato](docs/licenses/Lato-OFL.txt),
+  [JetBrains Mono](docs/licenses/JetBrainsMono-OFL.txt)). The glyph data in `main/theme_font.inc` is under the same
+  licence.
+
+## The colour tokens of Minerva
+
+- **File:** `third_party/minerva_theme/palette.json` (a copy, byte for byte, of `tools/theme/palette.json` of the
+  Minerva project; `third_party/minerva_theme/README.md` tells its commit). `main/theme_gen.py` makes the palette of
+  the theme AMOLED NERO from it at build time.
+- **Source:** the Minerva project (the colour tokens of its looks), by the author of TFN OS.
+- **Licence:** the [MIT License](LICENSE) of TFN OS (the same author).
+
 ## The fonts of the menu
 
 - **Files:** the glyph bitmaps in `main/menu_font.inc` (Bungee and Rubik) and `main/keeper_font.inc` (Rubik).

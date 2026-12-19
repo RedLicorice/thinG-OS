@@ -2,6 +2,7 @@
 // sweep. The web server task only puts a request in; the app task (sysui_update) takes it.
 #include "sysui_priv.h"
 #include "tfn/theme.h"
+#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "../libs/bidi/bidi.h"
 #ifdef ESP_PLATFORM
 #include "esp_attr.h"  // (EXT_RAM_BSS_ATTR: the consent state of the question in PSRAM: the internal RAM is short)

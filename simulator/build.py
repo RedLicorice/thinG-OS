@@ -330,6 +330,9 @@ def build(apps="all", setup=False, force=False, jobs=None, quiet=False, frame="l
     (bdir / "obj").mkdir(parents=True, exist_ok=True)
     cc, cxx = compiler(setup)
     srcs, app_flags, incs, summary = app_lists(apps, bdir)
+    # the palette of the themes (main/theme.c includes it when CONFIG_TFN_THEMES is on: the AMOLED-1.75C)
+    subprocess.run([sys.executable, str(MAIN / "theme_gen.py"), "--out", str(bdir / "apps" / "theme_pal.inc")],
+                   check=True)
     real = [MAIN / f for f in REAL]
     sim_srcs = sorted((SIM / "src").glob("*.c"))
     extra = [HOST / "common" / "miniz.c"]

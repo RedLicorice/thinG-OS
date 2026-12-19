@@ -5,7 +5,23 @@
 // colour numbers; a new look of the system is a change of this file. A name is THEME_<SCREEN>_<ROLE>; its value is an
 // RGB565 colour of rgb() (tfn/gfx.h). The pictures of an app (art, icons, game drawings) keep their own colours.
 // An app can use these names too, to look like the system.
+//
+// THE THEMES (CONFIG_TFN_THEMES, main/theme.c): the system changes its look at run time. CLASSIC is the look of the
+// values below. AMOLED NERO is the glass look of Minerva on true black (third_party/minerva_theme/palette.json): a name
+// written THEME_V(classic, ROLE) takes the colour of the role THEME_R_<ROLE> of the active theme (theme_col()). With
+// the option off, THEME_V gives the classic value: each name is the same constant.
+#include <stdbool.h>
+#include <stddef.h>
 #include "gfx.h"
+#include "kfont.h"
+#include "mfont.h"
+#include "sdkconfig.h"
+
+#if CONFIG_TFN_THEMES
+#define THEME_V(classic, role) theme_col(classic, THEME_R_##role)
+#else
+#define THEME_V(classic, role) (classic)
+#endif
 
 // ------ the menu and the launcher (main.c, app_menu.c, layout.c, menu_*.c)
 // the menu of all boards: the frame, the words, the marks of an item, the message of a change
@@ -15,30 +31,30 @@
 #define THEME_MENU_SHADOW       rgb(0, 0, 0)        // the soft shadow under an item
 #define THEME_MENU_GLINT        rgb(255, 255, 255)  // the glint on the glass of the middle item
 #define THEME_MENU_FLOOR        rgb(255, 255, 255)  // the faint floor line of the room
-#define THEME_MENU_TILE_EDGE    rgb(70, 84, 130)    // the frame of a group tile
-#define THEME_MENU_TILE_PRESSED rgb(250, 215, 30)   // the frame of a group tile under the finger
-#define THEME_MENU_TILE_COUNT   rgb(255, 255, 255)  // the count of the apps on a group tile
-#define THEME_MENU_FAV          rgb(255, 214, 40)   // the star of a favorite
-#define THEME_MENU_FAV_EDGE     rgb(40, 30, 10)     // the dark edge of the star of a favorite
-#define THEME_MENU_HOLD_TRACK   rgb(30, 30, 50)     // the hold bar under an item: its track
-#define THEME_MENU_HOLD_FILL    rgb(250, 215, 30)   // the hold bar under an item: the part that fills
-#define THEME_MENU_PILL         rgb(255, 207, 90)   // the NEW pill and the NEW mark
-#define THEME_MENU_PILL_TEXT    rgb(26, 18, 6)      // the words on the NEW pill
-#define THEME_MENU_POP_EDGE     rgb(255, 207, 90)   // the message of a change: its edge
-#define THEME_MENU_POP_BG       rgb(24, 22, 52)     // the message of a change: its box
-#define THEME_MENU_POP_TEXT     rgb(255, 238, 160)  // the message of a change: its words
+#define THEME_MENU_TILE_EDGE    THEME_V(rgb(70, 84, 130), STROKE)  // the frame of a group tile
+#define THEME_MENU_TILE_PRESSED THEME_V(rgb(250, 215, 30), GOLD)   // the frame of a group tile under the finger
+#define THEME_MENU_TILE_COUNT   THEME_V(rgb(255, 255, 255), TEXT)  // the count of the apps on a group tile
+#define THEME_MENU_FAV          THEME_V(rgb(255, 214, 40), GOLD)   // the star of a favorite
+#define THEME_MENU_FAV_EDGE     THEME_V(rgb(40, 30, 10), BG)       // the dark edge of the star of a favorite
+#define THEME_MENU_HOLD_TRACK   THEME_V(rgb(30, 30, 50), TRACK)    // the hold bar under an item: its track
+#define THEME_MENU_HOLD_FILL    THEME_V(rgb(250, 215, 30), GOLD)   // the hold bar under an item: the part that fills
+#define THEME_MENU_PILL         rgb(255, 207, 90)                  // the NEW pill and the NEW mark
+#define THEME_MENU_PILL_TEXT    rgb(26, 18, 6)                     // the words on the NEW pill
+#define THEME_MENU_POP_EDGE     THEME_V(rgb(255, 207, 90), GOLD_EDGE)  // the message of a change: its edge
+#define THEME_MENU_POP_BG       THEME_V(rgb(24, 22, 52), FLOAT)        // the message of a change: its box
+#define THEME_MENU_POP_TEXT     rgb(255, 238, 160)                     // the message of a change: its words
 // the status: the WiFi signal, the battery, the badge of the unread notices
-#define THEME_MENU_WIFI_ON    rgb(200, 205, 225)  // a bar of the WiFi signal that is lit
-#define THEME_MENU_WIFI_OFF   rgb(60, 66, 100)    // a bar of the WiFi signal that is not lit
-#define THEME_MENU_BAT_EDGE   rgb(200, 205, 225)  // the edge of the battery and its percent
-#define THEME_MENU_BAT_PLATE  rgb(8, 10, 28)      // the dark plate under the battery
-#define THEME_MENU_BAT_OK     rgb(90, 220, 110)   // the battery level: more than 40 percent
-#define THEME_MENU_BAT_WARN   rgb(250, 200, 40)   // the battery level: 16 to 40 percent
-#define THEME_MENU_BAT_LOW    rgb(240, 70, 60)    // the battery level: 15 percent or less
-#define THEME_MENU_BAT_BOLT   rgb(255, 240, 120)  // the bolt on the battery while it charges
-#define THEME_MENU_BADGE_EDGE rgb(16, 20, 32)     // the badge of the unread notices: its dark edge
-#define THEME_MENU_BADGE_BG   rgb(226, 70, 59)    // the badge of the unread notices: the red pill
-#define THEME_MENU_BADGE_TEXT rgb(255, 255, 255)  // the badge of the unread notices: the count
+#define THEME_MENU_WIFI_ON    THEME_V(rgb(200, 205, 225), TEXT)      // a bar of the WiFi signal that is lit
+#define THEME_MENU_WIFI_OFF   THEME_V(rgb(60, 66, 100), STROKE)      // a bar of the WiFi signal that is not lit
+#define THEME_MENU_BAT_EDGE   THEME_V(rgb(200, 205, 225), TEXT)      // the edge of the battery and its percent
+#define THEME_MENU_BAT_PLATE  THEME_V(rgb(8, 10, 28), BG)            // the dark plate under the battery
+#define THEME_MENU_BAT_OK     THEME_V(rgb(90, 220, 110), OK)         // the battery level: more than 40 percent
+#define THEME_MENU_BAT_WARN   THEME_V(rgb(250, 200, 40), WARN)       // the battery level: 16 to 40 percent
+#define THEME_MENU_BAT_LOW    THEME_V(rgb(240, 70, 60), BAD)         // the battery level: 15 percent or less
+#define THEME_MENU_BAT_BOLT   THEME_V(rgb(255, 240, 120), GOLD_HI)   // the bolt on the battery while it charges
+#define THEME_MENU_BADGE_EDGE THEME_V(rgb(16, 20, 32), BG)           // the badge of the unread notices: its dark edge
+#define THEME_MENU_BADGE_BG   THEME_V(rgb(226, 70, 59), BAD)         // the badge of the unread notices: the red pill
+#define THEME_MENU_BADGE_TEXT THEME_V(rgb(255, 255, 255), ON_SOLID)  // the badge of the unread notices: the count
 // EDIT HOME and the sheet of an item (menu_home_draw.c)
 #define THEME_MENU_HM_BTN          rgb(64, 62, 110)    // a button
 #define THEME_MENU_HM_BTN_HOT      rgb(120, 120, 190)  // a button under the finger
@@ -61,14 +77,15 @@
 #define THEME_MENU_HM_HINT         rgb(255, 214, 40)   // the words EDIT HOME and TAP A PLACE
 #define THEME_MENU_HM_TEXT_SOFT    rgb(210, 210, 225)  // the level and the page of EDIT HOME
 // the round menu (menu_round.c)
-#define THEME_MENU_ROUND_ACCENT    rgb(250, 215, 30)   // the ring of the selected tile, the place dot, the message edge
-#define THEME_MENU_ROUND_TEXT      rgb(240, 244, 255)  // the time, the name of the selected item
-#define THEME_MENU_ROUND_TEXT_SOFT rgb(170, 180, 220)  // where BACK goes
-#define THEME_MENU_ROUND_EMPTY     rgb(235, 240, 255)  // NO APPS
-#define THEME_MENU_ROUND_RIM       rgb(70, 80, 120)    // the thin arc of the place (many items)
-#define THEME_MENU_ROUND_DOT       rgb(110, 120, 170)  // the dot of an item that is not selected
-#define THEME_MENU_ROUND_HELP      rgb(120, 130, 170)  // the help line at the bottom
-#define THEME_MENU_ROUND_POP_TEXT  rgb(255, 238, 140)  // the words of the message of a change
+#define THEME_MENU_ROUND_ACCENT                                                                                        \
+    THEME_V(rgb(250, 215, 30), GOLD)  // the ring of the selected tile, the place dot, the message edge
+#define THEME_MENU_ROUND_TEXT      THEME_V(rgb(240, 244, 255), TEXT)     // the time, the name of the selected item
+#define THEME_MENU_ROUND_TEXT_SOFT THEME_V(rgb(170, 180, 220), TEXT_2)   // where BACK goes
+#define THEME_MENU_ROUND_EMPTY     THEME_V(rgb(235, 240, 255), TEXT)     // NO APPS
+#define THEME_MENU_ROUND_RIM       THEME_V(rgb(70, 80, 120), STROKE)     // the thin arc of the place (many items)
+#define THEME_MENU_ROUND_DOT       THEME_V(rgb(110, 120, 170), TEXT_2)   // the dot of an item that is not selected
+#define THEME_MENU_ROUND_HELP      THEME_V(rgb(120, 130, 170), TEXT_2)   // the help line at the bottom
+#define THEME_MENU_ROUND_POP_TEXT  THEME_V(rgb(255, 238, 140), GOLD_HI)  // the words of the message of a change
 // the menu of the tablet (menu_tab5_draw.c)
 #define THEME_MENU_TB_SHADOW    rgb(10, 10, 24)     // the dark shadow of a text
 #define THEME_MENU_TB_RAIL_EDGE rgb(255, 255, 255)  // the edge line of the rail
@@ -110,43 +127,45 @@
 // ------ the system UI: the settings panel, SETUP, the notices, the keyboard (sysui*.c, app_settings*.c, notify*.c,
 // kbd.c, uikit.c)
 // the settings panel (sysui_panel.c): the panel, the sliders, RESUME and MENU, the chips, the tab and the grip
-#define THEME_PANEL_BACK             rgb(8, 8, 16)       // under the panel, when there is no picture of the app
-#define THEME_PANEL_BG               rgb(20, 22, 38)     // the panel
-#define THEME_PANEL_EDGE             rgb(60, 66, 100)    // the line at the bottom edge of the panel
-#define THEME_PANEL_TEXT             rgb(236, 238, 248)  // the text
-#define THEME_PANEL_TEXT_DIM         rgb(150, 156, 190)  // the dim text, the handle, a muted slider
-#define THEME_PANEL_TRACK            rgb(44, 48, 78)     // the track of a slider
-#define THEME_PANEL_FOCUS            rgb(255, 214, 90)   // the ring of the control with the focus
-#define THEME_PANEL_FOCUS_ADJUST     rgb(120, 255, 170)  // the ring while the keys change the control
-#define THEME_PANEL_APP_NAME         rgb(240, 196, 112)  // the name of the app
-#define THEME_PANEL_VOL              rgb(90, 200, 255)   // the VOLUME slider and its value
-#define THEME_PANEL_BRI              rgb(255, 196, 80)   // the BRIGHTNESS slider and its value
-#define THEME_PANEL_BOOST            rgb(255, 150, 40)   // the VOLUME over 100 (the boost of the mix)
-#define THEME_PANEL_KNOB             rgb(255, 255, 255)  // the knob of a slider
-#define THEME_PANEL_RESUME           rgb(30, 140, 75)    // RESUME
-#define THEME_PANEL_RESUME_DOWN      rgb(60, 190, 110)   // RESUME under a finger
-#define THEME_PANEL_RESUME_EDGE      rgb(140, 255, 190)  // the edge of RESUME
-#define THEME_PANEL_RESUME_TEXT      rgb(255, 255, 255)  // the text of RESUME
-#define THEME_PANEL_BTN              rgb(40, 44, 72)     // MENU
-#define THEME_PANEL_BTN_DOWN         rgb(70, 76, 120)    // MENU under a finger
-#define THEME_PANEL_BTN_EDGE         rgb(100, 108, 150)  // the edge of MENU
-#define THEME_PANEL_HOLD             rgb(150, 80, 40)    // the fill while a finger holds MENU
-#define THEME_PANEL_CHIP             rgb(40, 44, 72)     // a chip
-#define THEME_PANEL_CHIP_DOWN        rgb(70, 76, 120)    // a chip under a finger
-#define THEME_PANEL_CHIP_EDGE        rgb(100, 108, 150)  // the edge of a chip
-#define THEME_PANEL_CHIP_UNREAD_EDGE rgb(240, 170, 70)   // the edge of the NOTICES chip with unread notices
-#define THEME_PANEL_CHIP_LOSS_EDGE   rgb(196, 120, 104)  // the edge of a chip that can lose data (a hold acts)
-#define THEME_PANEL_CHIP_LOSS_TEXT   rgb(255, 214, 196)  // the text of that chip
-#define THEME_PANEL_CHIP_ARMED       rgb(112, 38, 26)    // that chip after a short tap (HOLD)
-#define THEME_PANEL_CHIP_ARMED_EDGE  rgb(255, 140, 100)  // the edge of the armed chip
-#define THEME_PANEL_CHIP_ARMED_TOP   rgb(255, 200, 170)  // the small top line of the armed chip
-#define THEME_PANEL_CHIP_ARMED_TEXT  rgb(255, 230, 210)  // the name on the armed chip
-#define THEME_PANEL_CHIP_HOLD        rgb(150, 70, 40)    // the fill while a finger holds that chip
-#define THEME_PANEL_TAB_EDGE         rgb(140, 150, 200)  // the edge of the tab of the two-step pull
-#define THEME_PANEL_TAB_HANDLE       rgb(255, 255, 255)  // the handle on the tab
-#define THEME_PANEL_TAB_ARROW        rgb(255, 214, 90)   // the arrow on the tab
-#define THEME_PANEL_GRIP             rgb(255, 255, 255)  // the grip at the top of the screen
-#define THEME_PANEL_GRIP_EDGE        rgb(0, 0, 0)        // the dark edge of the grip (it shows on a light game)
+#define THEME_PANEL_BACK         THEME_V(rgb(8, 8, 16), SCRIM)  // under the panel, when there is no picture of the app
+#define THEME_PANEL_BG           THEME_V(rgb(20, 22, 38), FLOAT)         // the panel
+#define THEME_PANEL_EDGE         THEME_V(rgb(60, 66, 100), STROKE)       // the line at the bottom edge of the panel
+#define THEME_PANEL_TEXT         THEME_V(rgb(236, 238, 248), TEXT)       // the text
+#define THEME_PANEL_TEXT_DIM     THEME_V(rgb(150, 156, 190), TEXT_2)     // the dim text, the handle, a muted slider
+#define THEME_PANEL_TRACK        THEME_V(rgb(44, 48, 78), TRACK)         // the track of a slider
+#define THEME_PANEL_FOCUS        THEME_V(rgb(255, 214, 90), GOLD)        // the ring of the control with the focus
+#define THEME_PANEL_FOCUS_ADJUST THEME_V(rgb(120, 255, 170), LINK)       // the ring while the keys change the control
+#define THEME_PANEL_APP_NAME     THEME_V(rgb(240, 196, 112), GOLD)       // the name of the app
+#define THEME_PANEL_VOL          THEME_V(rgb(90, 200, 255), GOLD)        // the VOLUME slider and its value
+#define THEME_PANEL_BRI          THEME_V(rgb(255, 196, 80), GOLD)        // the BRIGHTNESS slider and its value
+#define THEME_PANEL_BOOST        THEME_V(rgb(255, 150, 40), WARN)        // the VOLUME over 100 (the boost of the mix)
+#define THEME_PANEL_KNOB         THEME_V(rgb(255, 255, 255), WHITE)      // the knob of a slider
+#define THEME_PANEL_RESUME       THEME_V(rgb(30, 140, 75), GOLD_MID)     // RESUME
+#define THEME_PANEL_RESUME_DOWN  THEME_V(rgb(60, 190, 110), GOLD_TOP)    // RESUME under a finger
+#define THEME_PANEL_RESUME_EDGE  THEME_V(rgb(140, 255, 190), GOLD_EDGE)  // the edge of RESUME
+#define THEME_PANEL_RESUME_TEXT  THEME_V(rgb(255, 255, 255), WHITE)      // the text of RESUME
+#define THEME_PANEL_BTN          THEME_V(rgb(40, 44, 72), CARD)          // MENU
+#define THEME_PANEL_BTN_DOWN     THEME_V(rgb(70, 76, 120), PRESS)        // MENU under a finger
+#define THEME_PANEL_BTN_EDGE     THEME_V(rgb(100, 108, 150), STROKE)     // the edge of MENU
+#define THEME_PANEL_HOLD         THEME_V(rgb(150, 80, 40), GOLD_TOP)     // the fill while a finger holds MENU
+#define THEME_PANEL_CHIP         THEME_V(rgb(40, 44, 72), CARD)          // a chip
+#define THEME_PANEL_CHIP_DOWN    THEME_V(rgb(70, 76, 120), PRESS)        // a chip under a finger
+#define THEME_PANEL_CHIP_EDGE    THEME_V(rgb(100, 108, 150), STROKE)     // the edge of a chip
+#define THEME_PANEL_CHIP_UNREAD_EDGE                                                                                   \
+    THEME_V(rgb(240, 170, 70), GOLD_EDGE)  // the edge of the NOTICES chip with unread notices
+#define THEME_PANEL_CHIP_LOSS_EDGE                                                                                     \
+    THEME_V(rgb(196, 120, 104), BAD_BG)  // the edge of a chip that can lose data (a hold acts)
+#define THEME_PANEL_CHIP_LOSS_TEXT  THEME_V(rgb(255, 214, 196), BAD)     // the text of that chip
+#define THEME_PANEL_CHIP_ARMED      THEME_V(rgb(112, 38, 26), BAD_BG)    // that chip after a short tap (HOLD)
+#define THEME_PANEL_CHIP_ARMED_EDGE THEME_V(rgb(255, 140, 100), BAD)     // the edge of the armed chip
+#define THEME_PANEL_CHIP_ARMED_TOP  THEME_V(rgb(255, 200, 170), BAD)     // the small top line of the armed chip
+#define THEME_PANEL_CHIP_ARMED_TEXT THEME_V(rgb(255, 230, 210), TEXT)    // the name on the armed chip
+#define THEME_PANEL_CHIP_HOLD       THEME_V(rgb(150, 70, 40), BAD_BG)    // the fill while a finger holds that chip
+#define THEME_PANEL_TAB_EDGE        THEME_V(rgb(140, 150, 200), STROKE)  // the edge of the tab of the two-step pull
+#define THEME_PANEL_TAB_HANDLE      THEME_V(rgb(255, 255, 255), TEXT)    // the handle on the tab
+#define THEME_PANEL_TAB_ARROW       THEME_V(rgb(255, 214, 90), GOLD)     // the arrow on the tab
+#define THEME_PANEL_GRIP            THEME_V(rgb(255, 255, 255), TEXT)    // the grip at the top of the screen
+#define THEME_PANEL_GRIP_EDGE       THEME_V(rgb(0, 0, 0), BG)  // the dark edge of the grip (it shows on a light game)
 // the soft look of the settings panel (BOARD_UI_GRID: the AMOLED-1.8)
 #define THEME_PANEL_GR_BG     rgb(16, 16, 22)   // the card of the panel (near the black of the AMOLED)
 #define THEME_PANEL_GR_SHADE  rgb(0, 0, 0)      // the soft shade under the card
@@ -154,22 +173,22 @@
 #define THEME_PANEL_GR_RESUME rgb(40, 150, 92)  // RESUME (a round pill, no edge)
 
 // the question of a call (sysui.c ask_draw): ANSWER and the other key
-#define THEME_ASK_BACK       rgb(8, 8, 16)       // under the box, when there is no picture of the app
-#define THEME_ASK_BG         rgb(22, 22, 40)     // the box
-#define THEME_ASK_EDGE       rgb(90, 220, 150)   // the edge of the box
-#define THEME_ASK_INITIAL    rgb(24, 22, 40)     // the first letter in the circle of the caller
-#define THEME_ASK_NAME       rgb(255, 248, 230)  // the name
-#define THEME_ASK_LINE       rgb(170, 230, 200)  // the line under the name
-#define THEME_ASK_WARN       rgb(255, 170, 80)   // the note of a tap that cannot answer (not by a finger)
-#define THEME_ASK_YES        rgb(30, 140, 75)    // ANSWER (the glow goes from this colour to the next)
-#define THEME_ASK_YES_GLOW   rgb(50, 200, 110)   // ANSWER at the top of its glow
-#define THEME_ASK_YES_EDGE   rgb(140, 255, 190)  // the edge of ANSWER
-#define THEME_ASK_YES_TEXT   rgb(255, 255, 255)  // the text of ANSWER
-#define THEME_ASK_NO         rgb(60, 32, 44)     // the other key
-#define THEME_ASK_NO_EDGE    rgb(210, 100, 120)  // the edge of the other key
-#define THEME_ASK_NO_TEXT    rgb(255, 210, 215)  // the text of the other key
-#define THEME_ASK_CLOSE      rgb(52, 52, 84)     // the circle of the close mark
-#define THEME_ASK_CLOSE_MARK rgb(220, 220, 240)  // the X of the close mark
+#define THEME_ASK_BACK       THEME_V(rgb(8, 8, 16), SCRIM)        // under the box, when there is no picture of the app
+#define THEME_ASK_BG         THEME_V(rgb(22, 22, 40), FLOAT)      // the box
+#define THEME_ASK_EDGE       THEME_V(rgb(90, 220, 150), STROKE)   // the edge of the box
+#define THEME_ASK_INITIAL    THEME_V(rgb(24, 22, 40), BG)         // the first letter in the circle of the caller
+#define THEME_ASK_NAME       THEME_V(rgb(255, 248, 230), TEXT)    // the name
+#define THEME_ASK_LINE       THEME_V(rgb(170, 230, 200), TEXT_2)  // the line under the name
+#define THEME_ASK_WARN       THEME_V(rgb(255, 170, 80), WARN)  // the note of a tap that cannot answer (not by a finger)
+#define THEME_ASK_YES        THEME_V(rgb(30, 140, 75), GOLD_MID)  // ANSWER (the glow goes from this colour to the next)
+#define THEME_ASK_YES_GLOW   THEME_V(rgb(50, 200, 110), GOLD_TOP)    // ANSWER at the top of its glow
+#define THEME_ASK_YES_EDGE   THEME_V(rgb(140, 255, 190), GOLD_EDGE)  // the edge of ANSWER
+#define THEME_ASK_YES_TEXT   THEME_V(rgb(255, 255, 255), WHITE)      // the text of ANSWER
+#define THEME_ASK_NO         THEME_V(rgb(60, 32, 44), CARD_HI)       // the other key
+#define THEME_ASK_NO_EDGE    THEME_V(rgb(210, 100, 120), STROKE)     // the edge of the other key
+#define THEME_ASK_NO_TEXT    THEME_V(rgb(255, 210, 215), TEXT)       // the text of the other key
+#define THEME_ASK_CLOSE      THEME_V(rgb(52, 52, 84), CARD_HI)       // the circle of the close mark
+#define THEME_ASK_CLOSE_MARK THEME_V(rgb(220, 220, 240), TEXT)       // the X of the close mark
 
 // FIND THE BOARD (sysui.c): the screen flashes between two looks; _HI = the light look
 #define THEME_FIND_BG      rgb(30, 10, 10)     // the screen
@@ -180,108 +199,108 @@
 #define THEME_FIND_HINT_HI rgb(60, 20, 10)     // TAP TO STOP, light
 
 // a message of the system (sysui.c sysui_message)
-#define THEME_MSG_BACK rgb(8, 8, 16)       // under the box, when there is no picture of the app
-#define THEME_MSG_BG   rgb(20, 18, 40)     // the box
-#define THEME_MSG_EDGE rgb(240, 196, 112)  // the edge of the box
-#define THEME_MSG_TEXT rgb(255, 248, 230)  // the text
-#define THEME_MSG_HINT rgb(180, 170, 200)  // TAP TO CLOSE
+#define THEME_MSG_BACK THEME_V(rgb(8, 8, 16), SCRIM)        // under the box, when there is no picture of the app
+#define THEME_MSG_BG   THEME_V(rgb(20, 18, 40), FLOAT)      // the box
+#define THEME_MSG_EDGE THEME_V(rgb(240, 196, 112), STROKE)  // the edge of the box
+#define THEME_MSG_TEXT THEME_V(rgb(255, 248, 230), TEXT)    // the text
+#define THEME_MSG_HINT THEME_V(rgb(180, 170, 200), TEXT_2)  // TAP TO CLOSE
 
 // SETUP (app_settings*.c): the list, the WiFi pages and the QR page; app_settings.c copies the first 8 into set_c_*
-#define THEME_SETUP_TEXT       rgb(235, 240, 255)  // the text
-#define THEME_SETUP_TEXT_DIM   rgb(130, 140, 175)  // the dim text
-#define THEME_SETUP_BOX        rgb(40, 48, 80)     // a button, a bar, a switch
-#define THEME_SETUP_BOX_ON     rgb(50, 150, 80)    // a button or a switch that is on
-#define THEME_SETUP_ACCENT     rgb(250, 215, 30)   // the control under a finger, the titles, the addresses
-#define THEME_SETUP_CARD       rgb(20, 24, 46)     // a row of the list
-#define THEME_SETUP_CARD2      rgb(24, 28, 54)     // the next row of the list, the track of the scroll bar
-#define THEME_SETUP_LINE       rgb(70, 82, 130)    // the edges, the scroll bar
-#define THEME_SETUP_BG         rgb(10, 12, 26)     // the screen
-#define THEME_SETUP_TEXT_HOT   rgb(0, 0, 0)        // the text on the control under a finger
-#define THEME_SETUP_BAR        rgb(70, 130, 230)   // the fill of a bar (VOLUME, BRIGHTNESS)
-#define THEME_SETUP_BOOST      rgb(255, 150, 40)   // the VOLUME over 100 (the boost of the mix)
-#define THEME_SETUP_KNOB       rgb(230, 235, 250)  // the knob of a switch
-#define THEME_SETUP_BALL       rgb(200, 200, 215)  // the ball of the TILT TEST
-#define THEME_SETUP_BALL_SHINE rgb(255, 255, 255)  // the light point on the ball
-#define THEME_SETUP_TILT_FAULT rgb(240, 80, 80)    // NO IMU
-#define THEME_SETUP_OK         rgb(90, 230, 120)   // a good state: WiFi on, the hotspot on, a web password
-#define THEME_SETUP_WARN       rgb(255, 170, 80)   // a warning: no web password
-#define THEME_SETUP_FAULT      rgb(255, 110, 110)  // a fault: the WiFi could not connect
-#define THEME_SETUP_LEVEL_OK   rgb(90, 220, 110)   // TEMPERATURE and FREE MEMORY: good
-#define THEME_SETUP_LEVEL_WARN rgb(250, 200, 40)   // TEMPERATURE and FREE MEMORY: near the limit
-#define THEME_SETUP_LEVEL_HIGH rgb(240, 70, 60)    // TEMPERATURE and FREE MEMORY: at the limit
-#define THEME_SETUP_ROW        rgb(26, 30, 56)     // a row of a WiFi list
-#define THEME_SETUP_AUTO_ON    rgb(30, 110, 60)    // AUTO: ON of a saved network
-#define THEME_SETUP_FORGET     rgb(90, 34, 48)     // FORGET of a saved network
-#define THEME_SETUP_SIGNAL_ON  rgb(90, 220, 120)   // a bar of the WiFi signal that is on
-#define THEME_SETUP_SIGNAL_OFF rgb(50, 56, 90)     // a bar of the WiFi signal that is off
+#define THEME_SETUP_TEXT     THEME_V(rgb(235, 240, 255), TEXT)    // the text
+#define THEME_SETUP_TEXT_DIM THEME_V(rgb(130, 140, 175), TEXT_2)  // the dim text
+#define THEME_SETUP_BOX      THEME_V(rgb(40, 48, 80), CARD_HI)    // a button, a bar, a switch
+#define THEME_SETUP_BOX_ON   THEME_V(rgb(50, 150, 80), GOLD_MID)  // a button or a switch that is on
+#define THEME_SETUP_ACCENT   THEME_V(rgb(250, 215, 30), GOLD)   // the control under a finger, the titles, the addresses
+#define THEME_SETUP_CARD     THEME_V(rgb(20, 24, 46), CARD)     // a row of the list
+#define THEME_SETUP_CARD2    THEME_V(rgb(24, 28, 54), CARD)     // the next row of the list, the track of the scroll bar
+#define THEME_SETUP_LINE     THEME_V(rgb(70, 82, 130), STROKE)  // the edges, the scroll bar
+#define THEME_SETUP_BG       THEME_V(rgb(10, 12, 26), BG)       // the screen
+#define THEME_SETUP_TEXT_HOT THEME_V(rgb(0, 0, 0), ON_SOLID)    // the text on the control under a finger
+#define THEME_SETUP_BAR      THEME_V(rgb(70, 130, 230), FILL)   // the fill of a bar (VOLUME, BRIGHTNESS)
+#define THEME_SETUP_BOOST    THEME_V(rgb(255, 150, 40), WARN)   // the VOLUME over 100 (the boost of the mix)
+#define THEME_SETUP_KNOB     THEME_V(rgb(230, 235, 250), WHITE)    // the knob of a switch
+#define THEME_SETUP_BALL     THEME_V(rgb(200, 200, 215), TEXT)     // the ball of the TILT TEST
+#define THEME_SETUP_BALL_SHINE THEME_V(rgb(255, 255, 255), WHITE)  // the light point on the ball
+#define THEME_SETUP_TILT_FAULT THEME_V(rgb(240, 80, 80), BAD)      // NO IMU
+#define THEME_SETUP_OK         THEME_V(rgb(90, 230, 120), OK)  // a good state: WiFi on, the hotspot on, a web password
+#define THEME_SETUP_WARN       THEME_V(rgb(255, 170, 80), WARN)     // a warning: no web password
+#define THEME_SETUP_FAULT      THEME_V(rgb(255, 110, 110), BAD)     // a fault: the WiFi could not connect
+#define THEME_SETUP_LEVEL_OK   THEME_V(rgb(90, 220, 110), OK)       // TEMPERATURE and FREE MEMORY: good
+#define THEME_SETUP_LEVEL_WARN THEME_V(rgb(250, 200, 40), WARN)     // TEMPERATURE and FREE MEMORY: near the limit
+#define THEME_SETUP_LEVEL_HIGH THEME_V(rgb(240, 70, 60), BAD)       // TEMPERATURE and FREE MEMORY: at the limit
+#define THEME_SETUP_ROW        THEME_V(rgb(26, 30, 56), CARD)       // a row of a WiFi list
+#define THEME_SETUP_AUTO_ON    THEME_V(rgb(30, 110, 60), GOLD_MID)  // AUTO: ON of a saved network
+#define THEME_SETUP_FORGET     THEME_V(rgb(90, 34, 48), BAD_BG)     // FORGET of a saved network
+#define THEME_SETUP_SIGNAL_ON  THEME_V(rgb(90, 220, 120), OK)       // a bar of the WiFi signal that is on
+#define THEME_SETUP_SIGNAL_OFF THEME_V(rgb(50, 56, 90), STROKE)     // a bar of the WiFi signal that is off
 
 // the NOTIFICATIONS page of SETUP (notify_page.c)
-#define THEME_NOTE_PAGE_BG           rgb(10, 12, 26)     // the screen and the head
-#define THEME_NOTE_PAGE_LINE         rgb(50, 60, 100)    // the line over the rows of the apps
-#define THEME_NOTE_PAGE_TEXT         rgb(240, 244, 255)  // the name of a row
-#define THEME_NOTE_PAGE_PILL         rgb(40, 44, 64)     // a choice
-#define THEME_NOTE_PAGE_PILL_ON      rgb(36, 74, 150)    // the choice that is on
-#define THEME_NOTE_PAGE_PILL_DOWN    rgb(80, 96, 150)    // a choice under a finger
-#define THEME_NOTE_PAGE_PILL_EDGE    rgb(110, 130, 190)  // the lines of a choice
-#define THEME_NOTE_PAGE_PILL_TEXT    rgb(170, 176, 200)  // the text of a choice
-#define THEME_NOTE_PAGE_PILL_TEXT_ON rgb(255, 255, 255)  // the text of the choice that is on
-#define THEME_NOTE_PAGE_SCROLL       rgb(200, 208, 230)  // the scroll bar
-#define THEME_NOTE_PAGE_TITLE        rgb(120, 230, 255)  // NOTIFICATIONS
-#define THEME_NOTE_PAGE_BACK         rgb(28, 24, 48)     // the BACK strip
-#define THEME_NOTE_PAGE_BACK_TEXT    rgb(255, 255, 255)  // BACK
+#define THEME_NOTE_PAGE_BG           THEME_V(rgb(10, 12, 26), BG)         // the screen and the head
+#define THEME_NOTE_PAGE_LINE         THEME_V(rgb(50, 60, 100), STROKE)    // the line over the rows of the apps
+#define THEME_NOTE_PAGE_TEXT         THEME_V(rgb(240, 244, 255), TEXT)    // the name of a row
+#define THEME_NOTE_PAGE_PILL         THEME_V(rgb(40, 44, 64), CARD)       // a choice
+#define THEME_NOTE_PAGE_PILL_ON      THEME_V(rgb(36, 74, 150), GOLD_MID)  // the choice that is on
+#define THEME_NOTE_PAGE_PILL_DOWN    THEME_V(rgb(80, 96, 150), PRESS)     // a choice under a finger
+#define THEME_NOTE_PAGE_PILL_EDGE    THEME_V(rgb(110, 130, 190), STROKE)  // the lines of a choice
+#define THEME_NOTE_PAGE_PILL_TEXT    THEME_V(rgb(170, 176, 200), TEXT_2)  // the text of a choice
+#define THEME_NOTE_PAGE_PILL_TEXT_ON THEME_V(rgb(255, 255, 255), WHITE)   // the text of the choice that is on
+#define THEME_NOTE_PAGE_SCROLL       THEME_V(rgb(200, 208, 230), TEXT_2)  // the scroll bar
+#define THEME_NOTE_PAGE_TITLE        THEME_V(rgb(120, 230, 255), GOLD)    // NOTIFICATIONS
+#define THEME_NOTE_PAGE_BACK         THEME_V(rgb(28, 24, 48), CARD_HI)    // the BACK strip
+#define THEME_NOTE_PAGE_BACK_TEXT    THEME_V(rgb(255, 255, 255), TEXT)    // BACK
 
 // the notices (notify.c): the center (the list) and the banner
-#define THEME_NOTE_BG          rgb(12, 15, 24)     // the screen of the center
-#define THEME_NOTE_EMPTY       rgb(140, 150, 170)  // NO NOTIFICATIONS
-#define THEME_NOTE_CARD        rgb(28, 34, 48)     // a notice
-#define THEME_NOTE_CARD_DOWN   rgb(44, 54, 78)     // a notice under a finger
-#define THEME_NOTE_CARD_EDGE   rgb(58, 68, 92)     // the edge of a notice
-#define THEME_NOTE_TEXT        rgb(236, 240, 248)  // the title of a notice, the head, the text of the head keys
-#define THEME_NOTE_TEXT_DIM    rgb(150, 160, 185)  // the app and the age of a notice
-#define THEME_NOTE_BODY        rgb(190, 198, 214)  // the text of a notice
-#define THEME_NOTE_ACT         rgb(40, 50, 72)     // a key of a notice
-#define THEME_NOTE_ACT_FIRST   rgb(42, 85, 201)    // the first key of a notice
-#define THEME_NOTE_ACT_DOWN    rgb(80, 110, 200)   // a key of a notice under a finger
-#define THEME_NOTE_ACT_EDGE    rgb(90, 110, 160)   // the edge of a key of a notice
-#define THEME_NOTE_ACT_TEXT    rgb(240, 244, 250)  // the text of a key of a notice
-#define THEME_NOTE_SCROLL      rgb(200, 208, 220)  // the scroll bar
-#define THEME_NOTE_OK          rgb(120, 220, 150)  // the short note in the head (a done action)
-#define THEME_NOTE_BTN         rgb(40, 48, 68)     // X and CLEAR ALL
-#define THEME_NOTE_BTN_DOWN    rgb(80, 90, 120)    // X and CLEAR ALL under a finger
-#define THEME_NOTE_BTN_EDGE    rgb(90, 100, 130)   // the edge of X and CLEAR ALL
-#define THEME_NOTE_ARMED       rgb(120, 44, 30)    // CLEAR ALL after one tap (TAP AGAIN)
-#define THEME_NOTE_ARMED_EDGE  rgb(255, 140, 100)  // the edge of TAP AGAIN
-#define THEME_NOTE_BANNER_BG   rgb(26, 32, 46)     // the banner
-#define THEME_NOTE_BANNER_EDGE rgb(76, 88, 116)    // the edge of the banner
-#define THEME_NOTE_BANNER_TEXT rgb(240, 244, 250)  // the title on the banner
-#define THEME_NOTE_BANNER_BODY rgb(196, 204, 220)  // the text on the banner
-#define THEME_NOTE_BANNER_DIM  rgb(150, 160, 185)  // the age on the banner
-#define THEME_NOTE_COUNT       rgb(232, 64, 56)    // the circle of the count of a burst
-#define THEME_NOTE_COUNT_TEXT  rgb(255, 255, 255)  // the count of a burst
-#define THEME_NOTE_GR_BG       rgb(0, 0, 0)        // the screen of the center (BOARD_UI_GRID: the black of the AMOLED)
+#define THEME_NOTE_BG        THEME_V(rgb(12, 15, 24), BG)         // the screen of the center
+#define THEME_NOTE_EMPTY     THEME_V(rgb(140, 150, 170), TEXT_2)  // NO NOTIFICATIONS
+#define THEME_NOTE_CARD      THEME_V(rgb(28, 34, 48), CARD)       // a notice
+#define THEME_NOTE_CARD_DOWN THEME_V(rgb(44, 54, 78), PRESS)      // a notice under a finger
+#define THEME_NOTE_CARD_EDGE THEME_V(rgb(58, 68, 92), STROKE)     // the edge of a notice
+#define THEME_NOTE_TEXT THEME_V(rgb(236, 240, 248), TEXT)  // the title of a notice, the head, the text of the head keys
+#define THEME_NOTE_TEXT_DIM    THEME_V(rgb(150, 160, 185), TEXT_2)    // the app and the age of a notice
+#define THEME_NOTE_BODY        THEME_V(rgb(190, 198, 214), TEXT_2)    // the text of a notice
+#define THEME_NOTE_ACT         THEME_V(rgb(40, 50, 72), CARD_HI)      // a key of a notice
+#define THEME_NOTE_ACT_FIRST   THEME_V(rgb(42, 85, 201), GOLD_MID)    // the first key of a notice
+#define THEME_NOTE_ACT_DOWN    THEME_V(rgb(80, 110, 200), PRESS)      // a key of a notice under a finger
+#define THEME_NOTE_ACT_EDGE    THEME_V(rgb(90, 110, 160), STROKE)     // the edge of a key of a notice
+#define THEME_NOTE_ACT_TEXT    THEME_V(rgb(240, 244, 250), TEXT)      // the text of a key of a notice
+#define THEME_NOTE_SCROLL      THEME_V(rgb(200, 208, 220), TEXT_2)    // the scroll bar
+#define THEME_NOTE_OK          THEME_V(rgb(120, 220, 150), OK)        // the short note in the head (a done action)
+#define THEME_NOTE_BTN         THEME_V(rgb(40, 48, 68), CARD_HI)      // X and CLEAR ALL
+#define THEME_NOTE_BTN_DOWN    THEME_V(rgb(80, 90, 120), PRESS)       // X and CLEAR ALL under a finger
+#define THEME_NOTE_BTN_EDGE    THEME_V(rgb(90, 100, 130), STROKE)     // the edge of X and CLEAR ALL
+#define THEME_NOTE_ARMED       THEME_V(rgb(120, 44, 30), BAD_BG)      // CLEAR ALL after one tap (TAP AGAIN)
+#define THEME_NOTE_ARMED_EDGE  THEME_V(rgb(255, 140, 100), BAD)       // the edge of TAP AGAIN
+#define THEME_NOTE_BANNER_BG   THEME_V(rgb(26, 32, 46), FLOAT)        // the banner
+#define THEME_NOTE_BANNER_EDGE THEME_V(rgb(76, 88, 116), STROKE)      // the edge of the banner
+#define THEME_NOTE_BANNER_TEXT THEME_V(rgb(240, 244, 250), TEXT)      // the title on the banner
+#define THEME_NOTE_BANNER_BODY THEME_V(rgb(196, 204, 220), TEXT_2)    // the text on the banner
+#define THEME_NOTE_BANNER_DIM  THEME_V(rgb(150, 160, 185), TEXT_2)    // the age on the banner
+#define THEME_NOTE_COUNT       THEME_V(rgb(232, 64, 56), BAD)         // the circle of the count of a burst
+#define THEME_NOTE_COUNT_TEXT  THEME_V(rgb(255, 255, 255), ON_SOLID)  // the count of a burst
+#define THEME_NOTE_GR_BG       rgb(0, 0, 0)  // the screen of the center (BOARD_UI_GRID: the black of the AMOLED)
 
 // the keyboard (kbd.c) and its question (USE THIS TEXT?)
-#define THEME_KBD_BG           rgb(12, 14, 28)     // the screen
-#define THEME_KBD_TITLE        rgb(140, 150, 190)  // the title over the text
-#define THEME_KBD_FIELD        rgb(30, 34, 60)     // the box of the text
-#define THEME_KBD_FIELD_TEXT   rgb(255, 255, 255)  // the text
-#define THEME_KBD_CURSOR       rgb(250, 215, 30)   // the cursor
-#define THEME_KBD_KEY          rgb(36, 42, 72)     // a key
-#define THEME_KBD_KEY_SPECIAL  rgb(50, 60, 100)    // SHIFT, DEL, SYM, SPACE
-#define THEME_KBD_BTN          rgb(40, 48, 80)     // CANCEL, SHOW
-#define THEME_KBD_ON           rgb(60, 170, 90)    // OK, SHOW that is on, SHIFT that is on
-#define THEME_KBD_HOT          rgb(250, 215, 30)   // a key under a finger
-#define THEME_KBD_FOCUS        rgb(250, 215, 30)   // the frame of the key with the focus
-#define THEME_KBD_TEXT         rgb(255, 255, 255)  // the text of a key
-#define THEME_KBD_TEXT_HOT     rgb(0, 0, 0)        // the text of a key under a finger
-#define THEME_KBD_PREVIEW      rgb(250, 215, 30)   // the preview of the key under the finger
-#define THEME_KBD_PREVIEW_EDGE rgb(255, 255, 255)  // the edge of the preview
-#define THEME_KBD_PREVIEW_TEXT rgb(0, 0, 0)        // the letter in the preview
-#define THEME_KBD_ASK_TEXT     rgb(255, 255, 255)  // the question
-#define THEME_KBD_ASK_TEXT_DIM rgb(190, 200, 235)  // the line under the question
-#define THEME_KBD_ASK_YES      rgb(40, 120, 70)    // YES
-#define THEME_KBD_ASK_NO       rgb(60, 66, 100)    // NO
-#define THEME_KBD_ASK_EDGE     rgb(200, 210, 240)  // the edge of YES and NO
+#define THEME_KBD_BG           THEME_V(rgb(12, 14, 28), BG)         // the screen
+#define THEME_KBD_TITLE        THEME_V(rgb(140, 150, 190), TEXT_2)  // the title over the text
+#define THEME_KBD_FIELD        THEME_V(rgb(30, 34, 60), CARD)       // the box of the text
+#define THEME_KBD_FIELD_TEXT   THEME_V(rgb(255, 255, 255), TEXT)    // the text
+#define THEME_KBD_CURSOR       THEME_V(rgb(250, 215, 30), GOLD)     // the cursor
+#define THEME_KBD_KEY          THEME_V(rgb(36, 42, 72), CARD)       // a key
+#define THEME_KBD_KEY_SPECIAL  THEME_V(rgb(50, 60, 100), CARD_HI)   // SHIFT, DEL, SYM, SPACE
+#define THEME_KBD_BTN          THEME_V(rgb(40, 48, 80), CARD_HI)    // CANCEL, SHOW
+#define THEME_KBD_ON           THEME_V(rgb(60, 170, 90), GOLD_MID)  // OK, SHOW that is on, SHIFT that is on
+#define THEME_KBD_HOT          THEME_V(rgb(250, 215, 30), GOLD)     // a key under a finger
+#define THEME_KBD_FOCUS        THEME_V(rgb(250, 215, 30), GOLD)     // the frame of the key with the focus
+#define THEME_KBD_TEXT         THEME_V(rgb(255, 255, 255), TEXT)    // the text of a key
+#define THEME_KBD_TEXT_HOT     THEME_V(rgb(0, 0, 0), ON_SOLID)      // the text of a key under a finger
+#define THEME_KBD_PREVIEW      THEME_V(rgb(250, 215, 30), GOLD)     // the preview of the key under the finger
+#define THEME_KBD_PREVIEW_EDGE THEME_V(rgb(255, 255, 255), WHITE)   // the edge of the preview
+#define THEME_KBD_PREVIEW_TEXT THEME_V(rgb(0, 0, 0), ON_SOLID)      // the letter in the preview
+#define THEME_KBD_ASK_TEXT     THEME_V(rgb(255, 255, 255), TEXT)    // the question
+#define THEME_KBD_ASK_TEXT_DIM THEME_V(rgb(190, 200, 235), TEXT_2)  // the line under the question
+#define THEME_KBD_ASK_YES      THEME_V(rgb(40, 120, 70), GOLD_MID)  // YES
+#define THEME_KBD_ASK_NO       THEME_V(rgb(60, 66, 100), CARD_HI)   // NO
+#define THEME_KBD_ASK_EDGE     THEME_V(rgb(200, 210, 240), STROKE)  // the edge of YES and NO
 
 // ------ the other system screens: STORE, FILES, FRIENDS, the calibration, the lobby of 2 boards, the update (app_store.c,
 // app_files*.c, friends_page.c, calib_page.c, net2.c, ota.c)
@@ -422,3 +441,151 @@
 #define THEME_OTA_TEXT_DIM rgb(210, 220, 255)  // the line of the state
 #define THEME_OTA_TRACK    rgb(40, 46, 80)     // the track of the progress
 #define THEME_OTA_BAR      rgb(90, 220, 140)   // the bar of the progress
+
+// ------ the roles of a theme: the palette of glass (the names of Minerva: docs/theme.md of Minerva, the glass block of
+// palette.json). theme_role() gives the colour of a role in the active theme; the second value is its colour in CLASSIC.
+// clang-format off
+#define THEME_ROLES(X)                                                                                                \
+    X(BG, THEME_SETUP_BG)                /* the base (AMOLED NERO: black, the pixels are off) */                      \
+    X(FLOAT, THEME_PANEL_BG)             /* a sheet over the content: the settings panel, a message */                \
+    X(CARD, THEME_SETUP_CARD)            /* glass: a card, a row */                                                   \
+    X(CARD_HI, THEME_SETUP_BOX)          /* raised glass: a button, a key, a switch that is off */                    \
+    X(PRESS, THEME_PANEL_BTN_DOWN)       /* glass under a finger */                                                   \
+    X(STROKE, THEME_SETUP_LINE)          /* the 1 px edge of glass */                                                 \
+    X(RIM, THEME_PANEL_EDGE)             /* the lit top rim of glass */                                               \
+    X(TEXT, THEME_SETUP_TEXT)            /* the text */                                                               \
+    X(TEXT_2, THEME_SETUP_TEXT_DIM)      /* the second text */                                                        \
+    X(GOLD, THEME_SETUP_ACCENT)          /* the accent: what is on, what acts */                                      \
+    X(GOLD_HI, THEME_MENU_POP_TEXT)      /* the light accent */                                                       \
+    X(GOLD_TOP, THEME_PANEL_RESUME_DOWN) /* gold glass: the top of its gradient */                                    \
+    X(GOLD_MID, THEME_SETUP_BOX_ON)      /* gold glass: the middle */                                                 \
+    X(GOLD_BOT, THEME_PANEL_RESUME)      /* gold glass: the bottom */                                                 \
+    X(GOLD_EDGE, THEME_PANEL_RESUME_EDGE)/* the edge of gold glass */                                                 \
+    X(GOLD_RIM, THEME_PANEL_RESUME_EDGE) /* the lit top rim of gold glass */                                          \
+    X(TRACK, THEME_PANEL_TRACK)          /* the track of a slider */                                                  \
+    X(FILL, THEME_SETUP_BAR)             /* the fill of a slider or a bar */                                          \
+    X(WHITE, THEME_PANEL_KNOB)           /* a knob, the text on gold glass */                                         \
+    X(ON_SOLID, THEME_SETUP_TEXT_HOT)    /* the text on a solid accent fill */                                        \
+    X(LINK, THEME_PANEL_VOL)             /* a link, a second accent */                                                \
+    X(LAPIS, THEME_NOTE_ACT_FIRST)       /* a small blue accent */                                                    \
+    X(OK, THEME_SETUP_OK)                /* a good state */                                                           \
+    X(WARN, THEME_SETUP_WARN)            /* a warning */                                                              \
+    X(BAD, THEME_SETUP_FAULT)            /* a fault, a red mark */                                                    \
+    X(BAD_BG, THEME_SETUP_FORGET)        /* a box that can lose data */                                               \
+    X(SCRIM, THEME_PANEL_BACK)           /* under a sheet, when there is no picture of the app */
+// clang-format on
+enum {
+#define THEME_ROLE_ENUM(name, classic) THEME_R_##name,
+    THEME_ROLES(THEME_ROLE_ENUM)
+#undef THEME_ROLE_ENUM
+    THEME_R_N
+};
+
+// the themes (the order of the choice in SETUP > THEME)
+typedef enum {
+    THEME_CLASSIC,      // the look of the classic values (the default)
+    THEME_AMOLED_NERO,  // glass on true black, Lato and JetBrains Mono
+    THEME_N
+} theme_id_t;
+
+// the kinds of glass of theme_glass_box()
+enum {
+    THEME_GLASS_CARD,   // a card or a row: white .06, a 1 px edge, a lit top rim
+    THEME_GLASS_KEY,    // a button, a key: white .13
+    THEME_GLASS_PRESS,  // glass under a finger: white .20, a light edge
+    THEME_GLASS_GOLD,   // what is on or the main action: gold glass with a soft gold glow
+    THEME_GLASS_FLOAT   // a sheet over the content: the float colour, a 1 px edge
+};
+// the big figures of theme_mono() (the sizes of the faces of STANDBY)
+enum {
+    THEME_MONO_T,  // the big time (71 px digits)
+    THEME_MONO_V,  // a value (32 px)
+    THEME_MONO_S   // a small value (19 px)
+};
+
+#if CONFIG_TFN_THEMES
+// the active theme
+theme_id_t theme_id(void);
+// the name of a theme ("CLASSIC", "AMOLED NERO")
+const char *theme_name(theme_id_t t);
+// true when the active theme draws glass on black (AMOLED NERO)
+bool theme_glass(void);
+// the colour of a THEME_V name: classic in CLASSIC, else the colour of the role of the active theme
+uint16_t theme_col(uint16_t classic, int role);
+// the colour of a role (THEME_R_*) in the active theme
+uint16_t theme_role(int role);
+// the same, the always-on variant: less light (the standby at night). CLASSIC: the role colour
+uint16_t theme_role_dim(int role);
+// a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass
+// over black). CLASSIC: a plain box in the role colours
+void theme_glass_box(int x, int y, int w, int h, int r, int kind);
+// a soft ring of t px round the box x, y, w x h whose corners have the radius r (out of the box), colour c at alpha
+// a (0..255): the gold edge and the glow of a selected thing
+void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
+// the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in AMOLED NERO; the
+// same height of the capitals. Another face, or CLASSIC: f
+const kfont_t *theme_kf(const kfont_t *f);
+// the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in AMOLED
+// NERO. CLASSIC: f
+const kfont_t *theme_kf_num(const kfont_t *f);
+// the big figures THEME_MONO_* (JetBrains Mono: digits, ':', '-', '+', '%', ' ', the degree 0xB0); NULL in CLASSIC
+const mfont_t *theme_mono(int size);
+#else
+static inline theme_id_t theme_id(void)
+{
+    return THEME_CLASSIC;
+}
+static inline bool theme_glass(void)
+{
+    return false;
+}
+static inline uint16_t theme_role(int role)
+{
+    switch (role) {
+#define THEME_ROLE_CASE(name, classic)                                                                                 \
+    case THEME_R_##name:                                                                                               \
+        return classic;
+        THEME_ROLES(THEME_ROLE_CASE)
+#undef THEME_ROLE_CASE
+    default:
+        return THEME_SETUP_TEXT;
+    }
+}
+static inline uint16_t theme_role_dim(int role)
+{
+    return theme_role(role);
+}
+static inline void theme_glass_box(int x, int y, int w, int h, int r, int kind)
+{
+    (void)x;
+    (void)y;
+    (void)w;
+    (void)h;
+    (void)r;
+    (void)kind;
+}
+static inline void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a)
+{
+    (void)x;
+    (void)y;
+    (void)w;
+    (void)h;
+    (void)r;
+    (void)t;
+    (void)c;
+    (void)a;
+}
+static inline const kfont_t *theme_kf(const kfont_t *f)
+{
+    return f;
+}
+static inline const kfont_t *theme_kf_num(const kfont_t *f)
+{
+    return f;
+}
+static inline const mfont_t *theme_mono(int size)
+{
+    (void)size;
+    return NULL;
+}
+#endif

@@ -10,7 +10,7 @@
 #include "tfn_listen.h"
 #include "power.h"
 #include "main_priv.h"
-#include "tfn/theme.h"
+#include "theme.h"
 #include "tfn_id.h"
 #include "tfn_pool.h"
 #include "radio_play.h"
@@ -367,6 +367,7 @@ void app_main(void)
     rfn_early();  // Start the radio after the guard entropy setup.
     gfx_init();
     settings_load();
+    theme_init();     // the theme of SETUP > THEME (after the store)
     web_auth_init();  // the web password (before the WiFi starts the web server)
     friends_init();
     walkie_call_init();  // TALKIE calls over the LAN and the VPN

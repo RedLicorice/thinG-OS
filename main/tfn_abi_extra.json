@@ -345,6 +345,17 @@
 {"name": "input_touch_max", "why": "the keys of an app and the fingers of the touch chip (tfn/app.h app_keys_count, tfn/input.h input_touch_max): a game shows the keys and changes the controls on a board with one finger", "by": "TFN OS"},
 {"name": "watch_service", "perm": "service", "why": "the background service of a watcher: a short tick, also in another app and with the screen off (tfn/watch.h)", "by": "TFN OS"},
 {"name": "watch_service_state", "why": "the state of the background service of an app: runs, stopped by the user, off after a fault (tfn/watch.h)", "by": "TFN OS"},
-{"name": "tfn_notify_alert", "perm": "sound.alert", "why": "an alert of an app or its service: the notice, the wake of the screen, the alert sound, the open of the app (tfn/notify.h)", "by": "TFN OS"}
+{"name": "tfn_notify_alert", "perm": "sound.alert", "why": "an alert of an app or its service: the notice, the wake of the screen, the alert sound, the open of the app (tfn/notify.h)", "by": "TFN OS"},
+{"name": "theme_id", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the active theme of the system (tfn/theme.h): an app looks like the system in CLASSIC and in AMOLED NERO", "by": "TFN OS"},
+{"name": "theme_name", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the name of a theme (tfn/theme.h)", "by": "TFN OS"},
+{"name": "theme_glass", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "true when the active theme draws glass on black (tfn/theme.h)", "by": "TFN OS"},
+{"name": "theme_col", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the colour of a THEME_* name in the active theme (tfn/theme.h, THEME_V)", "by": "TFN OS"},
+{"name": "theme_role", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the colour of a role of the palette of the active theme (tfn/theme.h, THEME_R_*)", "by": "TFN OS"},
+{"name": "theme_role_dim", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the always-on variant of a role of the palette (tfn/theme.h)", "by": "TFN OS"},
+{"name": "theme_glass_box", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "a box of glass of the active theme (tfn/theme.h, THEME_GLASS_*)", "by": "TFN OS"},
+{"name": "theme_glass_ring", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the soft gold edge and glow of a selected thing (tfn/theme.h)", "by": "TFN OS"},
+{"name": "theme_kf", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the text face of the active theme for a system face (tfn/theme.h: Lato in AMOLED NERO)", "by": "TFN OS"},
+{"name": "theme_kf_num", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the face of the figures of the active theme (tfn/theme.h: JetBrains Mono in AMOLED NERO)", "by": "TFN OS"},
+{"name": "theme_mono", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the big figures of the active theme (tfn/theme.h: JetBrains Mono in AMOLED NERO)", "by": "TFN OS"}
 ]
 }

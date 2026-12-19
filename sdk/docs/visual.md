@@ -167,6 +167,34 @@ ui_text_c(&KF_BIG, gfx_w / 2, gfx_h - 30, line, rgb(255, 255, 255));
 A text that must fit a box: measure it with `ui_text_w()` (or `mf_width()`), and take the next smaller face when it is
 too wide.
 
+### The faces and the glass of the theme (`theme.h`)
+
+A board with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) has two looks of the system: CLASSIC and AMOLED NERO
+(glass on true black). An app keeps its own art; an app that wants to look like the system reads the theme:
+
+| Name | What it gives |
+| --- | --- |
+| `theme_id()`, `theme_name()`, `theme_glass()` | The active theme; true when it draws glass on black |
+| `theme_role(THEME_R_*)` | A colour of the palette: `BG`, `TEXT`, `TEXT_2`, `GOLD`, `CARD`, `STROKE`, `OK`, `WARN`, `BAD` ... |
+| `theme_role_dim(THEME_R_*)` | The same, with less light (an always-on screen) |
+| `theme_glass_box(x, y, w, h, r, THEME_GLASS_*)` | A box of glass: `CARD`, `KEY`, `PRESS`, `GOLD` (on, the main action), `FLOAT` |
+| `theme_glass_ring(x, y, w, h, r, t, c, a)` | A soft ring round a box: the gold edge and the glow of a selected thing |
+| `theme_kf(&KF_TEXT)`, `theme_kf_num(&KF_BIG)` | The text face (Lato) and the figure face (JetBrains Mono) of the size of a Rubik face |
+| `theme_mono(THEME_MONO_T)` | The big figures (`mfont_t`): a time of 71 px, a value of 32 px or 19 px; `NULL` in CLASSIC |
+
+```c
+#include "tfn/theme.h"
+#if CONFIG_TFN_THEMES
+if (theme_glass()) {
+    theme_glass_box(20, 40, 200, 60, 16, THEME_GLASS_CARD);
+    ui_text(theme_kf(&KF_TEXT), 36, 78, "HELLO", theme_role(THEME_R_TEXT));
+}
+#endif
+```
+
+On a board without the option these names are not in the ABI: test `CONFIG_TFN_THEMES` before you call them (the
+inline forms of `theme.h` give CLASSIC there).
+
 ### Your own face
 
 An app can have its own atlas as a `static const mfont_t` in its source, and draw it with `mf_text()`. STOCKS does

@@ -118,6 +118,7 @@ libs/interfont/stocks_font.inc
 libs/tfnet/tn_roots.inc
 main/apps_all.inc
 main/keeper_font.inc
+main/theme_font.inc
 main/layout_table.inc
 main/menu_font.inc
 main/tab5_panels.inc

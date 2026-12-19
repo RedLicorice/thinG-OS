@@ -1,0 +1,73 @@
+{
+ "looks": {
+  "amoled": {
+   "title": "AMOLED nero",
+   "extras": {
+    "ink": "#eeeeff",
+    "gold": "#d9b26a",
+    "gold_hi": "#f0dcb0",
+    "accent": "#a9c1ff",
+    "silver": "#9999aa",
+    "silver_dim": "#7d7d90",
+    "wall_a": "#000000",
+    "wall_b": "#000000",
+    "wall_vein": "#23418f",
+    "card": "#ffffff",
+    "card_alpha": 0.06,
+    "line": "#ffffff",
+    "hover": "#cbd8ff",
+    "scrim": "#000000",
+    "chisel_lit": "#ffffff",
+    "chisel_dark": "#000000"
+   },
+   "roles": {
+    "primary": "#d9b26a",
+    "on_primary": "#12131c",
+    "primary_container": "#3a3222",
+    "on_primary_container": "#f0dcb0",
+    "inverse_primary": "#8a6f3a",
+    "secondary": "#a9c1ff",
+    "on_secondary": "#0c1a3d",
+    "secondary_container": "#23345e",
+    "on_secondary_container": "#d3deff",
+    "tertiary": "#f2b94b",
+    "on_tertiary": "#3a2600",
+    "tertiary_container": "#4a3510",
+    "on_tertiary_container": "#ffdca8",
+    "error": "#ff7a7a",
+    "error_container": "#5e1b27",
+    "surface": "#000000",
+    "surface_container_lowest": "#000000",
+    "surface_container_low": "#101119",
+    "surface_container": "#151724",
+    "surface_container_high": "#1b1d2b",
+    "surface_container_highest": "#222434",
+    "surface_bright": "#2a2d3e",
+    "on_surface": "#eeeeff",
+    "on_surface_variant": "#9999aa",
+    "outline": "#7d7d90",
+    "outline_variant": "#2e3040",
+    "inverse_surface": "#eeeeff",
+    "white": "#ffffff"
+   },
+   "glass": {
+    "bg": "#000000",
+    "lapis": "#23418f",
+    "gold": "#d9b26a",
+    "white": "#ffffff",
+    "float": "#000000",
+    "text": "#eeeeff",
+    "text_2": "#9999aa",
+    "on_solid": "#12131c",
+    "link": "#a9c1ff",
+    "ok": "#5ad08a",
+    "warn": "#f2b94b",
+    "bad": "#ff7a7a",
+    "stroke": "rgba(255, 255, 255, 0.15)",
+    "stroke_off": "rgba(255, 255, 255, 0.15)",
+    "wash_a": "rgba(35, 65, 143, 0)",
+    "wash_b": "rgba(217, 178, 106, 0)"
+   }
+  }
+ }
+}

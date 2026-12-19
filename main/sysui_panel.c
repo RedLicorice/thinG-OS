@@ -2,6 +2,7 @@
 // wheel, the drawing of the panel and the grip (the layouts of each frame kind: sysui_layout.c).
 #include "sysui_priv.h"
 #include "tfn/theme.h"
+#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 
 // ---------------------------------------------------------------- the settings panel
 // sysui.h. A pull from the zone (input.c holds a new finger there; a move down is a pull) brings the panel: it follows the
@@ -807,12 +808,13 @@ static void draw_slider(const pdef_t *d, int c, int oy)
     const uint16_t accent = vol ? THEME_PANEL_VOL : THEME_PANEL_BRI;
     const uint16_t boost = THEME_PANEL_BOOST;  // (the VOLUME over 100: the boost of the mix)
     const bool boosted = vol && !muted && g_settings.volume > 100;
-    if (s_phe) {  // Hebrew: the name at the right, the value at the left
+    const kfont_t *fv = muted ? f : theme_kf_num(f);  // (the value: the face of the figures of the theme)
+    if (s_phe) {                                      // Hebrew: the name at the right, the value at the left
         text_right(f, b.x + b.w - 6, base, lab, THEME_PANEL_TEXT);
-        ui_text(f, b.x + 6, base, val, muted ? THEME_PANEL_TEXT_DIM : boosted ? boost : accent);
+        ui_text(fv, b.x + 6, base, val, muted ? THEME_PANEL_TEXT_DIM : boosted ? boost : accent);
     } else {
         ui_text(f, b.x + 6, base, lab, THEME_PANEL_TEXT);
-        text_right(f, b.x + b.w - 6, base, val, muted ? THEME_PANEL_TEXT_DIM : boosted ? boost : accent);
+        text_right(fv, b.x + b.w - 6, base, val, muted ? THEME_PANEL_TEXT_DIM : boosted ? boost : accent);
     }
     int x0, x1;
     slider_track(&b, &x0, &x1);
@@ -823,6 +825,8 @@ static void draw_slider(const pdef_t *d, int c, int oy)
     const int cy = b.y + b.h - kr - 3, th = kr < 14 ? 8 : 10;
 #endif
     const int kx = x0 + (int)lroundf(v * (float)(x1 - x0));
+    // (AMOLED NERO: the part of the track that is on is gold glass, darker than the gold of the value)
+    const uint16_t fill = theme_glass() ? theme_role(THEME_R_FILL) : accent;
     ui_rrect(x0 - th / 2, cy - th / 2, x1 - x0 + th, th, th / 2, THEME_PANEL_TRACK);
     if (vol) {
         // the real 100 %: a mark on the track; the part over it (the boost) in orange
@@ -831,10 +835,10 @@ static void draw_slider(const pdef_t *d, int c, int oy)
             ui_rrect(x0 - th / 2, cy - th / 2, kx - x0 + th, th, th / 2, boost);
         }
         ui_rrect(x0 - th / 2, cy - th / 2, (kx < x100 ? kx : x100) - x0 + th, th, th / 2,
-                 muted ? THEME_PANEL_TEXT_DIM : accent);
+                 muted ? THEME_PANEL_TEXT_DIM : fill);
         ui_rrect(x100 - 1, cy - th / 2 - 4, 3, th + 8, 1, THEME_PANEL_TEXT);
     } else {
-        ui_rrect(x0 - th / 2, cy - th / 2, kx - x0 + th, th, th / 2, muted ? THEME_PANEL_TEXT_DIM : accent);
+        ui_rrect(x0 - th / 2, cy - th / 2, kx - x0 + th, th, th / 2, muted ? THEME_PANEL_TEXT_DIM : fill);
     }
     const uint16_t knob = boosted ? boost : accent;
     const bool grab = s_grab == c || (s_adjust && s_focus == c);
@@ -844,6 +848,12 @@ static void draw_slider(const pdef_t *d, int c, int oy)
     ui_circle(kx, cy, kr + (grab ? 8 : 4), muted ? THEME_PANEL_TEXT_DIM : accent, grab ? 110 : 60);
     ui_circle(kx, cy, kr, THEME_PANEL_KNOB, 255);
 #else
+    if (theme_glass()) {
+        // AMOLED NERO: a white knob with a faint white glow (bigger while a finger moves it)
+        ui_circle(kx, cy, kr + (grab ? 6 : 3), THEME_PANEL_KNOB, grab ? 90 : 60);
+        ui_circle(kx, cy, kr - 2, THEME_PANEL_KNOB, 255);
+        return;
+    }
     if (grab) {
         ui_circle(kx, cy, kr + 5, knob, 90);
     }
@@ -873,7 +883,15 @@ static void draw_button(const pdef_t *d, int c, int oy)
         ui_rrect(b.x + 4, b.y + 4, k < b.w - 8 ? k : b.w - 8, b.h - 8, (b.h - 8) / 2, THEME_PANEL_HOLD);
     }
 #else
-    ui_rbox(b.x, b.y, b.w, b.h, 14, fill, edge, 2);
+    if (theme_glass()) {
+        // AMOLED NERO: RESUME is gold glass, MENU is glass (a pill)
+        theme_glass_box(b.x, b.y, b.w, b.h, b.h / 2,
+                        res    ? THEME_GLASS_GOLD
+                        : down ? THEME_GLASS_PRESS
+                               : THEME_GLASS_KEY);
+    } else {
+        ui_rbox(b.x, b.y, b.w, b.h, 14, fill, edge, 2);
+    }
     if (down && !res) {  // the fill of the hold of MENU
         int k = (int)((s_ptick - s_press_t) * (b.w - 8) / MENU_HOLD_MS);
         ui_rrect(b.x + 4, b.y + 4, k < b.w - 8 ? k : b.w - 8, b.h - 8, 10, THEME_PANEL_HOLD);
@@ -926,7 +944,11 @@ static void draw_chip(const pdef_t *d, int c, int oy)
         ui_rbox(b.x, b.y, b.w, b.h, 18, fill, edge, 2);
     }
 #else
-    ui_rbox(b.x, b.y, b.w, b.h, 12, fill, edge, 2);
+    if (theme_glass() && edge == THEME_PANEL_CHIP_EDGE) {
+        theme_glass_box(b.x, b.y, b.w, b.h, 16, down ? THEME_GLASS_PRESS : THEME_GLASS_CARD);  // (AMOLED NERO)
+    } else {
+        ui_rbox(b.x, b.y, b.w, b.h, 12, fill, edge, 2);
+    }
 #endif
     if (down && loss) {  // the fill of a hold (1 s acts)
         int k = (int)((s_ptick - s_press_t) * (b.w - 8) / ACT2_HOLD_MS);

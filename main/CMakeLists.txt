@@ -80,6 +80,21 @@ else()
     if(NOT CONFIG_TFN_DEVICE_PROTECTION)
         list(FILTER ARCADE_SRCS EXCLUDE REGEX "(^|/)device_(guard|vault)\\.c$")
     endif()
+    # THE THEMES (CONFIG_TFN_THEMES, main/theme.c): main/theme_gen.py writes the palette of AMOLED NERO from the copy of
+    # the Minerva colour tokens (third_party/minerva_theme/palette.json) into <build folder>/apps/theme_pal.inc
+    if(NOT CONFIG_TFN_THEMES)
+        list(FILTER ARCADE_SRCS EXCLUDE REGEX "(^|/)theme\\.c$")
+    else()
+        set(theme_deps "${CMAKE_CURRENT_SOURCE_DIR}/theme_gen.py" "${CMAKE_CURRENT_SOURCE_DIR}/tfn/theme.h"
+                       "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/minerva_theme/palette.json")
+        execute_process(COMMAND "${arcade_python}" "${CMAKE_CURRENT_SOURCE_DIR}/theme_gen.py"
+                                --out "${arcade_gen}/theme_pal.inc"
+                        RESULT_VARIABLE theme_rc ERROR_VARIABLE theme_err)
+        if(NOT theme_rc EQUAL 0)
+            message(FATAL_ERROR "Themes: main/theme_gen.py stopped (${theme_rc}):\n${theme_err}")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${theme_deps})
+    endif()
 endif()
 
 # linker.lf has the scheme (the .bss to PSRAM); the generated apps.lf maps the objects of this build to it.
