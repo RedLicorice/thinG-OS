@@ -8,7 +8,8 @@
 "hid": {"bit": 15, "text": "BE A BLUETOOTH KEYBOARD AND MOUSE FOR A COMPUTER"},
 "sound.alert": {"bit": 16, "text": "PLAYS AN ALARM ALSO WHEN THE SOUND IS OFF"},
 "service": {"bit": 18, "text": "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)"},
-"radio.rx": {"bit": 17, "text": "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)"}
+"radio.rx": {"bit": 17, "text": "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)"},
+"ble.scan": {"bit": 19, "text": "SCANS FOR BLUETOOTH DEVICES NEARBY"}
 },
 "names": [
 {"name": "device_guard_setup_allowed", "if": "CONFIG_TFN_DEVICE_PROTECTION", "why": "AI account setup is allowed only during owner administration on a protected board", "by": "TFN OS"},
@@ -121,6 +122,10 @@
 {"name": "usb_audio_sent", "why": "the MIC app: the board as a USB sound input for a computer (main/usb_audio.h)", "by": "TFN OS"},
 {"name": "usb_audio_dropped", "why": "the MIC app: the board as a USB sound input for a computer (main/usb_audio.h)", "by": "TFN OS"},
 {"name": "usb_audio_setting", "why": "the MIC app: the board as a USB sound input for a computer (main/usb_audio.h)", "by": "TFN OS"},
+{"name": "ble_scan_start", "perm": "ble.scan", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
+{"name": "ble_scan_stop", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
+{"name": "ble_scan_on", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
+{"name": "ble_scan_get", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
 {"name": "bt_pad_start", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},
 {"name": "bt_kbd_report", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},
 {"name": "bt_kbd_tap", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},

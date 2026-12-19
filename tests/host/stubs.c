@@ -791,6 +791,14 @@ void bt_pad_send(const pad_report_t *r)
 }
 uint32_t bt_pad_sent(void) { return (uint32_t)sim_pad_reports; }
 void bt_pad_forget(void) {}
+// ORB RADAR: the BLE scan (the host hears no device)
+#include "ble_scan.h"
+static bool sim_ble_scan;
+bool ble_scan_start(const char *name_prefix) { (void)name_prefix; sim_ble_scan = true; return true; }
+void ble_scan_stop(void) { sim_ble_scan = false; }
+bool ble_scan_on(void) { return sim_ble_scan; }
+int ble_scan_get(ble_seen_t *out, int max) { (void)out; (void)max; return 0; }
+void ble_scan_tick(int64_t now_ms) { (void)now_ms; }
 // BT KEYS: the keyboard, the media keys, the mouse (the host tests count them)
 long sim_kbd_reports, sim_mouse_moves;
 void bt_kbd_report(uint8_t mods, const uint8_t keys[6]) { (void)mods; (void)keys; sim_kbd_reports++; }

@@ -3,7 +3,7 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#define TFN_ABI_REV 35
+#define TFN_ABI_REV 36
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -142,6 +142,10 @@ ELFSYM(ble_midi_send, 0x5f46162d, 0xf42b2078)
 ELFSYM(ble_midi_sent, 0x5f45fafd, 0xf42b1078)
 ELFSYM(ble_midi_starts, 0x3bf58aae, 0x941046c6)
 ELFSYM(ble_midi_state, 0xeddea58c, 0x84334606)
+ELFSYM(ble_scan_get, 0x2b0508e5, 0x6b17bcbf)
+ELFSYM(ble_scan_on, 0xb08fd706, 0x00ef5aa1)
+ELFSYM(ble_scan_start, 0x4b51eca9, 0x83886da3)
+ELFSYM(ble_scan_stop, 0xd0934223, 0x71ab3d3b)
 ELFSYM(ble_uuid_cmp, 0xc90aa383, 0x21bfa314)
 ELFSYM(ble_uuid_flat, 0x4707500e, 0x7a47a67b)
 ELFSYM(ble_uuid_init_from_buf, 0xae6f75da, 0x64bca867)
@@ -1601,6 +1605,7 @@ ELFPERM(15, "hid", "BE A BLUETOOTH KEYBOARD AND MOUSE FOR A COMPUTER")
 ELFPERM(16, "sound.alert", "PLAYS AN ALARM ALSO WHEN THE SOUND IS OFF")
 ELFPERM(17, "radio.rx", "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)")
 ELFPERM(18, "service", "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)")
+ELFPERM(19, "ble.scan", "SCANS FOR BLUETOOTH DEVICES NEARBY")
 #endif
 #ifdef ELFNEED
 ELFNEED(_uart_set_pin6, 0xd7e502fd, 0xb66ff8d7, 8)
@@ -1633,6 +1638,7 @@ ELFNEED(ble_gatts_indicate_custom, 0xcbeffef8, 0xa2da6f5e, 6)
 ELFNEED(ble_gatts_notify, 0x9792f70c, 0xdfa2d667, 6)
 ELFNEED(ble_gatts_notify_custom, 0xf8790fe2, 0x2440ada1, 6)
 ELFNEED(ble_hs_id_copy_addr, 0x2e1de68c, 0x0048f82f, 6)
+ELFNEED(ble_scan_start, 0x4b51eca9, 0x83886da3, 19)
 ELFNEED(ble_uuid_cmp, 0xc90aa383, 0x21bfa314, 6)
 ELFNEED(ble_uuid_flat, 0x4707500e, 0x7a47a67b, 6)
 ELFNEED(ble_uuid_init_from_buf, 0xae6f75da, 0x64bca867, 6)

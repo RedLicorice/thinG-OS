@@ -47,6 +47,7 @@
 #include "duel.h"
 #include "console.h"
 #include "bt_pad.h"
+#include "ble_scan.h"
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
 #include "export.h"

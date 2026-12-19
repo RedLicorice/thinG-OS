@@ -111,6 +111,7 @@ const char *bt_pad_midi_name(void)
 #include "ble_midi.h"
 #include "app.h"         // (app_current: the app that owns the stack)
 #include "pad_config.h"  // (pad_config_keep_bt_name: the saved name)
+#include "ble_scan.h"    // (ble_scan_on: the scan has the radio)
 
 static const char *TAG = "pad";
 
@@ -682,6 +683,10 @@ int ble_gatts_conn_can_alloc(void);  // (NimBLE, not in a public header: see bt_
 
 bool bt_pad_start(void)
 {
+    if (ble_scan_on()) {
+        ESP_LOGW(TAG, "the radio is busy: a BLE scan runs");
+        return false;
+    }
     s_owner = app_current();
     s_gone_at = 0;
     // (a start that stopped for lack of RAM tries again: the stack stops, and the RAM comes back)
