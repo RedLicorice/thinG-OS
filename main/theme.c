@@ -35,9 +35,13 @@ static void load(theme_id_t t)
     }
 }
 
+#ifndef CONFIG_TFN_THEME_DEFAULT
+#define CONFIG_TFN_THEME_DEFAULT 0  // (a build with no such option, as the simulator: CLASSIC)
+#endif
+
 void theme_init(void)
 {
-    load((theme_id_t)store_get("theme", THEME_CLASSIC));  // (the store key of the active theme)
+    load((theme_id_t)store_get("theme", CONFIG_TFN_THEME_DEFAULT));  // (the store key of the active theme)
 }
 
 void theme_set(theme_id_t t)
