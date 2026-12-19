@@ -21,6 +21,7 @@
 #include "stocks.h"
 #include "tfn/mfont.h"
 #include "uikit.h"
+#include "theme_text.h"  // (AMOLED NERO: the words in Lato)
 #include "interfont/sb_fonts.inc"
 
 enum {
@@ -92,9 +93,14 @@ static int kt(const kfont_t *f, int x, int base, const char *s, uint16_t c, int 
     ui_text(f, x0, base, s, c);
     return w;
 }
-// a number in Inter (the bytes of sb_fonts.inc: digits, ':', '-', '+', '%', the degree 0xB0)
+// a number in Inter (the bytes of sb_fonts.inc: digits, ':', '-', '+', '%', the degree 0xB0); AMOLED NERO: in the
+// JetBrains Mono of the same size (theme_mono)
 static int mt(const mfont_t *f, int x, int base, const char *s, uint16_t c, int al)
 {
+    const mfont_t *m = theme_mono(f == &SB_T ? THEME_MONO_T : f == &SB_V ? THEME_MONO_V : THEME_MONO_S);
+    if (m) {
+        f = m;
+    }
     const int w = mf_width(f, s, 0), x0 = al_x(x, w, al);
     if (s_shadow) {
         mf_text(f, x0 + 2, base + 2, s, THEME_STANDBY_SHADOW, 110, 0);
@@ -488,8 +494,12 @@ static void draw_tile(int i, int kind, int x, int y, int w, int h, const sb_now_
     tile_fill(kind, n, x_t, &t);
     const bool he = sb_he(), down = sb_pressed() == i, low = h < 92;
     const int r = h / 5 < 8 ? 8 : h / 5 > 16 ? 16 : h / 5;
-    ui_rrect_a(x, y, w, h, r, down ? THEME_STANDBY_TILE_HI : THEME_STANDBY_TILE, down ? 210 : 150);
-    ui_rrect_band(x, y, w, h, r, THEME_STANDBY_TILE_EDGE, 70, 2);  // (a light edge: the slot shows also on a night sky)
+    if (theme_glass()) {
+        theme_glass_box(x, y, w, h, r, down ? THEME_GLASS_PRESS : THEME_GLASS_CARD);  // (AMOLED NERO: a glass card)
+    } else {
+        ui_rrect_a(x, y, w, h, r, down ? THEME_STANDBY_TILE_HI : THEME_STANDBY_TILE, down ? 210 : 150);
+        ui_rrect_band(x, y, w, h, r, THEME_STANDBY_TILE_EDGE, 70, 2);  // (a light edge: the slot shows on a night sky)
+    }
     const int pad = w < 130 ? 8 : 12;
     const int al = he ? AL_R : AL_L, ax = he ? x + w - pad : x + pad;
     const int ir = low ? 11 : 15;
@@ -756,7 +766,11 @@ static void face_night(const sb_now_t *n, const txt_t *t)
     const int W = gfx_w, H = gfx_h;
     const int m = n->tm.h * 60 + n->tm.mi;
     const int dx = (m * 7) % 9 - 4, dy = (m * 5) % 7 - 3;
-    const uint16_t warm = THEME_STANDBY_NIGHT, dim = ui_mix(THEME_STANDBY_NIGHT_BG, THEME_STANDBY_NIGHT, 150);
+    uint16_t warm = THEME_STANDBY_NIGHT, dim = ui_mix(THEME_STANDBY_NIGHT_BG, THEME_STANDBY_NIGHT, 150);
+    if (theme_glass()) {
+        warm = theme_role_dim(THEME_R_TEXT);  // (AMOLED NERO: the always-on variant of the palette)
+        dim = theme_role_dim(THEME_R_TEXT_2);
+    }
     s_shadow = false;
     const char *line = n->nx_kind == NX_TIMER || n->nx_kind == NX_ALARM ? t->next : "";
     if (layout() == LY_TALL) {
@@ -802,8 +816,12 @@ void sb_draw_frame(int64_t now, float dt)
     }
     sb_sky_target(sb_wx(), &n);
     sb_sky_step(dt);
-    sb_sky_draw((float)(now % 600000) / 1000.0f);
-    s_shadow = true;
+    if (theme_glass()) {
+        gfx_fill(theme_role(THEME_R_BG));  // (AMOLED NERO: true black, the pixels are off; no sky)
+    } else {
+        sb_sky_draw((float)(now % 600000) / 1000.0f);
+    }
+    s_shadow = !theme_glass();
     if (face == SB_FACE_GLANCE) {
         face_glance(&n, &t);
     } else {

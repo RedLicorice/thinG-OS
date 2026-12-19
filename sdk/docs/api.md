@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 36: 1547 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 37: 1558 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -48,6 +48,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Other: tc_master.h](#other-tc_masterh)
 - [Other: tfncomp.h](#other-tfncomph)
 - [Other: tfsfx.h](#other-tfsfxh)
+- [Other: theme.h](#other-themeh)
 - [Other: tz.h](#other-tzh)
 - [Other: usb_audio.h](#other-usb_audioh)
 - [Other: watch.h](#other-watchh)
@@ -4645,6 +4646,170 @@ void tfsfx_free(void);
 ```
 
 Stop the effects (a short fade), stop the loader and free the memory (the leave() of the app). When an effect can still sound, it uses the tick of the audio task for the fade (audio_set_tick, then NULL): it waits for the blocks of the fade (about 45 ms), and 0.3 s at most when the audio task does not run its blocks. Then no sound reads the samples (audio_stop_mem) and the memory goes. Call it after the app stops its own tick and its music (midi_bg_stop).
+
+## Other: theme.h
+
+### `theme.h`
+
+#### `theme_id` *(only: am175)*
+
+```c
+theme_id_t theme_id(void);
+```
+
+the active theme
+
+#### `theme_name` *(only: am175)*
+
+```c
+const char *theme_name(theme_id_t t);
+```
+
+the name of a theme ("CLASSIC", "AMOLED NERO")
+
+#### `theme_glass` *(only: am175)*
+
+```c
+bool theme_glass(void);
+```
+
+true when the active theme draws glass on black (AMOLED NERO)
+
+#### `theme_col` *(only: am175)*
+
+```c
+uint16_t theme_col(uint16_t classic, int role);
+```
+
+the colour of a THEME_V name: classic in CLASSIC, else the colour of the role of the active theme
+
+#### `theme_role` *(only: am175)*
+
+```c
+uint16_t theme_role(int role);
+```
+
+the colour of a role (THEME_R_*) in the active theme
+
+#### `theme_role_dim` *(only: am175)*
+
+```c
+uint16_t theme_role_dim(int role);
+```
+
+the same, the always-on variant: less light (the standby at night). CLASSIC: the role colour
+
+#### `theme_glass_box` *(only: am175)*
+
+```c
+void theme_glass_box(int x, int y, int w, int h, int r, int kind);
+```
+
+a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass over black). CLASSIC: a plain box in the role colours
+
+#### `theme_glass_ring` *(only: am175)*
+
+```c
+void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
+```
+
+a soft ring of t px round the box x, y, w x h whose corners have the radius r (out of the box), colour c at alpha a (0..255): the gold edge and the glow of a selected thing
+
+#### `theme_kf` *(only: am175)*
+
+```c
+const kfont_t *theme_kf(const kfont_t *f);
+```
+
+the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in AMOLED NERO; the same height of the capitals. Another face, or CLASSIC: f
+
+#### `theme_kf_num` *(only: am175)*
+
+```c
+const kfont_t *theme_kf_num(const kfont_t *f);
+```
+
+the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in AMOLED NERO. CLASSIC: f
+
+#### `theme_mono` *(only: am175)*
+
+```c
+const mfont_t *theme_mono(int size);
+```
+
+the big figures THEME_MONO_* (JetBrains Mono: digits, ':', '-', '+', '%', ' ', the degree 0xB0); NULL in CLASSIC
+
+#### `theme_id` *(only: am175)*
+
+```c
+static inline theme_id_t theme_id(void);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_glass` *(only: am175)*
+
+```c
+static inline bool theme_glass(void);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_role` *(only: am175)*
+
+```c
+static inline uint16_t theme_role(int role);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_role_dim` *(only: am175)*
+
+```c
+static inline uint16_t theme_role_dim(int role);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_glass_box` *(only: am175)*
+
+```c
+static inline void theme_glass_box(int x, int y, int w, int h, int r, int kind);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_glass_ring` *(only: am175)*
+
+```c
+static inline void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_kf` *(only: am175)*
+
+```c
+static inline const kfont_t *theme_kf(const kfont_t *f);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_kf_num` *(only: am175)*
+
+```c
+static inline const kfont_t *theme_kf_num(const kfont_t *f);
+```
+
+(The comment of the declarations above applies.)
+
+#### `theme_mono` *(only: am175)*
+
+```c
+static inline const mfont_t *theme_mono(int size);
+```
+
+(The comment of the declarations above applies.)
 
 ## Other: tz.h
 

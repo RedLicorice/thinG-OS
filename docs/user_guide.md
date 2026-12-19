@@ -37,6 +37,7 @@ SETUP (in the group SETTINGS) is a list of rows. Drag the list up or down to scr
 | SOUND OUT, SOUND TO USB | Where the sound goes: the speaker, a computer by USB ("TFN SOUND"), or USB-C headphones (on the boards with a USB host) |
 | AUTO ROTATE | The picture turns with the board |
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |
+| THEME | The look of the system screens: CLASSIC, or AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) |
 | SCREEN SLEEP | The time before the screen goes off |
 | POWER OFF | The time in standby on the battery before the board turns off |
 | WAKE ON MOVE | A move of the board lights the screen, or only a touch or a key |

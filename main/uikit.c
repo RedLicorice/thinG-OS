@@ -1,6 +1,7 @@
 // The small kit for app screens (uikit.h).
 #include "tfn_utf8.h"
 #include "uikit.h"
+#include "tfn/theme.h"
 #include <math.h>
 #include <string.h>
 #include "gfx.h"
@@ -378,7 +379,7 @@ int ui_text_w(const kfont_t *f, const char *utf8)
 // the top of the dot line; the capitals of the face sit in the middle of that band.
 static const kfont_t *dot_face(int sc)
 {
-    return sc <= 1 ? &KF_LABEL : sc == 2 ? &KF_TEXT : sc == 3 ? &KF_BIG : &KF_TITLE;
+    return theme_kf(sc <= 1 ? &KF_LABEL : sc == 2 ? &KF_TEXT : sc == 3 ? &KF_BIG : &KF_TITLE);  // (the theme's face)
 }
 static int dot_base(int y, int sc)
 {

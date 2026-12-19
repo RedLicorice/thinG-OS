@@ -224,6 +224,9 @@ enum {
     R_USBSND,
     R_ROTATE,
     R_LANG,
+#if CONFIG_TFN_THEMES
+    R_THEME,  // THEME: CLASSIC / AMOLED NERO (theme.h)
+#endif
     R_SLEEP,
     R_POWER,
     R_DEEP,  // DEEP IDLE: OFF / 10 S / 30 S / 60 S (power.h)
@@ -295,7 +298,10 @@ enum {
     CTRL_STORE,
     CTRL_STANDBY,
     CTRL_HAPTIC,
-    CTRL_HAPUI
+    CTRL_HAPUI,
+#if CONFIG_TFN_THEMES
+    CTRL_THEME,
+#endif
 };
 
 // pages

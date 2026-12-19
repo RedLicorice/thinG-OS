@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 36,
+"rev": 37,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -1398,6 +1398,17 @@
 "tfsfx_play": 22,
 "tfsfx_play_var": 22,
 "tfsfx_ready": 22,
+"theme_col": 37,
+"theme_glass": 37,
+"theme_glass_box": 37,
+"theme_glass_ring": 37,
+"theme_id": 37,
+"theme_kf": 37,
+"theme_kf_num": 37,
+"theme_mono": 37,
+"theme_name": 37,
+"theme_role": 37,
+"theme_role_dim": 37,
 "timer_get": 18,
 "timer_set": 18,
 "tn_close": 22,
@@ -13861,6 +13872,39 @@
 "tab5",
 "watcher"
 ],
+"theme_col": [
+"am175"
+],
+"theme_glass": [
+"am175"
+],
+"theme_glass_box": [
+"am175"
+],
+"theme_glass_ring": [
+"am175"
+],
+"theme_id": [
+"am175"
+],
+"theme_kf": [
+"am175"
+],
+"theme_kf_num": [
+"am175"
+],
+"theme_mono": [
+"am175"
+],
+"theme_name": [
+"am175"
+],
+"theme_role": [
+"am175"
+],
+"theme_role_dim": [
+"am175"
+],
 "time": [
 "am175",
 "am18",
@@ -15282,6 +15326,17 @@
 "ha_call": "CONFIG_TFN_EXTRA_HA",
 "ha_items": "CONFIG_TFN_EXTRA_HA",
 "ha_ready": "CONFIG_TFN_EXTRA_HA",
-"ha_template": "CONFIG_TFN_EXTRA_HA"
+"ha_template": "CONFIG_TFN_EXTRA_HA",
+"theme_col": "CONFIG_TFN_THEMES",
+"theme_glass": "CONFIG_TFN_THEMES",
+"theme_glass_box": "CONFIG_TFN_THEMES",
+"theme_glass_ring": "CONFIG_TFN_THEMES",
+"theme_id": "CONFIG_TFN_THEMES",
+"theme_kf": "CONFIG_TFN_THEMES",
+"theme_kf_num": "CONFIG_TFN_THEMES",
+"theme_mono": "CONFIG_TFN_THEMES",
+"theme_name": "CONFIG_TFN_THEMES",
+"theme_role": "CONFIG_TFN_THEMES",
+"theme_role_dim": "CONFIG_TFN_THEMES"
 }
 }

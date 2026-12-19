@@ -2,6 +2,7 @@
 #include "tfn_speech.h"
 #include "notify.h"
 #include "tfn/theme.h"
+#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "tfn_extras.h"
 #include <math.h>
 #include <stdio.h>

@@ -1,6 +1,7 @@
 // SETUP: the drawing of the main list (the controls, each row, the scroll bar) and the Tab5 text.
 #include "app_settings_priv.h"
-#include "tfn/theme.h"
+#include "theme.h"
+#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "tfn_id.h"
 
 // the about row: values read once a second
@@ -9,10 +10,83 @@ float set_chip_c = NAN;  // the temperature of the chip (board_chip_temp, once a
 
 // ---------------------------------------------------------------- drawing the list
 
+// AMOLED NERO: a control box of glass with round corners (under a finger: the solid accent; on: gold glass)
+static void glass_ctl(int x, int y, int w, int h, bool hot, bool on)
+{
+    if (hot) {
+        ui_rrect(x, y, w, h, h / 4, set_c_accent);
+        return;
+    }
+    theme_glass_box(x, y, w, h, h / 4, on ? THEME_GLASS_GOLD : THEME_GLASS_KEY);
+}
+
+// the card of row i at y: a box with a line at its left (AMOLED NERO: a card of glass). (With CONFIG_TFN_THEMES off
+// it is the plain code: the same firmware as with no themes.)
+#if CONFIG_TFN_THEMES
+static void row_card(int i, int y)
+{
+    if (theme_glass()) {
+        theme_glass_box(LIST_X, y, LIST_W, ROW_H - 6, ROW_H / 5, THEME_GLASS_CARD);
+        return;
+    }
+    gfx_fill_rect(LIST_X, y, LIST_W, ROW_H - 4, (i & 1) ? set_c_card2 : set_c_card);
+    gfx_fill_rect(LIST_X, y, 3, ROW_H - 4, set_c_line);
+}
+#define ROW_CARD(i, y) row_card(i, y)
+#else
+#define ROW_CARD(i, y)                                                                                                 \
+    do {                                                                                                               \
+        gfx_fill_rect(LIST_X, y, LIST_W, ROW_H - 4, (i & 1) ? set_c_card2 : set_c_card);                               \
+        gfx_fill_rect(LIST_X, y, 3, ROW_H - 4, set_c_line);                                                            \
+    } while (0)
+#endif
+
+// AMOLED NERO: the ON / OFF switch of the glass look: a pill (on: gold glass) with a white knob, at the right end of the
+// box of the control
+static void glass_switch(int x, int y, int w, bool on, bool hot)
+{
+    const int h = CTL_H - 8, sw = 2 * h - 6, sx = x + w - sw, sy = y + 4;
+    if (hot) {
+        ui_rrect(sx, sy, sw, h, h / 2, set_c_accent);
+    } else if (on) {
+        theme_glass_box(sx, sy, sw, h, h / 2, THEME_GLASS_GOLD);
+    } else {
+        theme_glass_box(sx, sy, sw, h, h / 2, THEME_GLASS_CARD);
+    }
+    const int kr = h / 2 - 4;
+    ui_circle(on ? sx + sw - h / 2 : sx + h / 2, sy + h / 2, kr, on ? THEME_SETUP_KNOB : set_c_dim, 255);
+    gfx_text_center_in(x, w - sw - 4, y + CTL_H / 2 - 7, on ? "ON" : "OFF", 1, on ? set_c_text : set_c_dim);
+}
+
+// AMOLED NERO: a bar of glass (a track, the gold fill to the value; VOLUME: the part over 100 and its mark) and the
+// value in the face of the figures
+static void glass_bar(int y, int value, int max, bool hot, bool vol)
+{
+    const int x = BAR_X, by = y + BAR_DY, h = 22, fill = value * BAR_W / max, f100 = vol ? 100 * BAR_W / max : BAR_W;
+    char val[8];
+    snprintf(val, sizeof(val), "%d%%", vol ? value : value * 100 / max);
+    theme_glass_box(x, by, BAR_W, h, h / 2, THEME_GLASS_CARD);
+    if (fill > 0) {
+        ui_rrect(x, by, fill < f100 ? fill : f100, h, h / 2, hot ? set_c_accent : THEME_SETUP_BAR);
+    }
+    if (fill > f100) {
+        ui_rrect(x + f100 - h / 2, by, fill - f100 + h / 2, h, h / 2, THEME_SETUP_BOOST);
+    }
+    if (vol) {
+        gfx_fill_rect(x + f100 - 1, by - 3, 2, h + 6, set_c_text);
+    }
+    const kfont_t *f = theme_kf_num(&KF_TEXT);
+    ui_text_c(f, x + BAR_W / 2, by + h / 2 + f->asc / 2, val, set_c_text);
+}
+
 static void button(int x, int y, int w, int h, const char *label, int scale, bool hot, bool on)
 {
-    gfx_fill_rect(x, y, w, h, hot ? set_c_accent : (on ? set_c_box_on : set_c_box));
-    gfx_frame_rect(x, y, w, h, 1, set_c_line);
+    if (theme_glass()) {
+        glass_ctl(x, y, w, h, hot, on);
+    } else {
+        gfx_fill_rect(x, y, w, h, hot ? set_c_accent : (on ? set_c_box_on : set_c_box));
+        gfx_frame_rect(x, y, w, h, 1, set_c_line);
+    }
     gfx_text_center_in(x, w, y + (h - 7 * scale) / 2, label, scale, hot ? THEME_SETUP_TEXT_HOT : set_c_text);
 }
 
@@ -20,6 +94,10 @@ static void button(int x, int y, int w, int h, const char *label, int scale, boo
 // over 100 (the boost) in orange
 static void bar_v(int y, int value, int max, bool hot, bool vol)
 {
+    if (theme_glass()) {
+        glass_bar(y, value, max, hot, vol);
+        return;
+    }
     char buf[8];
     int fill = value * BAR_W / max;
     gfx_fill_rect(BAR_X, y + BAR_DY, BAR_W, 22, set_c_box);
@@ -102,6 +180,10 @@ static const char *usbsnd_sub(int m)
 static void toggle(int y, bool on, bool hot)
 {
     int x = RIGHT_X, w = RIGHT_W;
+    if (theme_glass()) {
+        glass_switch(x, y, w, on, hot);
+        return;
+    }
     gfx_fill_rect(x, y, w, CTL_H, hot ? set_c_accent : (on ? set_c_box_on : set_c_box));
     gfx_frame_rect(x, y, w, CTL_H, 1, set_c_line);
     int kx = on ? x + w - 38 : x + 4;
@@ -120,8 +202,12 @@ static void value_ctl(int cy, const char *val, int c_prev, int c_next)
 {
     bool hot = set_active == c_next;
     arrow_btn(SLP_PREV_X, cy, true, set_active == c_prev);
-    gfx_fill_rect(SLP_NEXT_X, cy, SLP_NEXT_W, CTL_H, hot ? set_c_accent : set_c_box);
-    gfx_frame_rect(SLP_NEXT_X, cy, SLP_NEXT_W, CTL_H, 1, set_c_line);
+    if (theme_glass()) {
+        glass_ctl(SLP_NEXT_X, cy, SLP_NEXT_W, CTL_H, hot, false);
+    } else {
+        gfx_fill_rect(SLP_NEXT_X, cy, SLP_NEXT_W, CTL_H, hot ? set_c_accent : set_c_box);
+        gfx_frame_rect(SLP_NEXT_X, cy, SLP_NEXT_W, CTL_H, 1, set_c_line);
+    }
     gfx_text_center_in(SLP_NEXT_X, SLP_NEXT_W - 20, cy + CTL_H / 2 - 7, val, 2,
                        hot ? THEME_SETUP_TEXT_HOT : set_c_text);
     gfx_text(SLP_NEXT_X + SLP_NEXT_W - 18, cy + CTL_H / 2 - 7, ">", 2, hot ? THEME_SETUP_TEXT_HOT : set_c_dim);
@@ -160,8 +246,12 @@ static void web_ctl(int cy, bool page)
         return;
     }
     bool hot = set_active == CTRL_WEB;
-    gfx_fill_rect(RIGHT_X, cy, RIGHT_W, CTL_H, hot ? set_c_accent : set_c_box_on);
-    gfx_frame_rect(RIGHT_X, cy, RIGHT_W, CTL_H, 1, set_c_line);
+    if (theme_glass()) {
+        glass_ctl(RIGHT_X, cy, RIGHT_W, CTL_H, hot, true);
+    } else {
+        gfx_fill_rect(RIGHT_X, cy, RIGHT_W, CTL_H, hot ? set_c_accent : set_c_box_on);
+        gfx_frame_rect(RIGHT_X, cy, RIGHT_W, CTL_H, 1, set_c_line);
+    }
     gfx_text_center_in(RIGHT_X, RIGHT_W, cy + CTL_H / 2 - 14, "START", 2, hot ? THEME_SETUP_TEXT_HOT : set_c_text);
     gfx_text_center_in(RIGHT_X, RIGHT_W, cy + CTL_H / 2 + 6, "HOTSPOT", 1, hot ? THEME_SETUP_TEXT_HOT : set_c_text);
 }
@@ -172,8 +262,12 @@ static void ascale_ctl(int y, int cy)
     char buf[24];
     bool hot = set_active == CTRL_AS_MODE, au = imu_accel_scale_auto();
     button(MINUS_X, cy, BTN_W, CTL_H, "-", 2, set_active == CTRL_AS_MINUS, false);
-    gfx_fill_rect(BAR_X, cy, BAR_W, CTL_H, hot ? set_c_accent : (au ? set_c_box_on : set_c_box));
-    gfx_frame_rect(BAR_X, cy, BAR_W, CTL_H, 1, set_c_line);
+    if (theme_glass()) {
+        glass_ctl(BAR_X, cy, BAR_W, CTL_H, hot, au);
+    } else {
+        gfx_fill_rect(BAR_X, cy, BAR_W, CTL_H, hot ? set_c_accent : (au ? set_c_box_on : set_c_box));
+        gfx_frame_rect(BAR_X, cy, BAR_W, CTL_H, 1, set_c_line);
+    }
     snprintf(buf, sizeof(buf), "%s X%.2f", au ? "AUTO" : "SET", (double)imu_accel_scale());
     gfx_text_center_in(BAR_X, BAR_W, cy + CTL_H / 2 - 7, buf, 2, hot ? THEME_SETUP_TEXT_HOT : set_c_text);
     button(PLUS_X, cy, BTN_W, CTL_H, "+", 2, set_active == CTRL_AS_PLUS, false);
@@ -485,8 +579,7 @@ static void draw_row(int i, int64_t now)
     if (y + ROW_H < 0 || y >= SCR_H) {
         return;
     }
-    gfx_fill_rect(LIST_X, y, LIST_W, ROW_H - 4, (i & 1) ? set_c_card2 : set_c_card);
-    gfx_fill_rect(LIST_X, y, 3, ROW_H - 4, set_c_line);
+    ROW_CARD(i, y);
     int cy = y + CTL_Y;
     char buf[96];
     switch (r) {
@@ -889,8 +982,7 @@ static void draw_row(int i, int64_t now)
     if (y + ROW_H < 0 || y >= SCR_H) {
         return;
     }
-    gfx_fill_rect(LIST_X, y, LIST_W, ROW_H - 4, (i & 1) ? set_c_card2 : set_c_card);
-    gfx_fill_rect(LIST_X, y, 3, ROW_H - 4, set_c_line);
+    ROW_CARD(i, y);
     int cy = y + CTL_Y;
     char buf[96], b2[48];
     switch (r) {
@@ -1043,10 +1135,14 @@ static void list_caps_round(void)
 {
     gfx_fill_rect(0, 0, SCR_W, SET_LIST_Y, THEME_SETUP_BG);
     gfx_fill_rect(0, SET_LIST_B, SCR_W, SCR_H - SET_LIST_B, THEME_SETUP_BG);
-    ui_text_c(&KF_BIG, SCR_W / 2, SR(70), "SETUP", set_c_accent);
+    ui_text_c(&KF_BIG, SCR_W / 2, SR(70), "SETUP", theme_glass() ? set_c_text : set_c_accent);
     bool hot = set_active == CTRL_BACK;
     int bx = SCR_W / 2 - SR(80);
-    ui_rrect(bx, SET_BACK_Y, SR(160), SET_BACK_H, SET_BACK_H / 3, hot ? set_c_accent : set_c_box);
+    if (theme_glass() && !hot) {
+        theme_glass_box(bx, SET_BACK_Y, SR(160), SET_BACK_H, SET_BACK_H / 2, THEME_GLASS_KEY);  // (AMOLED NERO)
+    } else {
+        ui_rrect(bx, SET_BACK_Y, SR(160), SET_BACK_H, SET_BACK_H / 3, hot ? set_c_accent : set_c_box);
+    }
     ui_text_c(&KF_TEXT, SCR_W / 2, SET_BACK_Y + SET_BACK_H / 2 + KF_TEXT.asc / 2, "< BACK",
               hot ? THEME_SETUP_TEXT_HOT : set_c_text);
     int lh = SET_LIST_B - SET_LIST_Y, track = lh - 8, th = track * lh / (set_nrows * ROW_H);
@@ -1056,11 +1152,38 @@ static void list_caps_round(void)
 }
 #endif
 
+#if CONFIG_TFN_THEMES
+// THEME (CONFIG_TFN_THEMES): the name, the line, the button of the theme now; the other rows: draw_row
+static void draw_row_theme(int i, int64_t now)
+{
+    const int y = set_row_y(i), cy = y + CTL_Y;
+    if (set_rows[i] != R_THEME) {
+        draw_row(i, now);
+        return;
+    }
+    if (y + ROW_H < 0 || y >= SCR_H) {
+        return;
+    }
+    row_card(i, y);
+#if SET_WIDE
+    row_text(y, "THEME", "THE LOOK OF THE SYSTEM SCREENS", set_c_dim, SUB_R);
+#else
+    gfx_text(TEXT_X, y + 6, "THEME", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, "THE LOOK OF THE", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, "SYSTEM SCREENS", 1, set_c_dim);
+#endif
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, theme_name(theme_id()), 1, set_active == CTRL_THEME, theme_glass());
+}
+#define DRAW_ROW draw_row_theme
+#else
+#define DRAW_ROW draw_row
+#endif
+
 void set_list_render(int64_t now)
 {
     gfx_fill(THEME_SETUP_BG);
     for (int i = 0; i < set_nrows; i++) {
-        draw_row(i, now);
+        DRAW_ROW(i, now);
     }
 #if BOARD_ROUND
     if (SET_RND) {
