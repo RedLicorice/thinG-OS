@@ -54,6 +54,12 @@ uint32_t usb_audio_sent(void) { return 0; }
 uint32_t usb_audio_dropped(void) { return 0; }
 bool usb_audio_setting(void) { return false; }
 
+// ORB RADAR (main/tfn/ble_scan.h): on the PC no Bluetooth, the scan does not start.
+__attribute__((weak)) bool ble_scan_start(const char *name_prefix) { (void)name_prefix; return false; }
+__attribute__((weak)) void ble_scan_stop(void) {}
+__attribute__((weak)) bool ble_scan_on(void) { return false; }
+__attribute__((weak)) int ble_scan_get(void *out, int max) { (void)out; (void)max; return 0; }
+
 // BT KEYS (main/bt_pad.h): on the PC no Bluetooth, the link stays off.
 __attribute__((weak)) bool bt_pad_start(void) { return false; }
 __attribute__((weak)) int bt_pad_state(void) { return 0; }

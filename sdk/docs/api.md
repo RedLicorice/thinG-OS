@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 35: 1543 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 36: 1547 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -29,6 +29,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Drawing modules](#drawing-modules) (`qr.h`)
 - [Network and data modules](#network-and-data-modules) (`tfnet.h`)
 - [Other: alarm.h](#other-alarmh)
+- [Other: ble_scan.h](#other-ble_scanh)
 - [Other: companion.h](#other-companionh)
 - [Other: device_guard.h](#other-device_guardh)
 - [Other: haptic.h](#other-haptich)
@@ -3142,6 +3143,42 @@ int clock_source(void);
 ```
 
 0 none, 1 the clock chip, 2 the network
+
+## Other: ble_scan.h
+
+### `ble_scan.h`
+
+#### `ble_scan_start`
+
+```c
+bool ble_scan_start(const char *name_prefix);
+```
+
+Start the scan. name_prefix: keep only the devices with a name that starts with it (NULL or "": all). The list starts empty. false = no Bluetooth on this board, the radio is busy (the gamepad) or too little internal RAM.
+
+#### `ble_scan_stop`
+
+```c
+void ble_scan_stop(void);
+```
+
+Stop the scan and the BLE stack (its internal RAM comes back).
+
+#### `ble_scan_on`
+
+```c
+bool ble_scan_on(void);
+```
+
+The scan runs.
+
+#### `ble_scan_get`
+
+```c
+int ble_scan_get(ble_seen_t *out, int max);
+```
+
+Copy the list (at most max devices) into out: returns the number of devices.
 
 ## Other: companion.h
 

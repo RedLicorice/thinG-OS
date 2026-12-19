@@ -780,6 +780,7 @@ static void main_frame(void)
         ota_tick(t);
         layout_tick(t);
         bt_pad_tick(t);        // (the BLE stack stops after the app that started it: its RAM comes back)
+        ble_scan_tick(t);      // (the same for the BLE scan)
         notify_alert_tick(t);  // an alert of a service (tfn_notify_alert): the wake, the sound, the open of its app
         standby_tick(t,
                      mai_saver == SAVER_ON    ? 2
