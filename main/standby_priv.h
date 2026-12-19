@@ -3,19 +3,20 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "gfx.h"
+#include "tfn/theme.h"
 #include "tfn/tz.h"
 
 // ---------------------------------------------------------------- the colours (a system screen uses names)
-#define THEME_STANDBY_TEXT      rgb(255, 255, 255)  // the time and the main text
-#define THEME_STANDBY_TEXT_DIM  rgb(214, 220, 240)  // the date lines
-#define THEME_STANDBY_SHADOW    rgb(0, 0, 0)        // the shadow under the text on the sky
-#define THEME_STANDBY_TILE      rgb(10, 12, 32)     // a slot of GLANCE (with alpha on the sky)
-#define THEME_STANDBY_TILE_HI   rgb(60, 66, 110)    // a slot under the finger
-#define THEME_STANDBY_TILE_EDGE rgb(200, 210, 255)  // the edge of a slot (with alpha)
-#define THEME_STANDBY_NIGHT     rgb(201, 115, 58)   // the clock of NIGHT (dim and warm)
-#define THEME_STANDBY_NIGHT_BG  rgb(0, 0, 0)        // the black of NIGHT (an AMOLED pixel is off)
-#define THEME_STANDBY_OUTSIDE   rgb(0, 0, 0)        // a round frame: outside the circle
-#define THEME_STANDBY_ICON_SUN  rgb(255, 211, 106)  // the small weather icons
+#define THEME_STANDBY_TEXT      THEME_V(rgb(255, 255, 255), TEXT)    // the time and the main text
+#define THEME_STANDBY_TEXT_DIM  THEME_V(rgb(214, 220, 240), TEXT_2)  // the date lines
+#define THEME_STANDBY_SHADOW    rgb(0, 0, 0)                         // the shadow under the text on the sky
+#define THEME_STANDBY_TILE      THEME_V(rgb(10, 12, 32), CARD)       // a slot of GLANCE (with alpha on the sky)
+#define THEME_STANDBY_TILE_HI   THEME_V(rgb(60, 66, 110), PRESS)     // a slot under the finger
+#define THEME_STANDBY_TILE_EDGE THEME_V(rgb(200, 210, 255), STROKE)  // the edge of a slot (with alpha)
+#define THEME_STANDBY_NIGHT     rgb(201, 115, 58)                    // the clock of NIGHT (dim and warm)
+#define THEME_STANDBY_NIGHT_BG  rgb(0, 0, 0)                         // the black of NIGHT (an AMOLED pixel is off)
+#define THEME_STANDBY_OUTSIDE   rgb(0, 0, 0)                         // a round frame: outside the circle
+#define THEME_STANDBY_ICON_SUN  rgb(255, 211, 106)                   // the small weather icons
 #define THEME_STANDBY_ICON_CL   rgb(230, 232, 255)
 #define THEME_STANDBY_ICON_MN   rgb(217, 220, 255)
 #define THEME_STANDBY_ICON_RN   rgb(150, 200, 255)

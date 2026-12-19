@@ -3,7 +3,11 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
+#if (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
+#define TFN_ABI_REV 37
+#else
 #define TFN_ABI_REV 36
+#endif
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1577,6 +1581,19 @@ ELFSYM(nvs_get_stats, 0xcb665e29, 0x848876b0)
 ELFSYM(uxTaskGetNumberOfTasks, 0xcbf7dcdf, 0xe29737e5)
 ELFSYM(uxTaskGetSystemState, 0x6a46d163, 0xf63f2290)
 ELFSYM(vTaskGetInfo, 0xa924bd28, 0xea6321b8)
+#endif
+#if (TFN_KIND_AM175) && (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
+ELFSYM(theme_col, 0x1da8449f, 0x706619ad)
+ELFSYM(theme_glass, 0x98a6e465, 0xb03a2730)
+ELFSYM(theme_glass_box, 0x907c812b, 0xf2dab3ab)
+ELFSYM(theme_glass_ring, 0xb8496a64, 0x0e940b0a)
+ELFSYM(theme_id, 0xd1b078ba, 0x428daa13)
+ELFSYM(theme_kf, 0xd1aa3b76, 0x42869813)
+ELFSYM(theme_kf_num, 0x4a0a6209, 0xb5eba399)
+ELFSYM(theme_mono, 0xe1fffc38, 0xed955158)
+ELFSYM(theme_name, 0x38fb51b4, 0x084f8d53)
+ELFSYM(theme_role, 0x385b0783, 0x0fc386ac)
+ELFSYM(theme_role_dim, 0x9e70fa02, 0x47c3f44a)
 #endif
 #if TFN_KIND_TAB5
 ELFSYM(fprintf, 0x608416f6, 0xdec93d1f)
