@@ -167,6 +167,13 @@ menu "TFN OS"
         range 0 1
         default 0
 
+    config TFN_SCREEN_KEY_DEFAULT
+        bool "SETUP > SCREEN KEY is ON on a board that has no choice saved"
+        default n
+        help
+            main/main_keys.c screen_key: a short press of PWR at the top level of the menu turns the screen off (and
+            a short press of BOOT on the 3.49). The user can still switch it in SETUP (store "scr_key").
+
     menu "TFN OS extras"
         # The optional features of the core (main/apps.json core.extras). When an extra is off, its files are not
         # in the build, and its hooks in the core are empty.

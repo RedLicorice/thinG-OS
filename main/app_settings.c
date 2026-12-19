@@ -529,7 +529,7 @@ static void do_ctrl(int c)
         sfx_ui(SFX_CLICK);
         break;
     case CTRL_SKEY:  // SCREEN KEY (main.c screen_key): ON = a short press of the key turns the screen off
-        store_set("scr_key", store_get("scr_key", 0) ? 0 : 1);
+        store_set("scr_key", settings_screen_key() ? 0 : 1);
         sfx_ui(SFX_CLICK);
         break;
     case CTRL_DEV:  // TFN OS: app files with no signature can run

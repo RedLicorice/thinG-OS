@@ -213,6 +213,15 @@ uint32_t store_get(const char *key, uint32_t def)
     }
     return v;
 }
+bool settings_screen_key(void)
+{
+#ifdef CONFIG_TFN_SCREEN_KEY_DEFAULT
+    return store_get("scr_key", 1) != 0;
+#else
+    return store_get("scr_key", 0) != 0;
+#endif
+}
+
 int settings_lang_all(void)
 {
     return s_lang_all == 0xFF ? -1 : s_lang_all;

@@ -41,7 +41,7 @@ SETUP (in the group SETTINGS) is a list of rows. Drag the list up or down to scr
 | SCREEN SLEEP | The time before the screen goes off |
 | POWER OFF | The time in standby on the battery before the board turns off |
 | WAKE ON MOVE | A move of the board lights the screen, or only a touch or a key |
-| SCREEN KEY | ON: BOOT turns the screen off and on, and PWR in the menu turns the board off |
+| SCREEN KEY | ON: BOOT turns the screen off and on, and PWR at the top of the menu turns the screen off (ON by default on the AMOLED-1.75C) |
 | WIFI | The WiFi networks (section 2.1) |
 | HOTSPOT | The own WiFi network of the board (section 9) |
 | WEB PAGE | The address of the web page of the board, and QR CODE |

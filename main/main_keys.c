@@ -63,7 +63,7 @@ void mai_boot_key_poll(int64_t t)
     s_boot_seen = false;
     if (!boot_key_now() && !seen) {
         // a short press that nothing else took (not the panel, not an app with the key, not the long press of CHAT)
-        if (down_at && !done && !own && t - down_at >= PWR_SHORT_MS && store_get("scr_key", 0)) {
+        if (down_at && !done && !own && t - down_at >= PWR_SHORT_MS && settings_screen_key()) {
             screen_key(t, "the BOOT key");
         }
         if (down_at) {
@@ -106,7 +106,7 @@ void mai_boot_key_poll(int64_t t)
 // THE SCREEN KEY: a short press of BOOT (the 3.49) turns the screen off now and the next one on again, as
 // the side key of a phone; a short press of PWR at the top level of the menu (where it did nothing) turns it off. An off by the key is the user's: no awake app, keep_on app or radio
 // link turns the screen on again, only a touch, a key, a call or (with WAKE ON MOVE) a move.
-// It is an option: SETUP > SCREEN KEY (store "scr_key"), OFF by default (the keys act as on a board with no such option).
+// It is an option: SETUP > SCREEN KEY (store "scr_key"), OFF by default unless the board sets CONFIG_TFN_SCREEN_KEY_DEFAULT (the keys act as on a board with no such option).
 static void screen_key(int64_t t, const char *why)
 {
     if (mai_saver == SAVER_ON) {
@@ -291,7 +291,7 @@ void mai_pwr_key_poll(int64_t t)
             app_open(&app_menu);
         } else if (menu_back()) {
             sfx_ui(SFX_BACK);  // in the menu: up one level
-        } else if (store_get("scr_key", 0)) {
+        } else if (settings_screen_key()) {
             screen_key(t, "the PWR key");  // at the top level of the menu: the screen off
         }
     }
