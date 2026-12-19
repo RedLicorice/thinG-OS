@@ -1,6 +1,7 @@
 // The console commands of the input: the touch, the keys and the keyboard, the motion sensor, the gamepad (the table: console.c).
 #include "console_priv.h"
 #include "pad_config.h"
+#include "rotate.h"
 
 static const char *TAG = "console";
 
@@ -226,6 +227,33 @@ void con_orient(char *cmd)
     }
     ESP_LOGI(TAG, "orient %d, auto turn %s", (int)gfx_orient(), g_settings.auto_rotate ? "on" : "off");
 }
+
+#if CONFIG_TFN_FREE_ROTATE
+// "rot": the free turn (rotate.h). "rot <deg>" = a fixed theta (no IMU) and the mode FREE until "rot auto" or a
+// restart; "rot auto" = theta from the IMU and the saved mode; "rot frame <0|1|2>" = a test of the three flush paths
+// with the app now (rot_test_frame()); "rot" = show the state. The answer is one line:
+// ROT mode <m> forced <0|1> theta <deg> phi <deg> orient <o> shown 0x<orient bits of the last frame> sphi <deg>
+void con_rot(char *cmd)
+{
+    static const char *const M[ROT_MODES] = {"4-WAY", "8-WAY", "FREE"};
+    char *a = strtok(NULL, " \t\r\n");
+    if (a && !strcmp(a, "auto")) {
+        rot_auto();
+    } else if (a && !strcmp(a, "frame")) {
+        const char *n = strtok(NULL, " \t\r\n");
+        rot_test_frame(n ? atoi(n) : 2);
+        vTaskDelay(pdMS_TO_TICKS(100));  // (a frame of the main task: the state below shows it)
+    } else if (a) {
+        rot_force(strtof(a, NULL));
+    }
+    int shown = 0;
+    float sphi = 0;
+    board_rot_shown(&shown, &sphi);
+    const int o = (int)gfx_orient();
+    printf("ROT mode %s forced %d theta %.3f phi %.3f orient %d shown 0x%X sphi %.3f\n", M[rot_mode()], rot_forced(),
+           (double)rot_theta(), (double)rot_residual(o), o, shown, (double)sphi);
+}
+#endif
 
 // "touchw"
 void con_touchw(char *cmd)

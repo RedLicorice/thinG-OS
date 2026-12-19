@@ -957,6 +957,27 @@ static void row_haptic(int r, int y, int cy)
     }
 }
 
+#if CONFIG_TFN_FREE_ROTATE
+// ROTATE: the mode of the free turn (rotate.h)
+static void row_frot(int y, int cy)
+{
+    static const char *const M[ROT_MODES] = {"4-WAY", "8-WAY", "FREE"};
+    const int m = rot_mode_saved();
+    gfx_text(TEXT_X, y + 6, "ROTATE", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10,
+             m == ROT_FREE   ? "ANY ANGLE"
+             : m == ROT_8WAY ? "STEPS OF 45"
+                             : "STEPS OF 90",
+             1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, "WITH AUTO ROTATE", 1, set_c_dim);
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, M[m], 1, set_active == CTRL_FROT, m != ROT_4WAY);
+}
+// the rows of "default" in draw_row(): ROTATE and ABOUT
+#define ROW_DEFAULT(r, y, cy, buf, n) ((r) == R_FROT ? row_frot((y), (cy)) : row_about((y), (buf), (n)))
+#else
+#define ROW_DEFAULT(r, y, cy, buf, n) row_about((y), (buf), (n))
+#endif
+
 // the rows with a button at the right that opens a page or changes one setting
 static void row_open(int r, int y, int cy, char *buf, size_t bsz)
 {
@@ -1123,7 +1144,7 @@ static void draw_row(int i, int64_t now)
         ascale_ctl(y, cy);
         break;
     default:
-        row_about(y, buf, sizeof(buf));
+        ROW_DEFAULT(r, y, cy, buf, sizeof(buf));
         break;
     }
 }

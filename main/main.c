@@ -16,6 +16,7 @@
 #include "radio_play.h"
 #include "standby.h"
 #include "tfn/companion.h"
+#include "rotate.h"
 
 static const char *TAG = "main";
 
@@ -510,6 +511,7 @@ static bool frame_saver(int64_t t)
 static bool frame_panel(int64_t t)
 {
     menu_auto_rotate(t);
+    rot_tick(t);  // (the free turn, rotate.h: the angle of the board for the flush)
 
     // the settings panel: the zone, a pull and its finger, the motion (sysui.c)
 #if BOARD_UI_TABLET

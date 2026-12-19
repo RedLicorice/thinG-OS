@@ -85,6 +85,10 @@ static int ctrl_right(int r)
         return CTRL_USBSND;
     case R_ROTATE:
         return CTRL_ROTATE;
+#if CONFIG_TFN_FREE_ROTATE
+    case R_FROT:
+        return CTRL_FROT;
+#endif
     case R_LANG:
         return CTRL_LANG;
 #if CONFIG_TFN_THEMES
@@ -426,9 +430,38 @@ static bool do_ctrl_page(int c)
     return true;
 }
 
+// the < and > of the sleep and power choices (true: c was one of them)
+static bool do_ctrl_power(int c)
+{
+    switch (c) {
+    case CTRL_SLEEP_PREV:
+        g_settings.sleep = (uint8_t)((g_settings.sleep + SLEEP_CHOICES - 1) % SLEEP_CHOICES);
+        break;
+    case CTRL_SLEEP_NEXT:
+        g_settings.sleep = (uint8_t)((g_settings.sleep + 1) % SLEEP_CHOICES);
+        break;
+    case CTRL_PWOFF_PREV:
+        power_set_off_choice((power_off_choice() + POWER_OFF_CHOICES - 1) % POWER_OFF_CHOICES);
+        break;
+    case CTRL_PWOFF_NEXT:
+        power_set_off_choice((power_off_choice() + 1) % POWER_OFF_CHOICES);
+        break;
+    case CTRL_DEEP_PREV:
+        power_set_deep_choice((power_deep_choice() + POWER_DEEP_CHOICES - 1) % POWER_DEEP_CHOICES);
+        break;
+    case CTRL_DEEP_NEXT:
+        power_set_deep_choice((power_deep_choice() + 1) % POWER_DEEP_CHOICES);
+        break;
+    default:
+        return false;
+    }
+    sfx_ui(SFX_CLICK);
+    return true;
+}
+
 static void do_ctrl(int c)
 {
-    if (do_ctrl_page(c)) {
+    if (do_ctrl_page(c) || do_ctrl_power(c)) {
         settings_save();
         return;
     }
@@ -476,6 +509,12 @@ static void do_ctrl(int c)
         g_settings.auto_rotate = !g_settings.auto_rotate;
         sfx_ui(SFX_CLICK);
         break;
+#if CONFIG_TFN_FREE_ROTATE
+    case CTRL_FROT:  // ROTATE: the next mode of the free turn
+        rot_set_mode((rot_mode_saved() + 1) % ROT_MODES);
+        sfx_ui(SFX_CLICK);
+        break;
+#endif
     case CTRL_LANG:  // APP LANGUAGE: all apps (each app can then set its own in its panel)
         settings_lang_all_set(settings_lang_all() == 0 ? 1 : 0);
         sfx_ui(SFX_CLICK);
@@ -495,30 +534,6 @@ static void do_ctrl(int c)
         break;
     case CTRL_DEV:  // TFN OS: app files with no signature can run
         do_ctrl_dev();
-        break;
-    case CTRL_SLEEP_PREV:
-        g_settings.sleep = (uint8_t)((g_settings.sleep + SLEEP_CHOICES - 1) % SLEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_SLEEP_NEXT:
-        g_settings.sleep = (uint8_t)((g_settings.sleep + 1) % SLEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_PWOFF_PREV:
-        power_set_off_choice((power_off_choice() + POWER_OFF_CHOICES - 1) % POWER_OFF_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_PWOFF_NEXT:
-        power_set_off_choice((power_off_choice() + 1) % POWER_OFF_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_DEEP_PREV:
-        power_set_deep_choice((power_deep_choice() + POWER_DEEP_CHOICES - 1) % POWER_DEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_DEEP_NEXT:
-        power_set_deep_choice((power_deep_choice() + 1) % POWER_DEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
         break;
     case CTRL_WIFI:
         open_wifi_page();
@@ -657,6 +672,11 @@ static void set_init(void)
         if (!imu && (r == R_ROTATE || r == R_TILT || r == R_ASCALE || r == R_TCAL || r == R_MOVE)) {
             continue;
         }
+#if CONFIG_TFN_FREE_ROTATE
+        if (!imu && r == R_FROT) {
+            continue;
+        }
+#endif
         if (BOARD_WHEEL && (r == R_TILT || r == R_ASCALE || r == R_TCAL)) {
             continue;  // (the Watcher: no motion sensor)
         }

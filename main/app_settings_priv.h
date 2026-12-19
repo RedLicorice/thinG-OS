@@ -30,6 +30,7 @@
 #include "tfn_pub.h"
 #include "tfn_sstore.h"
 #include "tfn_defaults.h"
+#include "rotate.h"
 #include "pool_page.h"
 #include "usb_audio.h"
 #include "usb_phones.h"
@@ -223,6 +224,9 @@ enum {
     R_HAPUI,   // TOUCH VIBRATION: the ticks of the UI
     R_USBSND,
     R_ROTATE,
+#if CONFIG_TFN_FREE_ROTATE
+    R_FROT,  // ROTATE: 4-WAY / 8-WAY / FREE (rotate.h)
+#endif
     R_LANG,
 #if CONFIG_TFN_THEMES
     R_THEME,  // THEME: CLASSIC / AMOLED NERO (theme.h)
@@ -299,6 +303,9 @@ enum {
     CTRL_STANDBY,
     CTRL_HAPTIC,
     CTRL_HAPUI,
+#if CONFIG_TFN_FREE_ROTATE
+    CTRL_FROT,
+#endif
 #if CONFIG_TFN_THEMES
     CTRL_THEME,
 #endif
