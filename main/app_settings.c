@@ -430,9 +430,38 @@ static bool do_ctrl_page(int c)
     return true;
 }
 
+// the < and > of the sleep and power choices (true: c was one of them)
+static bool do_ctrl_power(int c)
+{
+    switch (c) {
+    case CTRL_SLEEP_PREV:
+        g_settings.sleep = (uint8_t)((g_settings.sleep + SLEEP_CHOICES - 1) % SLEEP_CHOICES);
+        break;
+    case CTRL_SLEEP_NEXT:
+        g_settings.sleep = (uint8_t)((g_settings.sleep + 1) % SLEEP_CHOICES);
+        break;
+    case CTRL_PWOFF_PREV:
+        power_set_off_choice((power_off_choice() + POWER_OFF_CHOICES - 1) % POWER_OFF_CHOICES);
+        break;
+    case CTRL_PWOFF_NEXT:
+        power_set_off_choice((power_off_choice() + 1) % POWER_OFF_CHOICES);
+        break;
+    case CTRL_DEEP_PREV:
+        power_set_deep_choice((power_deep_choice() + POWER_DEEP_CHOICES - 1) % POWER_DEEP_CHOICES);
+        break;
+    case CTRL_DEEP_NEXT:
+        power_set_deep_choice((power_deep_choice() + 1) % POWER_DEEP_CHOICES);
+        break;
+    default:
+        return false;
+    }
+    sfx_ui(SFX_CLICK);
+    return true;
+}
+
 static void do_ctrl(int c)
 {
-    if (do_ctrl_page(c)) {
+    if (do_ctrl_page(c) || do_ctrl_power(c)) {
         settings_save();
         return;
     }
@@ -505,30 +534,6 @@ static void do_ctrl(int c)
         break;
     case CTRL_DEV:  // TFN OS: app files with no signature can run
         do_ctrl_dev();
-        break;
-    case CTRL_SLEEP_PREV:
-        g_settings.sleep = (uint8_t)((g_settings.sleep + SLEEP_CHOICES - 1) % SLEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_SLEEP_NEXT:
-        g_settings.sleep = (uint8_t)((g_settings.sleep + 1) % SLEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_PWOFF_PREV:
-        power_set_off_choice((power_off_choice() + POWER_OFF_CHOICES - 1) % POWER_OFF_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_PWOFF_NEXT:
-        power_set_off_choice((power_off_choice() + 1) % POWER_OFF_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_DEEP_PREV:
-        power_set_deep_choice((power_deep_choice() + POWER_DEEP_CHOICES - 1) % POWER_DEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
-        break;
-    case CTRL_DEEP_NEXT:
-        power_set_deep_choice((power_deep_choice() + 1) % POWER_DEEP_CHOICES);
-        sfx_ui(SFX_CLICK);
         break;
     case CTRL_WIFI:
         open_wifi_page();
