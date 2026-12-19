@@ -36,8 +36,8 @@
 
 // ================================================================ the settings
 sb_cfg_t sb_cfg;
-// the default slots: WEATHER, HEBREW DATE, NOTICES, NEXT
-#define SLOTS_DEFAULT ((uint32_t)(SL_WEATHER | SL_HEBREW << 8 | SL_NOTICES << 16 | (uint32_t)SL_NEXT << 24))
+// the default slots: WEATHER, BATTERY, NOTICES, NEXT
+#define SLOTS_DEFAULT ((uint32_t)(SL_WEATHER | SL_BATTERY << 8 | SL_NOTICES << 16 | (uint32_t)SL_NEXT << 24))
 void sb_cfg_load(void)
 {
     sb_cfg.on = store_get("sb_on", 1) != 0;
