@@ -175,6 +175,9 @@ static void toggle(int r)
         break;
     default:
         sb_cfg.slot[r - RW_SLOT] = (uint8_t)((sb_cfg.slot[r - RW_SLOT] + 1) % SL_KINDS);
+        if (sb_cfg.slot[r - RW_SLOT] == SL_HEBREW && !sb_he()) {
+            sb_cfg.slot[r - RW_SLOT]++;  // (the Hebrew date only in Hebrew)
+        }
         break;
     }
     if (r != RW_SHOW) {

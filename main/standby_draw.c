@@ -107,7 +107,8 @@ static int mt(const mfont_t *f, int x, int base, const char *s, uint16_t c, int 
 typedef struct {
     char hm[8], hh[4], mm[4];            // the time ("--:--" when the board does not know it)
     char day_en[12], dm_en[24];          // "Friday", "13 November"
-    char day_he[24], hd_he[48], hy[16];  // "יום שישי", "כ״ב בחשוון", "תשפ״ז"
+    char day_he[24], hd_he[48], hy[16];  // "יום שישי", "כ״ב בחשוון", "תשפ״ז" (only in Hebrew: else "")
+    char hline[76];                      // "<day_he>, <hd_he>" (only in Hebrew: else "")
     char next[64];                       // "Alarm 06:45"
     char temp[12], cond[48], hilo[32];   // "22°", "Partly cloudy", "H 26  L 17"
     int icon;
@@ -199,11 +200,14 @@ static void texts(const sb_now_t *n, txt_t *t)
         const int wd = (n->tm.wd + 7) % 7;
         snprintf(t->day_en, sizeof t->day_en, "%s", DAY[wd]);
         snprintf(t->dm_en, sizeof t->dm_en, "%d %s", n->tm.d, MON[(n->tm.mo + 11) % 12]);
-        snprintf(t->day_he, sizeof t->day_he, wd == 6 ? "%s" : "יום %s", DHE[wd]);
-        sb_hdate(n, t->hd_he, sizeof t->hd_he, false);
-        char y[48];
-        sb_hdate(n, y, sizeof y, true);
-        snprintf(t->hy, sizeof t->hy, "%s", y + strlen(t->hd_he) + (y[strlen(t->hd_he)] ? 1 : 0));
+        if (he) {  // (the Hebrew day and date: only when the language is Hebrew)
+            snprintf(t->day_he, sizeof t->day_he, wd == 6 ? "%s" : "יום %s", DHE[wd]);
+            sb_hdate(n, t->hd_he, sizeof t->hd_he, false);
+            char y[48];
+            sb_hdate(n, y, sizeof y, true);
+            snprintf(t->hy, sizeof t->hy, "%s", y + strlen(t->hd_he) + (y[strlen(t->hd_he)] ? 1 : 0));
+            snprintf(t->hline, sizeof t->hline, "%s, %s", t->day_he, t->hd_he);
+        }
     } else {
         snprintf(t->hm, sizeof t->hm, "--:--");
         snprintf(t->hh, sizeof t->hh, "--");
@@ -406,6 +410,9 @@ static void tile_fill(int kind, const sb_now_t *n, const txt_t *x, tile_t *t)
 {
     const bool he = sb_he();
     memset(t, 0, sizeof *t);
+    if (kind == SL_HEBREW && !he) {
+        kind = SL_BATTERY;  // (the Hebrew date only in Hebrew)
+    }
     switch (kind) {
     case SL_WEATHER:
         tile_weather(n, x, t, he);
@@ -555,7 +562,7 @@ static void face_sky_bar(const txt_t *t)
     char d[48];
     snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
     kt(&KF_BIG, 26, 130, d, s_dim, AL_L, 300);
-    snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+    strlcpy(d, t->hline, sizeof d);
     kt(&KF_TEXT, 26, 158, t->day_he[0] ? d : "", s_dim, AL_L, 300);
     sky_weather(W - 22, 62, AL_R, t);
     kt(&KF_TEXT, W - 22, 92, t->cond, s_ink, AL_R, 280);
@@ -568,7 +575,7 @@ static void face_sky_tall(const txt_t *t)
     const int W = gfx_w, H = gfx_h, cx = W / 2;
     const bool big = H >= 500;  // (the 3.49 upright; the CoreS3 upright is 320 high)
     char d[64];
-    snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+    strlcpy(d, t->hline, sizeof d);
     kt(&KF_TEXT, cx, big ? 40 : 22, d, s_dim, AL_C, W - 12);
     const int hb = big ? 150 : 104, mb = big ? 255 : 186;
     mt(&SB_T, cx, hb, t->hh, s_ink, AL_C);
@@ -595,7 +602,7 @@ static void face_sky_wide(const txt_t *t)
     if (W >= 560) {
         // (a wide frame: the time at the left, the weather at the right)
         const int tb = H / 2 + 20, lx = W / 16;
-        snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+        strlcpy(d, t->hline, sizeof d);
         kt(&KF_TEXT, lx, tb - SB_T.asc - 22, d, s_dim, AL_L, W / 2);
         mt(&SB_T, lx, tb, t->hm, s_ink, AL_L);
         snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
@@ -607,7 +614,7 @@ static void face_sky_wide(const txt_t *t)
         return;
     }
     const float k = H / 240.0f;
-    snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+    strlcpy(d, t->hline, sizeof d);
     kt(&KF_TEXT, cx, (int)(26 * k), d, s_dim, AL_C, W - 16);
     mt(&SB_T, cx, (int)(108 * k), t->hm, s_ink, AL_C);
     snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
@@ -623,7 +630,7 @@ static void face_sky_port(const txt_t *t)
 {
     const int W = gfx_w, H = gfx_h, cx = W / 2;
     char d[64];
-    snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+    strlcpy(d, t->hline, sizeof d);
     kt(&KF_TEXT, cx, H * 10 / 100, d, s_dim, AL_C, W - 20);
     mt(&SB_T, cx, H * 32 / 100, t->hm, s_ink, AL_C);
     snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
@@ -652,7 +659,7 @@ static void face_sky_round(const sb_now_t *n, const txt_t *t, int64_t now)
     const int S = gfx_w, c = S / 2;
     rim_seconds(n, now);
     char d[64];
-    snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+    strlcpy(d, t->hline, sizeof d);
     const sb_place_t *p = sb_place();
     kt(&KF_NAME, c, S * 15 / 100, p->ok ? p->name : "", s_dim, AL_C, S / 2);
     kt(&KF_TEXT, c, S * 27 / 100, d, s_dim, AL_C, S * 7 / 10);
@@ -678,13 +685,13 @@ static void face_glance(const sb_now_t *n, const txt_t *t)
         mt(&SB_T, 18, 94, t->hm, s_ink, AL_L);
         snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
         kt(&KF_TEXT, 20, 126, d, s_dim, AL_L, 290);
-        snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+        strlcpy(d, t->hline, sizeof d);
         kt(&KF_NAME, 20, 152, d, s_dim, AL_L, 290);
         tiles_grid(326, 8, W - 334, H - 16, 8, n, t);
         return;
     case LY_TALL:
         if (H >= 500) {
-            snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+            strlcpy(d, t->hline, sizeof d);
             kt(&KF_NAME, cx, 28, d, s_dim, AL_C, W - 12);
             mt(&SB_T, cx, 120, t->hh, s_ink, AL_C);
             mt(&SB_T, cx, 212, t->mm, s_ink, AL_C);
@@ -706,7 +713,7 @@ static void face_glance(const sb_now_t *n, const txt_t *t)
             mt(&SB_T, lx, tb, t->hm, s_ink, AL_L);
             snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
             kt(&KF_BIG, lx, tb + 40, d, s_dim, AL_L, W / 2 - lx);
-            snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+            strlcpy(d, t->hline, sizeof d);
             kt(&KF_TEXT, lx, tb + 70, d, s_dim, AL_L, W / 2 - lx);
             tiles_grid(W / 2, 12, W / 2 - 12, H - 24, 10, n, t);
             return;
@@ -717,7 +724,7 @@ static void face_glance(const sb_now_t *n, const txt_t *t)
         tiles_grid(8, 110 * H / 240, W - 16, H - 110 * H / 240 - 8, 8, n, t);
         return;
     case LY_PORT:
-        snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+        strlcpy(d, t->hline, sizeof d);
         kt(&KF_TEXT, cx, H * 8 / 100, d, s_dim, AL_C, W - 20);
         mt(&SB_T, cx, H * 8 / 100 + 26 + SB_T.asc, t->hm, s_ink, AL_C);
         snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
@@ -731,7 +738,7 @@ static void face_glance(const sb_now_t *n, const txt_t *t)
             const int y = i < 2 ? S * 13 / 100 : S * 70 / 100;
             draw_tile(i, sb_cfg.slot[i], c - tw - g / 2 + (i & 1) * (tw + g), y, tw, S * 17 / 100, n, t);
         }
-        snprintf(d, sizeof d, "%s, %s", t->day_he, t->hd_he);
+        strlcpy(d, t->hline, sizeof d);
         kt(&KF_TEXT, c, S * 38 / 100, d, s_dim, AL_C, S * 3 / 4);
         mt(&SB_T, c, S * 40 / 100 + 4 + SB_T.asc, t->hm, s_ink, AL_C);
         snprintf(d, sizeof d, "%s %s", t->day_en, t->dm_en);
