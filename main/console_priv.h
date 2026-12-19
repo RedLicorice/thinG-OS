@@ -92,6 +92,8 @@ void con_finger(char *cmd);
 void con_key(char *cmd);
 void con_finger2(char *cmd);
 void con_shot(char *cmd);
+void con_pshot(char *cmd);
+void con_rot(char *cmd);
 void con_wake(char *cmd);
 void con_panel(char *cmd);
 void con_dispoff(char *cmd);

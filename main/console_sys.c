@@ -3,6 +3,7 @@
 #include "board.h"
 #include "standby.h"
 #include "tfn_sstore.h"
+#include "rotate.h"
 
 static const char *TAG = "console";
 
@@ -240,6 +241,29 @@ void con_mmu(char *cmd)
     printf("MMU END\n");
 }
 
+// the n bytes at p in base64 lines "#<mark>..." of 1024 characters ("shot", "pshot")
+static inline __attribute__((always_inline)) void con_b64_lines(const uint8_t *p, int n, char mark)
+{
+    static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char line[2 + 1024 + 2];
+    for (int i = 0; i < n;) {
+        int k = 0;
+        line[k++] = '#';
+        line[k++] = mark;
+        for (int j = 0; j < 256 && i < n; j++, i += 3) {  // 768 bytes: 1024 characters
+            uint32_t v = (uint32_t)p[i] << 16 | (uint32_t)(i + 1 < n ? p[i + 1] : 0) << 8 | (i + 2 < n ? p[i + 2] : 0);
+            line[k++] = B64[(v >> 18) & 63];
+            line[k++] = B64[(v >> 12) & 63];
+            line[k++] = i + 1 < n ? B64[(v >> 6) & 63] : '=';
+            line[k++] = i + 2 < n ? B64[v & 63] : '=';
+        }
+        line[k++] = '\n';
+        line[k] = 0;
+        fputs(line, stdout);
+        vTaskDelay(pdMS_TO_TICKS(2));  // the game (and the idle task) run between the lines
+    }
+}
+
 // "shot"
 void con_shot(char *cmd)
 {
@@ -255,37 +279,40 @@ void con_shot(char *cmd)
     if (!g_shot_ready) {
         printf("SHOT FAILED\n");
     } else {
-        static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         const uint8_t *p = (const uint8_t *)g_shot_buf;
         int n = g_shot_w * g_shot_h * 2;
         // no log lines of the other tasks while the picture goes out: they would wait for the console,
         // and the main loop with them (a game of 2 BOARDS then loses its link)
         esp_log_level_set("*", ESP_LOG_NONE);
         printf("SHOT %d %d\n", g_shot_w, g_shot_h);
-        char line[2 + 1024 + 2];
-        for (int i = 0; i < n;) {
-            int k = 0;
-            line[k++] = '#';
-            line[k++] = 'S';
-            for (int j = 0; j < 256 && i < n; j++, i += 3) {  // 768 bytes: 1024 characters
-                uint32_t v =
-                        (uint32_t)p[i] << 16 | (uint32_t)(i + 1 < n ? p[i + 1] : 0) << 8 | (i + 2 < n ? p[i + 2] : 0);
-                line[k++] = B64[(v >> 18) & 63];
-                line[k++] = B64[(v >> 12) & 63];
-                line[k++] = i + 1 < n ? B64[(v >> 6) & 63] : '=';
-                line[k++] = i + 2 < n ? B64[v & 63] : '=';
-            }
-            line[k++] = '\n';
-            line[k] = 0;
-            fputs(line, stdout);
-            vTaskDelay(pdMS_TO_TICKS(2));  // the game (and the idle task) run between the lines
-        }
+        con_b64_lines(p, n, 'S');
         printf("SHOT END\n");
         fflush(stdout);
         esp_log_level_set("*", ESP_LOG_INFO);
     }
     __atomic_sub_fetch(&g_shot_busy, 1, __ATOMIC_SEQ_CST);
 }
+
+#if CONFIG_TFN_FREE_ROTATE
+// "pshot": what the PANEL shows (board_pshot_begin(): 466 x 466, RGB565 big-endian, the byte order of "shot"), in the
+// form of "shot" with the head PSHOT and the lines "#P"
+void con_pshot(char *cmd)
+{
+    int w = 0, h = 0;
+    const uint16_t *m = board_pshot_begin(&w, &h);
+    if (!m) {
+        printf("PSHOT FAILED\n");
+        return;
+    }
+    esp_log_level_set("*", ESP_LOG_NONE);  // (as "shot")
+    printf("PSHOT %d %d\n", w, h);
+    con_b64_lines((const uint8_t *)m, w * h * 2, 'P');
+    printf("PSHOT END\n");
+    fflush(stdout);
+    esp_log_level_set("*", ESP_LOG_INFO);
+    board_pshot_end();
+}
+#endif
 
 // "wake"
 void con_wake(char *cmd)

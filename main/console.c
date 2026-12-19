@@ -67,6 +67,10 @@ static const con_cmd_t CON_CMDS[] = {
         {"finger2", con_finger2},
         {"fmove2", con_finger2},
         {"shot", con_shot},
+#if CONFIG_TFN_FREE_ROTATE
+        {"pshot", con_pshot},
+        {"rot", con_rot},
+#endif
         {"wake", con_wake},
         {"panel", con_panel},
         {"dispoff", con_dispoff},

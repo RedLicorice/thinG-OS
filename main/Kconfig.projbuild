@@ -135,6 +135,15 @@ menu "TFN OS"
         bool "Log the IMU values two times per second"
         default n
 
+    config TFN_FREE_ROTATE
+        bool "Turn the picture to any angle (the AMOLED-1.75C)"
+        depends on TFN_TARGET_AMOLED175
+        default n
+        help
+            main/rotate.c: the SETUP row ROTATE (4-WAY, 8-WAY, FREE) and the console "rot" and "pshot". In 8-WAY
+            and FREE the flush of board_am175.c turns the picture by the angle of the board, on top of the four
+            orientations. When it is off, the code is not in the build.
+
     config TFN_SELFTEST
         bool "Self-test: open each app, tap to start, log the frame rate"
         default n
