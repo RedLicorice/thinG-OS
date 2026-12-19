@@ -430,7 +430,7 @@ static void row_move(int y, int cy)
 // the SCREEN KEY row: the state and ON / OFF
 static void row_skey(int y, int cy)
 {
-    bool on = store_get("scr_key", 0) != 0;
+    bool on = settings_screen_key();
     row_text(y, "SCREEN KEY", on ? "BOOT: THE SCREEN OFF AND ON. PWR IN THE MENU: OFF" : "OFF: THE KEYS ACT AS BEFORE",
              set_c_dim, SUB_R);
     toggle(cy, on, set_active == CTRL_SKEY);
@@ -1086,7 +1086,7 @@ static void draw_row(int i, int64_t now)
         break;
     }
     case R_SKEY: {
-        bool on = store_get("scr_key", 0) != 0;
+        bool on = settings_screen_key();
         gfx_text(TEXT_X, y + 6, "SCREEN KEY", 2, set_c_text);
         gfx_text(TEXT_X, cy + 10, on ? "PWR IN THE MENU" : "OFF: THE KEYS", 1, set_c_dim);
         gfx_text(TEXT_X, cy + 22, on ? "TURNS IT OFF" : "ACT AS BEFORE", 1, set_c_dim);

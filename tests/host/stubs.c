@@ -125,6 +125,7 @@ void settings_save(void) {}
 void settings_load(void) {}
 void settings_apply(void) {}
 int settings_lang_all(void) { uint32_t v = store_get("lang_all", 0xFF); return v > 1 ? -1 : (int)v; }
+bool settings_screen_key(void) { return store_get("scr_key", 0) != 0; }
 void settings_lang_all_set(int lang) { store_set("lang_all", lang ? 1 : 0); }
 void board_backlight(uint8_t l) {}
 void app_open(const app_t *a) { sim_opened = a; }

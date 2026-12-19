@@ -24,4 +24,6 @@ bool store_spill_del(const char *key);
 // SETUP > APP LANGUAGE: the language of all apps (-1 = not set, 0 English, 1 Hebrew). A missing "*_lang" key of an app
 // gives it; settings_lang_all_set() also clears the "*_lang" keys of the apps (each app then follows it).
 int settings_lang_all(void);
+// SETUP > SCREEN KEY (store "scr_key", main_keys.c screen_key): with no choice saved, CONFIG_TFN_SCREEN_KEY_DEFAULT
+bool settings_screen_key(void);
 void settings_lang_all_set(int lang);

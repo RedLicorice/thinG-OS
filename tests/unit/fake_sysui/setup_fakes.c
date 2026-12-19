@@ -282,6 +282,10 @@ void power_set_off_choice(int c)
     (void)c;
 }
 
+bool settings_screen_key(void)
+{
+    return store_get("scr_key", 0) != 0;
+}
 int settings_lang_all(void)
 {
     return 0;
