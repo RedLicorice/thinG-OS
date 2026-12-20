@@ -1,20 +1,20 @@
 #pragma once
 // THE ADVERTISING OF THE BACKGROUND USERS of the BLE stack (ble_core.h): the iPhone link (ios_link.c) and the services
-// of the apps (app_gatt.c). They share one legacy advertising set, connectable, with the public address of the board
-// (NimBLE has no other set while CONFIG_BT_NIMBLE_EXT_ADV is off, and the apps call the legacy advertising API).
-// - Each user gives its part: the bytes of its packet and of its scan response, and its interval. One part
-//   advertises alone. Two parts take turns of ADV_TURN_MS (the solicitation of ANCS, a 128-bit UUID of an app and the
-//   name do not fit in the 31 + 31 bytes together).
-// - After a connection the set starts again while a connection is free (CONFIG_BT_NIMBLE_MAX_CONNECTIONS).
-// - Another advertiser (the gamepad of bt_pad.c, an app with the "ble" class) goes first: the set waits for its end.
-// - The links that the set makes get the security events here (ble_core_sec_event); the users get the other GAP
+// of the apps (app_gatt.c). Each user has its part: the bytes of its packet and of its scan response, and its interval.
+// The solicitation of ANCS, a 128-bit UUID of an app and the name do not fit in the 31 + 31 bytes together, so each
+// part has its own advertising set (NimBLE extended advertising, CONFIG_BT_NIMBLE_EXT_ADV: the instance 1 for the
+// iPhone link, 2 for the apps; the instance 0 is the legacy API of the gamepad and the apps, ble_core.c). The sets use
+// legacy PDUs (connectable, scannable, the public address of the board): each scanner sees them as before. They run at
+// the same time.
+// - A set (re)starts when its part is set or changes (ble_adv_set), at each start of the host, and after the end of
+//   the set (a connection that it made, a disconnection that frees a connection), on the host task.
+// - No set runs while all the connections are in use (CONFIG_BT_NIMBLE_MAX_CONNECTIONS), or while the gamepad has the
+//   radio (it advertises on the instance 0).
+// - The links that a set makes get the security events here (ble_core_sec_event); the users get the other GAP
 //   events with a listener (ble_gap_event_listener_register).
-// The calls run on the app task (ble_adv_tick: main.c, each pass).
 #include <stdbool.h>
 #include <stdint.h>
 #include "sdkconfig.h"
-
-#define ADV_TURN_MS 1000
 
 enum {
     ADV_PART_IOS,   // the iPhone link: the solicitation of ANCS (a new pairing), the name
@@ -29,16 +29,13 @@ typedef struct {
 } ble_adv_part_t;
 
 #if CONFIG_TFN_IOS_LINK || CONFIG_TFN_APP_GATT
-// The part of a user (NULL: none). The set starts again only when the part changed.
+// The part of a user (NULL: none): its set starts again when the part changed (any task).
 void ble_adv_set(int part, const ble_adv_part_t *p);
-void ble_adv_tick(int64_t now_ms);
 // all the connections of the stack are in use (no central can connect now)
 bool ble_adv_full(void);
 // the name of the board in the advertising and in the GAP service: the name of FRIENDS, else "TFN"
 const char *ble_adv_name(void);
-#else
-static inline void ble_adv_tick(int64_t now_ms)
-{
-    (void)now_ms;
-}
+// ble_core.c: the host is ready (the sets start) / the host task ended
+void ble_adv_host_sync(void);
+void ble_adv_host_stop(void);
 #endif

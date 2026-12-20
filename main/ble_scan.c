@@ -26,10 +26,6 @@ int ble_scan_get(ble_seen_t *out, int max)
     (void)max;
     return 0;
 }
-void ble_scan_tick(int64_t now_ms)
-{
-    (void)now_ms;
-}
 #else
 
 #include "freertos/FreeRTOS.h"
@@ -56,8 +52,9 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static ble_seen_t s_seen[BLE_SCAN_MAX];
 static int s_n;
 static char s_prefix[BLE_SCAN_NAME];
-static const app_t *s_owner;
-static int64_t s_gone_at;
+static const app_t *s_owner;  // the app that started the scan (scan_gone stops it after that app)
+static void scan_gone(void);
+static ble_later_t s_gone_l = BLE_LATER(scan_gone);  // (the app task: 2 s after the owning app closed)
 
 // One packet: the device of this address gets the signal, and the name when the packet has one.
 static void heard(const uint8_t addr[6], const char *name, int8_t rssi)
@@ -100,18 +97,29 @@ static void heard(const uint8_t addr[6], const char *name, int8_t rssi)
 
 static void disc_start(void);
 
+// one advertising packet or scan response
+static void report(const uint8_t addr[6], const uint8_t *data, uint8_t len, int8_t rssi)
+{
+    char name[BLE_SCAN_NAME] = "";
+    struct ble_hs_adv_fields f;
+    if (ble_hs_adv_parse_fields(&f, data, len) == 0 && f.name && f.name_len) {
+        const int n = f.name_len < BLE_SCAN_NAME - 1 ? f.name_len : BLE_SCAN_NAME - 1;
+        memcpy(name, f.name, n);
+        name[n] = 0;
+    }
+    heard(addr, name, rssi);
+}
+
 static int gap_event(struct ble_gap_event *ev, void *arg)
 {
     (void)arg;
     if (ev->type == BLE_GAP_EVENT_DISC) {
-        char name[BLE_SCAN_NAME] = "";
-        struct ble_hs_adv_fields f;
-        if (ble_hs_adv_parse_fields(&f, ev->disc.data, ev->disc.length_data) == 0 && f.name && f.name_len) {
-            const int n = f.name_len < BLE_SCAN_NAME - 1 ? f.name_len : BLE_SCAN_NAME - 1;
-            memcpy(name, f.name, n);
-            name[n] = 0;
-        }
-        heard(ev->disc.addr.val, name, ev->disc.rssi);
+        report(ev->disc.addr.val, ev->disc.data, ev->disc.length_data, ev->disc.rssi);
+#if CONFIG_BT_NIMBLE_EXT_ADV
+    } else if (ev->type == BLE_GAP_EVENT_EXT_DISC) {
+        // (with extended advertising, ble_gap_disc runs an extended scan: each report comes here)
+        report(ev->ext_disc.addr.val, ev->ext_disc.data, ev->ext_disc.length_data, ev->ext_disc.rssi);
+#endif
     } else if (ev->type == BLE_GAP_EVENT_DISC_COMPLETE && s_state == SC_ON) {
         disc_start();  // (the controller ended the scan: it goes on)
     }
@@ -147,12 +155,29 @@ static void on_sync(void)
         disc_start();
     }
 }
-static const ble_user_ops_t SCAN_OPS = {.sync = on_sync};
+// the open app changed (the app task): the scan stops 2 s after the app that started it (a quick switch between apps
+// does not stop it)
+static void scan_app(void)
+{
+    if (app_current() == s_owner) {
+        ble_later_stop(&s_gone_l);
+    } else {
+        ble_later_arm(&s_gone_l, 2000);
+    }
+}
+static void scan_gone(void)
+{
+    if (app_current() != s_owner) {
+        ble_scan_stop();
+    }
+}
+
+static const ble_user_ops_t SCAN_OPS = {.sync = on_sync, .app = scan_app};
 
 bool ble_scan_start(const char *name_prefix)
 {
     s_owner = app_current();
-    s_gone_at = 0;
+    ble_later_stop(&s_gone_l);
     strlcpy(s_prefix, name_prefix ? name_prefix : "", sizeof(s_prefix));
     taskENTER_CRITICAL(&s_lock);
     s_n = 0;
@@ -196,23 +221,5 @@ int ble_scan_get(ble_seen_t *out, int max)
     }
     taskEXIT_CRITICAL(&s_lock);
     return out ? n : 0;
-}
-
-void ble_scan_tick(int64_t now_ms)
-{
-    if (s_state != SC_ON) {
-        return;
-    }
-    if (app_current() == s_owner) {
-        s_gone_at = 0;
-        return;
-    }
-    // (2 s: a quick switch between apps does not stop the scan)
-    if (!s_gone_at) {
-        s_gone_at = now_ms;
-    } else if (now_ms - s_gone_at >= 2000) {
-        s_gone_at = 0;
-        ble_scan_stop();
-    }
 }
 #endif

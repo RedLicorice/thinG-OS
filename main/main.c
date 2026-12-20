@@ -258,6 +258,7 @@ static void switch_app(const app_t *app, int64_t t)
     power_hold(false);  // (app_standby_hold: only for the app that asked)
     mai_pocket_ms = 0;
     mai_app = app;
+    ble_core_app_changed();  // (the BLE users: the stack of a gamepad or a scan stops after its app, the advertising)
     gfx_set_native(BOARD_ROUND ? app->round : app->native);
     gfx_hi_want(false);  // (the Tab5: a new app starts with the normal frame)
     if (app != &app_menu) {
@@ -356,8 +357,26 @@ static void alloc_failed(size_t size, uint32_t caps, const char *fn)
     esp_backtrace_print(8);  // (the code that asked for the memory: a fault that comes after a failed request)
 }
 
+// THE INBOX OF THE APP TASK: other tasks and one-shot timers post a function that must run here (a start or a stop
+// of the BLE stack: ble_later_t of ble_core.h). Each pass of the main loop takes what waits; nothing else is checked.
+static QueueHandle_t s_calls;
+void app_task_call(void (*fn)(void))
+{
+    if (!s_calls || xQueueSend(s_calls, &fn, 0) != pdTRUE) {
+        ESP_LOGE(TAG, "the inbox of the app task is full: a call is lost");
+    }
+}
+static void app_task_calls(void)
+{
+    void (*fn)(void);
+    while (xQueueReceive(s_calls, &fn, 0) == pdTRUE) {
+        fn();
+    }
+}
+
 void app_main(void)
 {
+    s_calls = xQueueCreate(16, sizeof(void (*)(void)));
     heap_caps_register_failed_alloc_callback(alloc_failed);
     evlog_init();     // the Tab5: the event log (evlog.h); nothing on the other boards
     tab5_kbd_init();  // the Tab5 keyboard (tab5_kbd.h); nothing on the other boards
@@ -408,10 +427,11 @@ void app_main(void)
             ALL_APPS[i]->init();
         }
     }
-    notify_init();   // the notices of /data/notify.bin (notify.h)
-    standby_init();  // STANDBY: the settings and the last weather (standby.h)
-    tfn_init();      // TFN OS: the installed apps
-    watch_init();    // the background checks of the app files (watch.h) (their init() runs when each one loads)
+    notify_init();    // the notices of /data/notify.bin (notify.h)
+    standby_init();   // STANDBY: the settings and the last weather (standby.h)
+    tfn_init();       // TFN OS: the installed apps (and the services of the apps: app_gatt.h)
+    ios_link_init();  // the iPhone link: its start after the start of the board (ios_link.h)
+    watch_init();     // the background checks of the app files (watch.h) (their init() runs when each one loads)
     ESP_LOGI(TAG, "board V%d, volume %d, brightness %d, internal RAM free %u", (int)board_version(), g_settings.volume,
              g_settings.brightness, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     console_init();
@@ -771,6 +791,7 @@ static void main_frame(void)
     int64_t fr1 = 0, fr2 = 0, fr3 = 0;
 #endif
     device_guard_tick();
+    app_task_calls();  // (the calls that other tasks and timers posted: the BLE stack, ble_core.h)
     {
         int64_t t = tfn_now_ms();
         tfn_tick();  // TFN OS: a scan of the installed apps that another task asked for
@@ -784,11 +805,6 @@ static void main_frame(void)
         mai_saver_update(t);
         ota_tick(t);
         layout_tick(t);
-        bt_pad_tick(t);        // (the BLE stack stops after the app that started it: its RAM comes back)
-        ble_scan_tick(t);      // (the same for the BLE scan)
-        app_gatt_tick(t);      // the services of the apps (app_gatt.h; first: its table is in the first start)
-        ios_link_tick(t);      // the iPhone link: SETUP > IPHONE, the advertising (ios_link.h)
-        ble_adv_tick(t);       // the advertising of the two (ble_adv.h)
         notify_alert_tick(t);  // an alert of a service (tfn_notify_alert): the wake, the sound, the open of its app
         standby_tick(t,
                      mai_saver == SAVER_ON    ? 2

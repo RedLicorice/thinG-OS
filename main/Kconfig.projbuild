@@ -212,7 +212,8 @@ menu "TFN OS"
         help
             main/app_gatt.c: each installed app with "gatt" in its app.json (the class "ble.gatt") gets its GATT
             service (rx: write, tx: notify) in the table of the BLE stack, and the board advertises it while the app is
-            installed, beside the iPhone link (main/ble_adv.c: one shared advertising set). The ABI names tfn_gatt_*
+            installed, beside the iPhone link (main/ble_adv.c: an advertising set of its own, at the same time; it
+            needs BT_NIMBLE_EXT_ADV with 2 more advertising instances). The ABI names tfn_gatt_*
             work only on a board with this option. When it is off, none of this is in the build.
 
     menu "TFN OS extras"

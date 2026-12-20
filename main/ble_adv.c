@@ -1,32 +1,40 @@
-// The shared advertising of the background users of the BLE stack (see ble_adv.h). All logs have the tag "bleadv".
+// The advertising sets of the background users of the BLE stack (see ble_adv.h). All logs have the tag "bleadv".
+// Everything here runs on the host task (ble_timer_t), except ble_adv_set (any task: it arms the timer of its part).
 #include "sdkconfig.h"
 #if CONFIG_TFN_IOS_LINK || CONFIG_TFN_APP_GATT
+#if !CONFIG_BT_NIMBLE_EXT_ADV || CONFIG_BT_NIMBLE_MAX_EXT_ADV_INSTANCES < 2
+#error "The iPhone link and the services of the apps need CONFIG_BT_NIMBLE_EXT_ADV with 2 more advertising instances"
+#endif
 #include <stdio.h>
 #include <string.h>
+#include "freertos/FreeRTOS.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "host/ble_hs.h"
 #include "host/ble_gap.h"
 #include "services/gap/ble_svc_gap.h"
 #include "ble_core.h"
 #include "ble_adv.h"
+#include "ble_adv_core.h"
 #include "friends.h"
 
 static const char *TAG = "bleadv";
 
-#define RETRY_MS 1000  // a start that failed tries again after this time
-#define STALE_MS 3000  // after a connection of this set, a set with no owner is this one
+#define INST0    1     // the instance of the first part (the instance 0 is the legacy API: ble_core.c)
+#define RETRY_MS 1000  // a start that the controller refused: the first wait (then 2x each time, up to 64 s)
 
+static const char *const PART_NAME[ADV_PARTS] = {"the iPhone link", "the app services"};
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static ble_adv_part_t s_part[ADV_PARTS];
 static bool s_has[ADV_PARTS];
-static bool s_dirty;                // a part changed: the set starts again with it
-static volatile bool s_ours;        // the set that advertises now is this one (false after a connection or a stop)
-static volatile int64_t s_conn_at;  // ms: the last connection of this set
-static bool s_was_ready;
-static int s_turn;  // the part that advertises now
-static int64_t s_turn_at, s_retry_at;
-static int s_fails, s_last_rc;
+static bool s_changed[ADV_PARTS];  // the part changed since the last start of its set
+static int s_fails[ADV_PARTS], s_last_rc[ADV_PARTS];
+static struct ble_gap_event_listener s_listener;
+static bool s_listening;
 static char s_name[30];
+
+static void apply_ios(void);
+static void apply_gatt(void);
+static ble_timer_t s_tm[ADV_PARTS] = {BLE_TIMER(apply_ios), BLE_TIMER(apply_gatt)};
 
 const char *ble_adv_name(void)
 {
@@ -36,17 +44,17 @@ const char *ble_adv_name(void)
 
 void ble_adv_set(int part, const ble_adv_part_t *p)
 {
-    if (!p) {
-        s_dirty |= s_has[part];
-        s_has[part] = false;
-        return;
+    taskENTER_CRITICAL(&s_lock);
+    const bool ch = p ? !s_has[part] || memcmp(&s_part[part], p, sizeof *p) : s_has[part];
+    if (p && ch) {
+        s_part[part] = *p;
     }
-    if (s_has[part] && !memcmp(&s_part[part], p, sizeof *p)) {
-        return;
+    s_has[part] = p != NULL;
+    s_changed[part] |= ch;
+    taskEXIT_CRITICAL(&s_lock);
+    if (ch) {
+        ble_timer_arm(&s_tm[part], 0);
     }
-    s_part[part] = *p;
-    s_has[part] = true;
-    s_dirty = true;
 }
 
 void ble_gap_conn_foreach_handle(ble_gap_conn_foreach_handle_fn *cb, void *arg);  // (NimBLE, no public header)
@@ -64,100 +72,144 @@ bool ble_adv_full(void)
     return n >= CONFIG_BT_NIMBLE_MAX_CONNECTIONS;
 }
 
-// the links of this set: the security events (the users get the others with their listeners)
+// the events of a set and of the links that it makes: the end of the set; the security events (the users get the
+// others with their listeners)
 static int adv_gap(struct ble_gap_event *ev, void *arg)
 {
-    (void)arg;
     switch (ev->type) {
-    case BLE_GAP_EVENT_CONNECT:
-        s_conn_at = esp_timer_get_time() / 1000;
-        s_ours = false;  // (the controller ended the set: ble_adv_tick starts it again)
-        return 0;
     case BLE_GAP_EVENT_ADV_COMPLETE:
-        s_ours = false;
+        ble_timer_arm(&s_tm[(int)(intptr_t)arg],
+                      0);  // (a connection ended the set: it starts again while there is room)
+        return 0;
+    case BLE_GAP_EVENT_CONNECT:
         return 0;
     default:
         return ble_core_sec_event(ev);
     }
 }
 
-static void start(int k, bool log)
+// all the links: the sets stop when the last free connection goes, and start again when one is free
+static int adv_listen(struct ble_gap_event *ev, void *arg)
 {
-    const ble_adv_part_t *p = &s_part[k];
-    struct ble_gap_adv_params ap = {
-            .conn_mode = BLE_GAP_CONN_MODE_UND,
-            .disc_mode = BLE_GAP_DISC_MODE_GEN,
+    (void)arg;
+    const bool full = ev->type == BLE_GAP_EVENT_CONNECT && ev->connect.status == 0 && ble_adv_full();
+    if (full || ev->type == BLE_GAP_EVENT_DISCONNECT) {
+        for (int k = 0; k < ADV_PARTS; k++) {
+            ble_timer_arm(&s_tm[k], 0);  // (after this event: NimBLE frees the link of a disconnection first)
+        }
+    }
+    return 0;
+}
+
+static int start(int k, const ble_adv_part_t *p)
+{
+    const int inst = INST0 + k;
+    const struct ble_gap_ext_adv_params ap = {
+            .legacy_pdu = 1,
+            .connectable = 1,
+            .scannable = 1,
             .itvl_min = p->itvl_min,
             .itvl_max = p->itvl_max,
+            .own_addr_type = BLE_OWN_ADDR_PUBLIC,
+            .primary_phy = BLE_HCI_LE_PHY_1M,
+            .secondary_phy = BLE_HCI_LE_PHY_1M,
+            .tx_power = 127,  // (no preference: the default power of the controller)
+            .sid = (uint8_t)inst,
     };
-    int rc = ble_gap_adv_set_data(p->adv, p->adv_n);
+    struct os_mbuf *om;
+    int rc = ble_gap_ext_adv_configure(inst, &ap, NULL, adv_gap, (void *)(intptr_t)k);
     if (rc == 0) {
-        rc = ble_gap_adv_rsp_set_data(p->rsp, p->rsp_n);
+        om = ble_hs_mbuf_from_flat(p->adv, p->adv_n);
+        rc = om ? ble_gap_ext_adv_set_data(inst, om) : BLE_HS_ENOMEM;  // (it takes om)
     }
     if (rc == 0) {
-        rc = ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &ap, adv_gap, NULL);
+        om = ble_hs_mbuf_from_flat(p->rsp, p->rsp_n);
+        rc = om ? ble_gap_ext_adv_rsp_set_data(inst, om) : BLE_HS_ENOMEM;
     }
-    if (rc == 0) {
-        s_ours = true;
-        s_turn = k;
-        if (log || s_fails) {
-            ESP_LOGI(TAG, "advertising: %s%s (%d-%d ms)", k == ADV_PART_IOS ? "the iPhone link" : "the app services",
-                     s_has[!k] ? ", in turns with the other part" : "", p->itvl_min * 5 / 8, p->itvl_max * 5 / 8);
+    return rc ? rc : ble_gap_ext_adv_start(inst, 0, 0);
+}
+
+// the set of a part now (the host task)
+static void apply(int k)
+{
+    const int inst = INST0 + k;
+    taskENTER_CRITICAL(&s_lock);
+    const bool has = s_has[k], changed = s_changed[k];
+    const ble_adv_part_t p = s_part[k];
+    s_changed[k] = false;
+    taskEXIT_CRITICAL(&s_lock);
+    const bool active = ble_gap_ext_adv_active(inst);
+    const bool pad = ble_core_users() & BLE_USER_PAD;
+    const adv_do_t d = ble_adv_decide(ble_core_ready(), pad, has, changed, active, ble_adv_full());
+    if (d == ADV_DO_NOTHING && active) {
+        return;  // (it runs with the same part)
+    }
+    if (active) {
+        ble_gap_ext_adv_stop(inst);  // (no ADV_COMPLETE for a stop of the host)
+    }
+    if (d != ADV_DO_START) {
+        // a set that cannot run goes out of the controller: its activity is free (CONFIG_BT_CTRL_BLE_MAX_ACT: 3 links
+        // and a scan then fit). (EALREADY: it was out; the start configures it again.)
+        ble_gap_ext_adv_remove(inst);
+        if (changed && !has) {
+            ESP_LOGI(TAG, "advertising: %s off", PART_NAME[k]);
         }
-        s_fails = 0;
-        s_last_rc = 0;
         return;
     }
-    // (ENOMEM: NimBLE has no room for one more link now; EALREADY/EBUSY: another advertiser. Each new code once.)
-    s_fails++;
-    if (rc != s_last_rc) {
-        s_last_rc = rc;
-        ESP_LOGW(TAG, "advertising failed: %d (the board tries again each second)", rc);
+    const int rc = start(k, &p);
+    if (rc == 0) {
+        if (changed || s_fails[k]) {
+            ESP_LOGI(TAG, "advertising: %s (%d-%d ms, set %d)", PART_NAME[k], p.itvl_min * 5 / 8, p.itvl_max * 5 / 8,
+                     inst);
+        }
+        s_fails[k] = 0;
+        s_last_rc[k] = 0;
+        return;
+    }
+    // (the controller refused the start: no event tells when it would take it, so it tries again after a wait that
+    // doubles. ENOMEM: NimBLE has no room for one more link now. Each new code once in the log.)
+    if (rc != s_last_rc[k]) {
+        s_last_rc[k] = rc;
+        ESP_LOGW(TAG, "advertising of %s failed: %d (the board tries again)", PART_NAME[k], rc);
+    }
+    taskENTER_CRITICAL(&s_lock);
+    s_changed[k] |= changed;
+    taskEXIT_CRITICAL(&s_lock);
+    const int shift = s_fails[k] < 6 ? s_fails[k] : 6;
+    s_fails[k]++;
+    ble_timer_arm(&s_tm[k], RETRY_MS << shift);
+}
+static void apply_ios(void)
+{
+    apply(ADV_PART_IOS);
+}
+static void apply_gatt(void)
+{
+    apply(ADV_PART_GATT);
+}
+
+void ble_adv_host_sync(void)
+{
+    if (!s_listening) {
+        s_listening = ble_gap_event_listener_register(&s_listener, adv_listen, NULL) == 0;
+    }
+    if (!(ble_core_users() & BLE_USER_PAD)) {
+        ble_svc_gap_device_name_set(ble_adv_name());  // (the gamepad has its own name)
+    }
+    for (int k = 0; k < ADV_PARTS; k++) {
+        taskENTER_CRITICAL(&s_lock);
+        s_changed[k] = s_has[k];  // (a new start of the host: the log tells the sets again)
+        taskEXIT_CRITICAL(&s_lock);
+        s_fails[k] = 0;
+        ble_timer_arm(&s_tm[k], 0);
     }
 }
 
-void ble_adv_tick(int64_t now)
+void ble_adv_host_stop(void)
 {
-    const bool ready = ble_core_ready();
-    if (ready != s_was_ready) {
-        s_was_ready = ready;
-        s_ours = false;
-        s_dirty = true;
-        if (ready && !(ble_core_users() & BLE_USER_PAD)) {
-            ble_svc_gap_device_name_set(ble_adv_name());  // (the gamepad has its own name)
-        }
-    }
-    const bool any = s_has[0] || s_has[1];
-    if (!ready || (!any && !s_ours)) {
-        return;
-    }
-    // the part of now: the other one after a turn (when both are there)
-    int k = s_has[s_turn] ? s_turn : !s_turn;
-    if (s_has[0] && s_has[1] && now >= s_turn_at) {
-        k = !s_turn;
-    }
-    const bool change = s_dirty || k != s_turn || !any;
-    if (ble_gap_adv_active()) {
-        // (a connection that came while the set started again for a turn leaves a set that NimBLE runs for nobody: it is
-        // this one, so it starts again. Else another advertiser has the set: this one waits)
-        const bool stale = !s_ours && now - s_conn_at < STALE_MS;
-        if (!stale && (!s_ours || !change)) {
-            return;
-        }
-        ble_gap_adv_stop();
-        s_ours = false;
-    }
-    if (!any || now < s_retry_at || ble_adv_full()) {
-        return;
-    }
-    const bool log = s_dirty;
-    s_dirty = false;
-    start(k, log);
-    if (s_ours) {
-        s_turn_at = now + ADV_TURN_MS;
-    } else {
-        s_retry_at = now + RETRY_MS;
-        s_dirty = log;
+    if (s_listening) {
+        ble_gap_event_listener_unregister(&s_listener);
+        s_listening = false;
     }
 }
 #endif

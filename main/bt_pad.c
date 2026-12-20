@@ -14,10 +14,6 @@ bool bt_pad_start(void)
 void bt_pad_stop(void)
 {
 }
-void bt_pad_tick(int64_t now_ms)
-{
-    (void)now_ms;
-}
 pad_state_t bt_pad_state(void)
 {
     return PAD_FAILED;
@@ -375,8 +371,9 @@ static esp_hid_device_config_t s_cfg = {
 
 static esp_hidd_dev_t *s_dev;
 static volatile pad_state_t s_state = PAD_OFF;
-static const app_t *s_owner;  // the app that started the gamepad (bt_pad_tick stops it after that app)
-static int64_t s_gone_at;     // the time when the owning app closed (0: it is open)
+static const app_t *s_owner;  // the app that started the gamepad (pad_gone stops it after that app)
+static void pad_gone(void);
+static ble_later_t s_gone_l = BLE_LATER(pad_gone);  // (the app task: 2 s after the owning app closed)
 static struct ble_hs_adv_fields s_fields;
 static struct ble_hs_adv_fields s_mfields, s_mrsp, s_norsp;  // MIDI: the UUID; its scan response: the name
 static ble_uuid128_t s_midi_uuid = {.u = {.type = BLE_UUID_TYPE_128}};
@@ -404,9 +401,10 @@ static int32_t s_mdx, s_mdy, s_mwh;
 static uint8_t s_mbtn;
 static volatile bool s_mdirty, s_pad_dirty;
 static uint8_t s_pad_now[REPORT_LEN];
-static volatile int64_t s_adv_retry_us;  // (an advertising start that failed: the sender task tries again at this time)
-static int s_adv_fails;                  // (the failed starts in a row: only the first goes to the log)
+static int s_adv_fails;  // (the failed starts in a row: only the first goes to the log)
 static void adv_start(void);
+static void adv_retry(void);
+static ble_timer_t s_adv_retry_t = BLE_TIMER(adv_retry);  // (an advertising start that failed: on the host task)
 
 static void tx_push(uint8_t id, const uint8_t *d, int len)
 {
@@ -451,7 +449,10 @@ static void tx_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));
+        // (each report and each change of the mouse or the gamepad notifies this task. A report that found no free
+        // buffer waits 10 ms: NimBLE has no event when its buffer pool gets one again)
+        const bool held = s_tr != s_tw || s_mdirty || s_pad_dirty;
+        ulTaskNotifyTake(pdTRUE, held ? pdMS_TO_TICKS(10) : portMAX_DELAY);
         if (s_tx_quit) {
             s_txtask = NULL;
             vTaskDelete(NULL);
@@ -466,14 +467,6 @@ static void tx_task(void *arg)
         if (s_tr != s_tw) {
             vTaskDelay(pdMS_TO_TICKS(5));
             continue;
-        }
-        // an advertising start that failed (a PC can connect 0.3 s after the start and the link can fail at
-        // once; then a new start finds the old link not yet free: BLE_HS_ENOMEM, and the board is never visible)
-        if (s_adv_retry_us && esp_timer_get_time() >= s_adv_retry_us) {
-            s_adv_retry_us = 0;
-            if (s_state == PAD_ADVERTISING || s_state == PAD_STARTING) {
-                adv_start();
-            }
         }
         if (s_mdirty) {
             taskENTER_CRITICAL(&s_txlock);
@@ -539,7 +532,15 @@ static void adv_start(void)
         if (!s_adv_fails++) {
             ESP_LOGE(TAG, "advertising failed: %d (the board tries again each second)", rc);
         }
-        s_adv_retry_us = esp_timer_get_time() + 1000000;
+        // (a PC can connect 0.3 s after the start and the link can fail at once; then a new start finds the old link
+        // not yet free: BLE_HS_ENOMEM. No event tells when it is free: a new try in 1 s)
+        ble_timer_arm(&s_adv_retry_t, 1000);
+    }
+}
+static void adv_retry(void)
+{
+    if (s_state == PAD_ADVERTISING || s_state == PAD_STARTING) {
+        adv_start();
     }
 }
 
@@ -671,13 +672,30 @@ static void pad_gatt_stop(void)
     s_boot = false;
     s_leds = 0;
 }
+// the open app changed (the app task): the stack stops 2 s after the app that started it (a quick switch between apps
+// does not stop the link)
+static void pad_app(void)
+{
+    if (app_current() == s_owner) {
+        ble_later_stop(&s_gone_l);
+    } else {
+        ble_later_arm(&s_gone_l, 2000);
+    }
+}
+static void pad_gone(void)
+{
+    if (app_current() != s_owner) {
+        bt_pad_stop();
+    }
+}
+
 // (esp_hidd adds the GAP and GATT services itself, and its deinit takes them away)
-static const ble_user_ops_t PAD_OPS = {.gatt = pad_gatt, .stop = pad_gatt_stop, .gap_own = true};
+static const ble_user_ops_t PAD_OPS = {.gatt = pad_gatt, .stop = pad_gatt_stop, .app = pad_app, .gap_own = true};
 
 bool bt_pad_start(void)
 {
     s_owner = app_current();
-    s_gone_at = 0;
+    ble_later_stop(&s_gone_l);
     // (a start that failed tries again: the RAM can come back)
     if (s_state == PAD_FAILED) {
         s_state = PAD_OFF;
@@ -751,24 +769,6 @@ void bt_pad_stop(void)
         return;
     }
     s_state = PAD_OFF;
-}
-
-void bt_pad_tick(int64_t now_ms)
-{
-    if (s_state == PAD_OFF || s_state == PAD_STARTING || s_state == PAD_FAILED) {
-        return;
-    }
-    if (app_current() == s_owner) {
-        s_gone_at = 0;
-        return;
-    }
-    // (2 s: a quick switch between apps does not stop the link)
-    if (!s_gone_at) {
-        s_gone_at = now_ms;
-    } else if (now_ms - s_gone_at >= 2000) {
-        s_gone_at = 0;
-        bt_pad_stop();
-    }
 }
 
 pad_state_t bt_pad_state(void)
