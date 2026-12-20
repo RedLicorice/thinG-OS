@@ -180,7 +180,9 @@ static void draw_card(const ios_status_t *st, const ams_now_t *m, bool music)
     if (st->state == IOS_WAITING || st->state == IOS_OFF) {
         // the pairing: one line, in two parts for the round panel
         char b[64];
-        tfd_text_c(label, cx, Y(170), "TO PAIR, ON THE IPHONE:", t2, tw);
+        tfd_text_c(label, cx, Y(170),
+                   st->pairing ? "PAIRING: OPEN. ON THE IPHONE:" : "TO PAIR, ON THE IPHONE:", st->pairing ? acc : t2,
+                   tw);
         tfd_text_c(text, cx, Y(208), "SETTINGS > BLUETOOTH >", t1, tw);
         snprintf(b, sizeof b, "%s", st->name);
         tfd_text_c(theme_kf(&KF_BIG), cx, Y(252), b, acc, tw);

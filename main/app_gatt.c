@@ -9,8 +9,8 @@
 // THE CENTRAL OF AN APP is the last central that subscribed to its tx (or wrote to its rx); the board never asks it
 // for a bond (an "open" service needs none; a closed one needs an encrypted link, and the central pairs by itself at
 // the ATT error). Its link gets the speed for a stream of sound (MINERVA: 16 kHz s16, 32 KB/s): the 2M PHY, packets
-// of 251 bytes (data length extension), an ATT MTU of 247 (CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU) and a short connection
-// interval (15-30 ms).
+// of 251 bytes (data length extension), an ATT MTU of 247 (CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU) and a connection
+// interval of 7.5 ms (a central can send one packet in each event: measured 31-32 KB/s with a PC as the central).
 #include "sdkconfig.h"
 #if CONFIG_TFN_APP_GATT
 #include <stdio.h>
@@ -35,24 +35,28 @@
 
 static const char *TAG = "gatt";
 
-#define NAPP      4  // the most apps with a service in the table
-#define CONN_NONE BLE_HS_CONN_HANDLE_NONE
-#define RX_MAX    512  // the longest value of a write (the limit of ATT)
-#define MSYS_KEEP 8    // the free buffers of NimBLE that a notification leaves for the other links (the iPhone)
-#define FAST_MS   30000
-#define RETRY_MS  10000
-#define MFG_MAX   10
-#define COMPANY   0xFFFF  // (the company id for tests and for no company)
-#define KEY_HASH  "gatt_h"  // the store: the table of the last start (0 = no services)
+#define NAPP        4  // the most apps with a service in the table
+#define CONN_NONE   BLE_HS_CONN_HANDLE_NONE
+#define RX_MAX      512  // the longest value of a write (the limit of ATT)
+#define MSYS_KEEP   8    // the free buffers of NimBLE that a notification leaves for the other links (the iPhone)
+#define FAST_MS     30000
+#define RETRY_MS    10000
+#define MFG_MAX     10
+#define PHY_WAIT_MS 1500  // the 2M PHY: the board asks when the central did not ask in this time
+#define PHY_TRIES   3
+#define COMPANY     0xFFFF    // (the company id for tests and for no company)
+#define KEY_HASH    "gatt_h"  // the store: the table of the last start (0 = no services)
 
 typedef struct {
     char id[24];
     uint8_t mode;  // 1 = an encrypted link, 2 = open
     ble_uuid128_t uuid[GATT_UUIDS];
-    uint16_t val[2];         // the value handles of rx and tx
-    volatile uint16_t conn;  // the central of the app (CONN_NONE: none)
-    volatile bool sub;       // it subscribed to tx
-    uint16_t tuned;          // the link that got the speed (ble_gap_set_data_len, the PHY, the interval)
+    uint16_t val[2];          // the value handles of rx and tx
+    volatile uint16_t conn;   // the central of the app (CONN_NONE: none)
+    volatile bool sub;        // it subscribed to tx
+    uint16_t tuned;           // the link that got the speed (ble_gap_set_data_len, the PHY, the interval)
+    uint8_t phy_tries;        // the requests of the 2M PHY
+    volatile int64_t phy_at;  // ms: ask for the 2M PHY then, when the central did not (0: no)
     uint8_t mfg[MFG_MAX], mfg_n;
 } gapp_t;
 
@@ -178,14 +182,17 @@ static void tune(gapp_t *a, uint16_t conn)
         return;
     }
     a->tuned = conn;
+    a->phy_tries = 0;
+    a->phy_at = now_ms() + PHY_WAIT_MS;  // (a central often asks for the 2M PHY itself: two requests collide)
     const int r1 = ble_gap_set_data_len(conn, 251, 2120);
-    const int r2 = ble_gap_set_prefered_le_phy(conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK,
-                                               BLE_GAP_LE_PHY_CODED_ANY);
-    // (units: 1.25 ms, 10 ms. Latency 4: an idle link wakes the board less often)
-    const struct ble_gap_upd_params p = {.itvl_min = 12, .itvl_max = 24, .latency = 4, .supervision_timeout = 400};
-    const int r3 = ble_gap_update_params(conn, &p);
-    ESP_LOGI(TAG, "%s: the central %d: asking for 251-byte packets (%d), the 2M PHY (%d), 15-30 ms (%d)", a->id, conn,
-             r1, r2, r3);
+    // (units: 1.25 ms, 10 ms. A central can send one packet in each connection event: 32 KB/s of 244-byte
+    // notifications need 7.5 ms. Latency 4: an idle link wakes the board less often)
+    const struct ble_gap_upd_params p = {.itvl_min = 6, .itvl_max = 6, .latency = 4, .supervision_timeout = 400};
+    const int r2 = ble_gap_update_params(conn, &p);
+    struct ble_gap_conn_desc d = {0};
+    ble_gap_conn_find(conn, &d);
+    ESP_LOGI(TAG, "%s: the central %d (interval %d.%02d ms): asking for 251-byte packets (%d), 7.5 ms (%d)", a->id,
+             conn, d.conn_itvl * 5 / 4, d.conn_itvl * 125 % 100, r1, r2);
 }
 
 static void take(gapp_t *a, uint16_t conn, bool sub)
@@ -240,6 +247,12 @@ static int gatt_listen(struct ble_gap_event *ev, void *arg)
     (void)arg;
     gapp_t *a;
     switch (ev->type) {
+    case BLE_GAP_EVENT_CONNECT:
+        // (the iPhone link logs its decision for each connection; with the link off, each central is an app client)
+        if (ev->connect.status == 0 && !(ble_core_users() & BLE_USER_IOS)) {
+            ESP_LOGI("ble", "conn %d: app client", ev->connect.conn_handle);
+        }
+        return 0;
     case BLE_GAP_EVENT_SUBSCRIBE:
         for (int k = 0; k < s_n; k++) {
             a = &s_app[k];
@@ -274,8 +287,11 @@ static int gatt_listen(struct ble_gap_event *ev, void *arg)
         return 0;
     case BLE_GAP_EVENT_PHY_UPDATE_COMPLETE:
         if ((a = app_of_conn(ev->phy_updated.conn_handle))) {
-            ESP_LOGI(TAG, "%s: PHY tx %d rx %d (status %d)", a->id, ev->phy_updated.tx_phy, ev->phy_updated.rx_phy,
+            ESP_LOGI(TAG, "%s: PHY tx %d rx %d (status 0x%x)", a->id, ev->phy_updated.tx_phy, ev->phy_updated.rx_phy,
                      ev->phy_updated.status);
+            if (ev->phy_updated.status == BLE_ERR_DIFF_TRANS_COLL) {
+                a->phy_at = now_ms() + PHY_WAIT_MS;  // (the central asked at the same time: later)
+            }
         }
         return 0;
     case BLE_GAP_EVENT_DATA_LEN_CHG:
@@ -426,6 +442,28 @@ static void adv_update(int64_t now)
     ble_adv_set(ADV_PART_GATT, &p);
 }
 
+// the 2M PHY for the centrals of the apps that are still on 1M (the app task)
+static void phy_tick(int64_t now)
+{
+    for (int k = 0; k < s_n; k++) {
+        gapp_t *a = &s_app[k];
+        const uint16_t c = a->conn;
+        uint8_t tx = 0, rx = 0;
+        if (!a->phy_at || now < a->phy_at || c == CONN_NONE) {
+            continue;
+        }
+        a->phy_at = 0;
+        if (ble_gap_read_le_phy(c, &tx, &rx) == 0 && tx == BLE_GAP_LE_PHY_2M && rx == BLE_GAP_LE_PHY_2M) {
+            continue;
+        }
+        if (a->phy_tries++ < PHY_TRIES) {
+            const int rc = ble_gap_set_prefered_le_phy(c, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK,
+                                                       BLE_GAP_LE_PHY_CODED_ANY);
+            ESP_LOGI(TAG, "%s: the central %d is on PHY %d: asking for 2M (%d)", a->id, c, tx, rc);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- the main loop
 // the stack: on while an app with a service is installed; a new list of services: a new table
 static void stack_tick(int64_t now)
@@ -469,6 +507,7 @@ void app_gatt_tick(int64_t now)
         s_cb_lock = xSemaphoreCreateRecursiveMutex();
     }
     stack_tick(now);
+    phy_tick(now);
     adv_update(now);
 }
 

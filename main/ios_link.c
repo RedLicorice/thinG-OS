@@ -6,14 +6,19 @@
 // only when its advertising asks for a service that the phone has. So the board advertises the 128-bit UUID of ANCS as
 // a service solicitation (AD type 0x15), with its name in the scan response (ble_adv.c: the set is shared with the
 // services of the apps, app_gatt.c). The user taps the name; the phone connects.
-// THE CENTRALS. Up to 3 centrals can be connected (the iPhone, the phone of an app, one more): the link asks for a
-// bond only from an iPhone, never from another central (a phone that only uses the service of an app must see no
-// pairing dialog). An iPhone is the bonded one (its address at the connection), or a central whose GATT table has ANCS,
-// AMS or the Apple Continuity service (the board reads its services at once, with no encryption: iOS shows them before
-// the bond). Then the board sends a Security Request (SMP: bonding, Secure Connections, "just works": the board has no
-// keys for a code); iOS asks "Pair?" and keeps the bond; the setup (the subscriptions) runs only on the encrypted link.
+// THE CENTRALS. Up to 3 centrals can be connected (the iPhone, the phone of an app, one more). The board never asks
+// another central for a bond and never reads its services: a phone that only uses the service of an app (app_gatt.c)
+// sees no pairing and no GATT request from the board. Each connection is one of two (the log "ble: conn N: ..."):
+// - the iPhone link: the bonded iPhone (its identity address at the connection, or after the encryption with its
+//   bond); with no iPhone bonded yet, an unknown central only inside the PAIRING WINDOW (the app IPHONE is open, or 2
+//   minutes after SETUP > IPHONE goes ON), or a central that pairs by itself (iOS from Settings). The board sends a
+//   Security Request (SMP: bonding, Secure Connections, "just works": the board has no keys for a code); iOS asks
+//   "Pair?" and keeps the bond. The setup (the services, the subscriptions) runs only on the encrypted link; a central
+//   with no ANCS, AMS or Apple Continuity service then goes back to the apps.
+// - an app client: all other centrals.
 // A pairing that fails (13 = BLE_HS_ETIMEOUT: nobody tapped "Pair?" within the 30 s of SMP) waits for the pairing of
-// the iPhone itself, then asks once more; then the link ends (a new link can pair again).
+// the iPhone itself, then asks once more; then the link ends (a new link can pair again). "Pairing not supported" (a
+// central that is no iPhone): it goes back to the apps.
 // The other ways were not good: a HID keyboard is listed too, but a paired keyboard hides the keyboard of the screen of
 // the iPhone; so the HID service is never in the GATT table while the iPhone link runs alone (only while an app holds
 // the radio as a gamepad: then the iPhone waits, and its connections are refused, see ios_listen).
@@ -62,12 +67,13 @@ static const char *TAG = "ios";
 #define APP_NAME    "IPHONE"  // the app of the notices (app_iphone.c)
 #define APPEARANCE  0x00C0    // a generic watch (the icon in the list of the iPhone)
 #define FAST_MS     30000     // the fast advertising after a start or a disconnection
-#define WAIT_MS     4000      // a request of ANCS with no answer
+#define WAIT_MS     6000      // a request of ANCS with no answer (the long interval: 420 ms, latency 3)
 #define DS_MISS     2         // requests in a row with no answer: the subscriptions are made again
 #define ENC_WAIT_MS 30000     // a pairing that timed out: the wait for the pairing of the iPhone itself
 #define ENC_RETRY   2000      // another failed encryption: the wait before the next Security Request
 #define ENC_TRIES   2         // the Security Requests of one link
 #define REDISC_MS   5000      // ANCS missing: the services are read again (iOS can add it late)
+#define WINDOW_MS   120000    // the pairing window after SETUP > IPHONE goes ON
 #define SEEN_MS     300000    // while connected, the time of the last link is saved this often
 #define SEEN_MARGIN 60        // s: a pre-existing notice this much older than the last link is on the board already
 #define CONN_NONE   BLE_HS_CONN_HANDLE_NONE
@@ -162,6 +168,7 @@ static int s_ds_miss;           // ANCS requests in a row with no answer
 static uint16_t s_wait[NWAIT];  // the centrals that connected while the link looked at another one
 static int s_nwait;
 static volatile int64_t s_fast_until;  // the fast advertising until this time
+static int64_t s_window_until;         // the pairing window of SETUP > IPHONE ON ends at this time
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static uint16_t s_sv_start[SV_N], s_sv_end[SV_N];
@@ -294,11 +301,10 @@ static void adv_make(void)
     }
 }
 
-// the board advertises for the iPhone while no iPhone is linked (a central that is not one does not count)
+// the board advertises for the iPhone while no iPhone is linked
 static void adv_update(int64_t now)
 {
-    const bool want = s_state == IOS_WAITING || (s_state == IOS_LINKING && !s_apple);
-    ble_adv_set(ADV_PART_IOS, want ? &s_adv[now < s_fast_until] : NULL);
+    ble_adv_set(ADV_PART_IOS, s_state == IOS_WAITING ? &s_adv[now < s_fast_until] : NULL);
 }
 
 // ---------------------------------------------------------------- the state of a link
@@ -356,8 +362,10 @@ static void sec_request(void)
 }
 
 // the centrals that wait while the link looks at another one (the host task)
+static void wait_drop(uint16_t c);
 static void wait_put(uint16_t c, bool first)
 {
+    wait_drop(c);  // (once in the list)
     taskENTER_CRITICAL(&s_lock);
     if (s_nwait < NWAIT) {  // (NWAIT >= the connections)
         if (first) {
@@ -395,8 +403,7 @@ static uint16_t wait_pop(void)
     return c;
 }
 
-// a central for the link: the bonded iPhone gets a Security Request at once; another central gets no request, the
-// board reads its services first (services_seen)
+// a central for the iPhone link (THE CENTRALS above): a Security Request at once; with the encryption, the setup
 static void link_take(uint16_t c)
 {
     link_reset();
@@ -409,23 +416,74 @@ static void link_take(uint16_t c)
     s_enc_tries = 0;
     s_enc_at = 0;
     s_ds_miss = 0;
-    if (s_apple && !encrypted()) {
-        ESP_LOGI(TAG, "the bonded iPhone connected (handle %d)", c);
+    if (!encrypted()) {
         sec_request();
         return;
     }
-    ESP_LOGI(TAG, "a central connected (handle %d): reading its services, no bond asked", c);
     discovery_start();
 }
 
-// the services of the central are known: an iPhone goes on (after a Security Request when the link has no encryption
-// yet: on_enc), another central is left to the services of the apps (ios_link_tick looks at the next one that waits)
+// the central of the link goes back to the apps (it stays connected): the link waits for the iPhone again
+static void link_leave(const char *why)
+{
+    ESP_LOGI("ble", "conn %d: app client (%s)", s_conn, why);
+    link_reset();
+    s_state = IOS_WAITING;
+}
+
+// the pairing window: a new iPhone can pair (the app IPHONE is open, or SETUP > IPHONE went ON a short time ago)
+static bool window_open(void)
+{
+    const app_t *a = app_current();
+    return (a && a->name && !strcmp(a->name, APP_NAME)) || now_ms() < s_window_until;
+}
+
+// the decision for a new connection (the host task): the iPhone link, or an app client
+static void on_connect(const struct ble_gap_event *ev)
+{
+    const uint16_t c = ev->connect.conn_handle;
+    ble_addr_t a;
+    if (ev->connect.status != 0 || c == s_conn) {
+        return;  // (ble_adv.c advertises again; or its encryption came first: on_enc_other took it)
+    }
+    const bool bonded = is_iphone(c);
+    if (!bonded && (peer_saved(&a) || !window_open())) {
+        ESP_LOGI("ble", "conn %d: app client", c);
+        return;
+    }
+    ESP_LOGI("ble", "conn %d: iPhone link (%s)", c, bonded ? "the bonded iPhone" : "the pairing window");
+    if (s_conn == CONN_NONE && s_state == IOS_WAITING) {
+        link_take(c);
+    } else {
+        wait_put(c, bonded);  // (the link has another central now; the bonded iPhone goes first)
+    }
+}
+
+// a central that is not the link got its encryption: the bonded iPhone (its address was not known at the connection),
+// or, with no iPhone bonded, a central that paired by itself (iOS from Settings)
+static void on_enc_other(const struct ble_gap_event *ev)
+{
+    const uint16_t c = ev->enc_change.conn_handle;
+    struct ble_gap_conn_desc d;
+    ble_addr_t a;
+    if (ev->enc_change.status != 0 || s_conn != CONN_NONE || s_state != IOS_WAITING || ble_gap_conn_find(c, &d) != 0 ||
+        !d.sec_state.bonded) {
+        return;
+    }
+    const bool bonded = is_iphone(c);
+    if (bonded || !peer_saved(&a)) {
+        ESP_LOGI("ble", "conn %d: iPhone link (%s)", c, bonded ? "the bonded iPhone" : "it paired by itself");
+        wait_drop(c);
+        link_take(c);
+    }
+}
+
+// the services of the central are known (on the encrypted link): an iPhone goes on, another central goes back to the
+// apps (ios_link_tick looks at the next one that waits)
 static void services_seen(void)
 {
     if (!s_apple && !s_sv_start[SV_ANCS] && !s_sv_start[SV_AMS] && !s_apple_svc) {
-        ESP_LOGI(TAG, "the central %d has no ANCS, AMS or Continuity: not an iPhone, the link leaves it", s_conn);
-        link_reset();
-        s_state = IOS_WAITING;
+        link_leave("no ANCS, AMS or Continuity");
         return;
     }
     s_apple = true;
@@ -1076,19 +1134,6 @@ static void on_notify(uint16_t attr, struct os_mbuf *om)
     }
 }
 
-static void on_connect(const struct ble_gap_event *ev)
-{
-    const uint16_t c = ev->connect.conn_handle;
-    if (ev->connect.status != 0) {
-        return;  // (ble_adv.c advertises again)
-    }
-    if (s_conn == CONN_NONE && s_state == IOS_WAITING) {
-        link_take(c);
-    } else {
-        wait_put(c, is_iphone(c));  // (the link looks at another central now; the bonded iPhone goes first)
-    }
-}
-
 static void on_enc(const struct ble_gap_event *ev)
 {
     struct ble_gap_conn_desc d;
@@ -1096,6 +1141,10 @@ static void on_enc(const struct ble_gap_event *ev)
     const bool found = ble_gap_conn_find(ev->enc_change.conn_handle, &d) == 0;
     if (st != 0 || !found) {
         ESP_LOGW(TAG, "encryption failed: %d (0x%x: %s)", st, st, ble_enc_error_text(st));
+        if (st == BLE_HS_SM_PEER_ERR(BLE_SM_ERR_PAIR_NOT_SUPP)) {
+            link_leave("it does not pair");  // (no iPhone: a central in the pairing window)
+            return;
+        }
         int64_t wait = ENC_RETRY;
         if (st == BLE_HS_ETIMEOUT) {
             wait = ENC_WAIT_MS;  // (the iPhone can still pair by itself: a tap on "Pair?" after the 30 s)
@@ -1157,6 +1206,8 @@ static int ios_listen(struct ble_gap_event *ev, void *arg)
     case BLE_GAP_EVENT_ENC_CHANGE:
         if (ev->enc_change.conn_handle == s_conn) {
             on_enc(ev);
+        } else {
+            on_enc_other(ev);
         }
         return 0;
     case BLE_GAP_EVENT_NOTIFY_RX:
@@ -1238,11 +1289,11 @@ static void link_off(void)
         ble_gap_event_listener_unregister(&s_listener);
         s_listening = false;
     }
-    if (s_conn != CONN_NONE && s_apple) {
+    if (s_conn != CONN_NONE) {
         if (s_phase == P_READY) {
             seen_save();
         }
-        ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);  // (another central stays: the apps use it)
+        ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);  // (only the iPhone: the app clients stay)
     }
     s_nwait = 0;
     ble_core_release(BLE_USER_IOS);
@@ -1335,6 +1386,9 @@ bool ios_link_enabled(void)
 void ios_link_set_enabled(bool on)
 {
     store_set("ios_on", on ? 1 : 0);
+    if (on) {
+        s_window_until = now_ms() + WINDOW_MS;  // (the pairing window: THE CENTRALS above)
+    }
 }
 
 void ios_link_forget(void)
@@ -1356,6 +1410,7 @@ void ios_link_status(ios_status_t *o)
     snprintf(o->peer, sizeof o->peer, "%s", s_conn != CONN_NONE ? s_peer : "");
     snprintf(o->name, sizeof o->name, "%s", s_name[0] ? s_name : friends_my_name());
     o->paired = peer_saved(&a) && !store_get("ios_fg", 0);
+    o->pairing = o->state == IOS_WAITING && !o->paired && window_open();
     o->ancs = s_has[SV_ANCS];
     o->ams = s_has[SV_AMS];
     o->cts = s_has[SV_CTS];

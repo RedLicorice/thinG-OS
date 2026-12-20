@@ -27,6 +27,7 @@
 #include "tfn/app.h"
 #include "tfn/gatt.h"
 #include "tfn/gfx.h"
+#include "tfn/input.h"
 #include "tfn/kfont.h"
 #include "tfn/uikit.h"
 
@@ -43,6 +44,7 @@ static int64_t s_stream_end;  // a stream runs until this time (0: none)
 static int s_rate;            // its bytes a second (0: as fast as the radio takes them)
 static int64_t s_stream_t0;
 static char s_last[40];
+static char s_end[48];  // the end of a stream that waits for room in the radio ("" = none)
 
 static void ring_put(const uint8_t *d, int n)
 {
@@ -84,11 +86,13 @@ static void on_write(const uint8_t *d, int n)
     ring_put(d, n);
 }
 
-static void send_text(const char *t)
+static bool send_text(const char *t)
 {
-    if (tfn_gatt_notify((const uint8_t *)t, (int)strlen(t)) == 0) {
-        s_tx_bytes += strlen(t);
+    if (tfn_gatt_notify((const uint8_t *)t, (int)strlen(t)) != 0) {
+        return false;
     }
+    s_tx_bytes += strlen(t);
+    return true;
 }
 
 static void command(const uint8_t *d, int n, int64_t now)
@@ -154,6 +158,7 @@ static void enter(int64_t now)
     s_put = s_take = 0;
     s_stream_end = 0;
     s_last[0] = 0;
+    s_end[0] = 0;
     tfn_gatt_on_write(on_write);
     tfn_gatt_adv_data(MFG, sizeof MFG);
 }
@@ -161,6 +166,11 @@ static void enter(int64_t now)
 static void leave(void)
 {
     tfn_gatt_on_write(NULL);
+}
+
+static void input(const input_event_t *ev)
+{
+    (void)ev;  // (no keys: the phone drives the app)
 }
 
 static void update(int64_t now)
@@ -173,11 +183,12 @@ static void update(int64_t now)
     if (s_stream_end && now < s_stream_end && tfn_gatt_connected()) {
         stream(now);
     } else if (s_stream_end) {
-        char t[48];
-        snprintf(t, sizeof t, "!end %lu %lu %lu", (unsigned long)s_pkts, (unsigned long)(s_pkts * (tfn_gatt_mtu() - 3)),
-                 (unsigned long)s_full);
+        snprintf(s_end, sizeof s_end, "!end %lu %lu %lu", (unsigned long)s_pkts,
+                 (unsigned long)(s_pkts * (tfn_gatt_mtu() - 3)), (unsigned long)s_full);
         s_stream_end = 0;
-        send_text(t);
+    }
+    if (s_end[0] && (send_text(s_end) || !tfn_gatt_connected())) {
+        s_end[0] = 0;  // (sent, or nobody to send it to; else again in the next frame)
     }
 }
 
@@ -204,6 +215,7 @@ const app_t app_gattecho = {
     .landscape = true,
     .enter = enter,
     .leave = leave,
+    .input = input,
     .update = update,
     .render = render,
     .round_fit = true,

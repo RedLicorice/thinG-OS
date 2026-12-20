@@ -67,7 +67,7 @@ typedef struct {
     uint8_t gatt;              // the manifest has gatt= (app_gatt.h): 1 = an encrypted link, 2 = open; 0 = none
     uint8_t gatt_uuid[3][16];  // its service, rx and tx (NimBLE order)
 #endif
-    app_t stub;          // the menu item: the name, the flags, the icon (tfn_resolve gives the real app)
+    app_t stub;  // the menu item: the name, the flags, the icon (tfn_resolve gives the real app)
 } tfn_entry_t;
 
 // main.c, at start: the safe mode (the BOOT key held), the crash guard, the list of the installed apps.
