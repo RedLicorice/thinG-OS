@@ -117,6 +117,11 @@ static void bar(int y, int value, int max, bool hot)
 {
     bar_v(y, value, max, hot, false);
 }
+// the bar of row i is lit: under a finger, or the wheel changes it (set_edit)
+static bool bar_hot(int i, int c)
+{
+    return set_active == c || (set_edit && set_focus_row() == i);
+}
 
 // an ON/OFF switch: a pill with a knob
 // the second line of SOUND OUT (the CoreS3): the headphones that did not start tell why
@@ -406,9 +411,9 @@ static void row_tcal(int y, int cy)
     button(RIGHT_X, cy, RIGHT_W, CTL_H, "OPEN", 2, set_active == CTRL_TCAL, false);
 }
 // the POWER OFF and DEEP IDLE rows (on the battery): the text and < value >
-static void row_battery(int i, int y, int cy)
+static void row_battery(int r, int y, int cy)
 {
-    const bool deep = i == R_DEEP;
+    const bool deep = r == R_DEEP;
     row_text(y, deep ? "DEEP IDLE" : "POWER OFF",
              deep ? "ON BATTERY: CHECK FOR NEWS THIS OFTEN" : "SCREEN OFF THIS LONG, ON BATTERY", set_c_dim,
              SLP_PREV_X - 8);
@@ -589,9 +594,9 @@ static void draw_row(int i, int64_t now)
         gfx_text(TEXT_X, y + 20, v ? "VOLUME" : "BRIGHTNESS", 2, set_c_text);
         button(MINUS_X, cy, BTN_W, CTL_H, "-", 2, set_active == (v ? CTRL_VOL_MINUS : CTRL_BRI_MINUS), false);
         if (v) {
-            bar_v(y, g_settings.volume, AUDIO_VOL_MAX, set_active == CTRL_VOL_BAR, true);
+            bar_v(y, g_settings.volume, AUDIO_VOL_MAX, bar_hot(i, CTRL_VOL_BAR), true);
         } else {
-            bar(y, g_settings.brightness - 10, 245, set_active == CTRL_BRI_BAR);
+            bar(y, g_settings.brightness - 10, 245, bar_hot(i, CTRL_BRI_BAR));
         }
         button(PLUS_X, cy, BTN_W, CTL_H, "+", 2, set_active == (v ? CTRL_VOL_PLUS : CTRL_BRI_PLUS), false);
         break;
@@ -630,7 +635,7 @@ static void draw_row(int i, int64_t now)
         break;
     case R_POWER:
     case R_DEEP:
-        row_battery(i, y, cy);
+        row_battery(r, y, cy);
         break;
     case R_MOVE:
         row_move(y, cy);
@@ -723,9 +728,9 @@ static void draw_row(int i, int64_t now)
 // a short note at the right end of the name line
 static void note(int y, const char *s, uint16_t c);
 // the POWER OFF and DEEP IDLE rows (on the battery)
-static void row_battery_n(int i, int y, int cy)
+static void row_battery_n(int r, int y, int cy)
 {
-    const bool deep = i == R_DEEP;
+    const bool deep = r == R_DEEP;
     gfx_text(TEXT_X, y + 6, deep ? "DEEP IDLE" : "POWER OFF", 2, set_c_text);
     note(y, deep ? "CHECK ON BATTERY" : "IDLE ON BATTERY", set_c_dim);
     if (deep) {
@@ -1013,9 +1018,9 @@ static void draw_row(int i, int64_t now)
         gfx_text(TEXT_X, y + 6, v ? "VOLUME" : "BRIGHTNESS", 2, set_c_text);
         button(MINUS_X, cy, BTN_W, CTL_H, "-", 2, set_active == (v ? CTRL_VOL_MINUS : CTRL_BRI_MINUS), false);
         if (v) {
-            bar_v(y, g_settings.volume, AUDIO_VOL_MAX, set_active == CTRL_VOL_BAR, true);
+            bar_v(y, g_settings.volume, AUDIO_VOL_MAX, bar_hot(i, CTRL_VOL_BAR), true);
         } else {
-            bar(y, g_settings.brightness - 10, 245, set_active == CTRL_BRI_BAR);
+            bar(y, g_settings.brightness - 10, 245, bar_hot(i, CTRL_BRI_BAR));
         }
         button(PLUS_X, cy, BTN_W, CTL_H, "+", 2, set_active == (v ? CTRL_VOL_PLUS : CTRL_BRI_PLUS), false);
         break;
@@ -1075,7 +1080,7 @@ static void draw_row(int i, int64_t now)
         break;
     case R_POWER:
     case R_DEEP:
-        row_battery_n(i, y, cy);
+        row_battery_n(r, y, cy);
         break;
     case R_MOVE: {
         bool on = store_get("wake_mv", 1) != 0;
@@ -1151,25 +1156,26 @@ static void draw_row(int i, int64_t now)
 #endif
 
 #if BOARD_ROUND
-// The caps of the round list: SETUP on the top cap, BACK on the bottom cap, the scroll bar beside the rows.
-static void list_caps_round(void)
+// The round list: the icon and the name of the category above the first row (they scroll with it), and the place in
+// the list as a dot on a short arc at the right rim.
+static void list_round_head(void)
 {
-    gfx_fill_rect(0, 0, SCR_W, SET_LIST_Y, THEME_SETUP_BG);
-    gfx_fill_rect(0, SET_LIST_B, SCR_W, SCR_H - SET_LIST_B, THEME_SETUP_BG);
-    ui_text_c(&KF_BIG, SCR_W / 2, SR(70), "SETUP", theme_glass() ? set_c_text : set_c_accent);
-    bool hot = set_active == CTRL_BACK;
-    int bx = SCR_W / 2 - SR(80);
-    if (theme_glass() && !hot) {
-        theme_glass_box(bx, SET_BACK_Y, SR(160), SET_BACK_H, SET_BACK_H / 2, THEME_GLASS_KEY);  // (AMOLED NERO)
-    } else {
-        ui_rrect(bx, SET_BACK_Y, SR(160), SET_BACK_H, SET_BACK_H / 3, hot ? set_c_accent : set_c_box);
+    const int top = SET_LIST_Y - (int)lroundf(set_scroll), is = SR(64);
+    if (top > 0) {
+        set_cat_icon(set_cat, SCR_W / 2 - is / 2, top - SR(150), is);
+        ui_text_c(&KF_BIG, SCR_W / 2, top - SR(44), set_cat_name(set_cat), theme_glass() ? set_c_text : set_c_accent);
+        ui_text_c(&KF_LABEL, SCR_W / 2, top - SR(16), "SWIPE RIGHT: BACK", set_c_dim);
     }
-    ui_text_c(&KF_TEXT, SCR_W / 2, SET_BACK_Y + SET_BACK_H / 2 + KF_TEXT.asc / 2, "< BACK",
-              hot ? THEME_SETUP_TEXT_HOT : set_c_text);
-    int lh = SET_LIST_B - SET_LIST_Y, track = lh - 8, th = track * lh / (set_nrows * ROW_H);
-    float f = tfn_clampf(set_scroll / (float)MAX_SCROLL, 0, 1);
-    ui_rrect(SBAR_X, SET_LIST_Y + 4, 6, track, 3, set_c_card2);
-    ui_rrect(SBAR_X, SET_LIST_Y + 4 + (int)(f * (track - th)), 6, th, 3, set_c_line);
+    if (MAX_SCROLL <= 0) {
+        return;
+    }
+    const float span = 56.0f, rr = SCR_W / 2 - SR(10), f = tfn_clampf(set_scroll / (float)MAX_SCROLL, 0, 1);
+    for (float deg = -span / 2; deg <= span / 2; deg += 1.5f) {
+        const float rad = deg * 0.0174533f;
+        gfx_fill_rect(SCR_W / 2 + (int)(fcos(rad) * rr), SCR_H / 2 + (int)(fsin(rad) * rr), 2, 2, set_c_line);
+    }
+    const float rad = (-span / 2 + span * f) * 0.0174533f;
+    ui_circle(SCR_W / 2 + (int)(fcos(rad) * rr), SCR_H / 2 + (int)(fsin(rad) * rr), SR(6), set_c_accent, 255);
 }
 #endif
 
@@ -1246,24 +1252,120 @@ static void draw_row_ios(int i, int64_t now)
 #define DRAW_ROW draw_row_ios
 #endif
 
+// THE CATEGORY ROWS (the first level of a board with no round panel: the icon, the name, what is in it) and DIAL
+// GESTURES (CONFIG_TFN_DIAL); the other rows: DRAW_ROW
+static int s_room;  // (row_cat: the width of a line of text)
+static bool line_fits(const char *s)
+{
+    return gfx_text_width(s, 1) <= s_room;
+}
+static void row_cat(int i, int y)
+{
+    const int c = set_rows[i] - R_CAT0, is = ROW_H - 16, tx = TEXT_X + is + 10;
+    char a[160];
+    set_cat_about(c, a, sizeof a);
+    s_room = LIST_X + LIST_W - 26 - tx;
+    set_cat_icon(c, TEXT_X, y + (ROW_H - 4 - is) / 2, is);
+    gfx_text(LIST_X + LIST_W - 22, y + (ROW_H - 4) / 2 - 7, ">", 2, set_c_accent);
+#if SET_WIDE
+    set_words_fit(a, line_fits);
+    gfx_text(tx, y + 12, set_cat_name(c), 2, set_c_text);
+    gfx_text(tx, y + 32, a, 1, set_c_dim);
+#else
+    // (the 320 x 240 frame: the words in two lines)
+    char *b = set_words_fit(a, line_fits);
+    if (b) {
+        set_words_fit(b, line_fits);
+    }
+    gfx_text(tx, y + 8, set_cat_name(c), 2, set_c_text);
+    gfx_text(tx, y + 32, a, 1, set_c_dim);
+    if (b) {
+        gfx_text(tx, y + 44, b, 1, set_c_dim);
+    }
+#endif
+}
+#if CONFIG_TFN_DIAL
+static void row_dial(int y, int cy)
+{
+    static const char *const L[DIAL_CHOICES] = {"OFF", "LOW", "NORMAL", "HIGH"};
+    const int v = dial_setting();
+#if SET_WIDE
+    row_text(y, "DIAL GESTURES", "TWIST THE BOARD: TURN. KNOCK: OPEN. TWO KNOCKS: BACK", set_c_dim, SUB_R);
+#else
+    gfx_text(TEXT_X, y + 6, "DIAL GESTURES", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, "TWIST: TURN, KNOCK:", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, "OPEN, TWO: BACK", 1, set_c_dim);
+#endif
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, L[v], 1, set_active == CTRL_DIAL, v > 0);
+}
+#endif
+static void draw_row_more(int i, int64_t now)
+{
+    const int y = set_row_y(i), r = set_rows[i];
+#if CONFIG_TFN_DIAL
+    const bool dial = r == R_DIAL;
+#else
+    const bool dial = false;
+#endif
+    if (r < R_CAT0 && !dial) {
+        DRAW_ROW(i, now);
+        return;
+    }
+    if (y + ROW_H < 0 || y >= SCR_H) {
+        return;
+    }
+    if (r >= R_CAT0 && set_active == CTRL_CAT && set_row_y(i) <= set_press_y && set_press_y < y + ROW_H) {
+        gfx_fill_rect(LIST_X, y, LIST_W, ROW_H - 4, set_c_box_on);  // (the category under the finger)
+    } else {
+        ROW_CARD(i, y);
+    }
+    if (r >= R_CAT0) {
+        row_cat(i, y);
+        return;
+    }
+#if CONFIG_TFN_DIAL
+    row_dial(y, y + CTL_Y);
+#endif
+}
+
+// the focus of the wheel: a ring around row i (the round list: always the row in the middle)
+static void focus_ring(int i)
+{
+    const int y = set_row_y(i);
+    set_row_box(y);
+    if (theme_glass()) {
+        theme_glass_ring(LIST_X, y, LIST_W, ROW_H - 6, ROW_H / 5, set_edit ? 6 : 3, set_c_accent, 255);
+        return;
+    }
+    gfx_frame_rect(LIST_X - 3, y - 3, LIST_W + 6, ROW_H + 2, set_edit ? 4 : 2, set_c_accent);
+}
+
 void set_list_render(int64_t now)
 {
     gfx_fill(THEME_SETUP_BG);
     for (int i = 0; i < set_nrows; i++) {
-        DRAW_ROW(i, now);
+        set_row_box(set_row_y(i));
+        draw_row_more(i, now);
+    }
+    const int f = set_focus_row();
+    if (f >= 0) {
+        focus_ring(f);
     }
 #if BOARD_ROUND
     if (SET_RND) {
-        list_caps_round();
+        list_round_head();
         return;
     }
 #endif
     set_back_strip(set_active == CTRL_BACK);
-    gfx_text(4, 4, "SETUP", 1, set_c_accent);
-    // the scroll bar
+    gfx_text(4, 4, set_cat < 0 ? "SETUP" : set_cat_name(set_cat), 1, set_c_accent);
+    // the scroll bar (only when the list is longer than the screen)
+    if (MAX_SCROLL <= 0) {
+        return;
+    }
     int track = SCR_H - 8;
     int th = track * SCR_H / (set_nrows * ROW_H);
-    float f = tfn_clampf(set_scroll / (float)MAX_SCROLL, 0, 1);
+    float f2 = tfn_clampf(set_scroll / (float)MAX_SCROLL, 0, 1);
     gfx_fill_rect(SBAR_X, 4, 6, track, set_c_card2);
-    gfx_fill_rect(SBAR_X, 4 + (int)(f * (track - th)), 6, th, set_c_line);
+    gfx_fill_rect(SBAR_X, 4 + (int)(f2 * (track - th)), 6, th, set_c_line);
 }

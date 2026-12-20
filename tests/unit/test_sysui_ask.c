@@ -766,6 +766,8 @@ static void test_setup_dev(void)
     int y = 0;
     app_settings.init();
     app_settings.enter(now_ms());
+    expect(set_page == PAGE_CATS && set_nrows == set_ncats && set_nrows > 0, "SETUP opens on its categories");
+    set_cat_open(SC_SYSTEM);  // (DEVELOPER MODE is a row of SYSTEM)
     tfn_set_dev_mode(false);
     // a tap of the web on the row: the question, the mode stays off
     expect(tap_dev_row(true), "SETUP has the row DEVELOPER MODE");

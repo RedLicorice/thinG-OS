@@ -1,7 +1,9 @@
-// SETUP (landscape): a list of rows that scrolls up and down: volume, brightness,
-// sound, rotation, screen sleep, WiFi, hotspot, web page, tilt test and about.
-// Drag up or down to scroll (a short drag of about 3 mm goes one row); tap a
-// control to change it. The BACK strip at the left (or the PWR key) goes to the menu.
+// SETUP (landscape): the categories (app_settings_cats.c: DISPLAY, SOUND, CONNECT, ...), then the rows of one
+// category: a list that scrolls up and down (volume, brightness, sound, rotation, screen sleep, WiFi, hotspot, web
+// page, tilt test, about...). Drag up or down to scroll (a short drag of about 3 mm goes one row); tap a control to
+// change it. BACK (the strip at the left, a swipe to the right, the PWR key, a double knock) goes up one level: a page
+// to its category, a category to the categories, the categories to the menu. The wheel (or the dial gestures, dial.h)
+// moves the focus row; a push acts on it (VOLUME and BRIGHTNESS: the wheel then changes the value, a push ends it).
 // Pages: the WiFi page (scan, password keyboard) and the QR page (join the
 // hotspot, open the web page).
 // Two layouts: the 640 x 172 bar screen (one line in each row) and the 320 x 240
@@ -11,6 +13,9 @@
 
 #include "app_settings_priv.h"
 #include "theme.h"
+#include "esp_log.h"
+
+static const char *TAG = "setup";
 
 // the rows that this board shows (R_*), from the top
 uint8_t set_rows[N_ROWS];
@@ -24,6 +29,7 @@ static kscroll_t s_ks;
 static bool s_touch, s_drag, s_bar_drag;
 static bool s_ksd;  // this touch goes to the scroll (not a slider, not BACK)
 static int s_x0, s_y0;
+int set_press_y;  // the y of the last touch down (the category row under the finger)
 static int64_t s_prev;
 int set_active = CTRL_NONE;
 static bool s_changed_volume;
@@ -36,6 +42,13 @@ static bool s_kbd_admin;
 #endif
 
 static int64_t s_about_at = -1000000;
+static bool s_swipe;  // this touch is a swipe to the right (BACK)
+static int s_xl;      // the last x of the touch
+bool set_edit;
+int64_t set_wheel_at = -1000000;
+#if BOARD_ROUND
+int set_rx, set_rw;  // the box of the row now in the round list (set_row_box)
+#endif
 
 uint16_t set_c_text, set_c_dim, set_c_box, set_c_box_on, set_c_accent, set_c_card, set_c_card2, set_c_line;
 
@@ -51,6 +64,35 @@ static int row_at(int y)
 {
     int i = (int)floorf((y - SET_LIST_Y + set_scroll - 2) / ROW_H);
     return (i >= 0 && i < set_nrows) ? i : -1;
+}
+
+#if BOARD_ROUND
+// the round list: the row with its top at y is as wide as the circle at its far edge (no less than SET_ROW_MIN: a
+// row near the top or the bottom goes out of the circle a little)
+void set_row_box(int y)
+{
+    const int c = SCR_H / 2, r = SCR_W / 2, y1 = y + ROW_H - 4;
+    const int dy = abs(y - c) > abs(y1 - c) ? abs(y - c) : abs(y1 - c);
+    const int half = dy < r ? (int)sqrtf((float)(r * r - dy * dy)) : 0;
+    const int w = 2 * half - SR(28);
+    set_rw = w < SET_ROW_MIN ? SET_ROW_MIN : w > SET_ROW_MAX ? SET_ROW_MAX : w;
+    set_rx = (SCR_W - set_rw) / 2;
+}
+#endif
+
+int set_focus_row(void)
+{
+    if (set_page != PAGE_MAIN && set_page != PAGE_CATS) {
+        return -1;
+    }
+#if BOARD_ROUND
+    if (SET_RND) {
+        const int i = (int)lroundf(set_scroll / ROW_H);
+        return set_nrows ? (i < 0 ? 0 : i >= set_nrows ? set_nrows - 1 : i) : -1;
+    }
+#endif
+    // (the other boards: the top row, for a while after a step of the wheel)
+    return esp_timer_get_time() / 1000 - set_wheel_at < 5000 ? row_at(SET_LIST_Y + ROW_H / 2) : -1;
 }
 
 // the control of a VOLUME or BRIGHTNESS row (r) at (x, y): - , the bar, + (y0, h: the band of the controls)
@@ -101,6 +143,10 @@ static int ctrl_right(int r)
     case R_IOSFG:
         return CTRL_IOSFG;
 #endif
+#if CONFIG_TFN_DIAL
+    case R_DIAL:
+        return CTRL_DIAL;
+#endif
     case R_DEV:
         return CTRL_DEV;
     case R_MOVE:
@@ -136,23 +182,9 @@ static int ctrl_right(int r)
 
 static int ctrl_at(int x, int y)
 {
-#if BOARD_ROUND
-    if (SET_RND) {
-        // (the round list: BACK on the bottom cap; no row on the caps)
-        if (y >= SET_LIST_B) {
-            return y >= SET_BACK_Y - 6 && abs(x - SCR_W / 2) < SR(90) ? CTRL_BACK : CTRL_NONE;
-        }
-        if (y < SET_LIST_Y) {
-            return CTRL_NONE;
-        }
-    } else if (x < BACK_W + 4) {
-        return CTRL_BACK;
+    if (BACK_W > 0 && x < BACK_W + 4) {
+        return CTRL_BACK;  // (the round list has no BACK strip)
     }
-#else
-    if (x < BACK_W + 4) {
-        return CTRL_BACK;
-    }
-#endif
     int i = row_at(y);
     if (i < 0) {
         return CTRL_NONE;
@@ -162,6 +194,10 @@ static int ctrl_at(int x, int y)
     if (y < set_row_y(i) || y >= set_row_y(i) + ROW_H - 4) {
         return CTRL_NONE;  // the gap between rows
     }
+    if (r >= R_CAT0) {
+        return CTRL_CAT;  // (a category: all its row)
+    }
+    set_row_box(set_row_y(i));
     if (ctrl_right(r) != CTRL_NONE) {
         return ui_hit(x, y, RIGHT_X, y0, RIGHT_W, h, 0) ? ctrl_right(r) : CTRL_NONE;
     }
@@ -503,8 +539,16 @@ static void do_ctrl(int c)
     switch (c) {
     case CTRL_BACK:
         sfx_ui(SFX_BACK);
-        app_open(&app_menu);
+        if (!settings_back()) {
+            app_open(&app_menu);
+        }
         return;
+#if CONFIG_TFN_DIAL
+    case CTRL_DIAL:  // DIAL GESTURES: OFF, LOW, NORMAL, HIGH
+        dial_set_setting((dial_setting() + 1) % DIAL_CHOICES);
+        sfx_ui(SFX_CLICK);
+        return;
+#endif
     case CTRL_VOL_MINUS:
         set_volume(g_settings.volume - 10);
         break;
@@ -629,14 +673,96 @@ static void do_ctrl(int c)
     settings_save();
 }
 
+// the list goes to the place of row i (the round list: row i in the middle)
+static void list_jump(int i)
+{
+    ks_init(&s_ks, SET_LIST_B - SET_LIST_Y, 0);
+#if BOARD_ROUND
+    if (SET_RND) {
+        ks_set_snap(&s_ks, (float)ROW_H);  // (a row stops in the middle: the focus)
+    }
+#endif
+    ks_set_max(&s_ks, (float)(MAX_SCROLL > 0 ? MAX_SCROLL : 0));
+    const float p = (float)(i * ROW_H);
+    ks_jump(&s_ks, p < MAX_SCROLL ? p : (float)(MAX_SCROLL > 0 ? MAX_SCROLL : 0));
+    set_scroll = ks_pos(&s_ks);
+    set_edit = false;
+}
+
+// the first level: the categories (the list of a board with no round panel shows the category of before)
+static void show_cats(void)
+{
+    const int was = set_cat;
+    ESP_LOGI(TAG, "the categories");
+    set_cats_show();
+    set_cats_focus(was);
+    int at = 0;
+    for (int i = 0; i < set_nrows; i++) {
+        at = set_rows[i] == R_CAT0 + was ? i : at;
+    }
+    list_jump(at);
+}
+
+static void open_cat(int c)
+{
+    ESP_LOGI(TAG, "category %s", set_cat_name(c));
+    set_cat_open(c);
+    list_jump(0);
+    sfx_ui(SFX_CLICK);
+}
+
+// a page of SETUP closes: the category list (NOTIFICATIONS, a page of its own: the categories)
+static void page_done(void)
+{
+    if (set_cat == SC_NOTIFY || set_cat < 0) {
+        show_cats();
+    } else {
+        set_page = PAGE_MAIN;
+    }
+}
+
+static void kbd_done(int r);
+
+bool settings_back(void)
+{
+    switch (set_page) {
+    case PAGE_CATS:
+        return false;
+    case PAGE_MAIN:
+        show_cats();
+        return true;
+    case PAGE_KBD:
+        kbd_done(KBD_CANCEL);
+        return true;
+    case PAGE_ASK:
+        set_ask_answer(0);  // (NO: the page of the question)
+        return true;
+    case PAGE_SAVED:
+        set_page = PAGE_WIFI;
+        return true;
+    case PAGE_POOL:
+        pool_page_leave();
+        break;
+    case PAGE_FRIENDS:
+        friends_page_leave();
+        break;
+    default:
+        break;
+    }
+    page_done();
+    return true;
+}
+
 static void list_input(const input_event_t *ev)
 {
     switch (ev->kind) {
     case IN_DOWN:
         s_touch = true;
         s_drag = false;
-        s_x0 = ev->x;
-        s_y0 = ev->y;
+        s_swipe = false;
+        set_edit = false;  // (a touch ends the change of a value by the wheel)
+        s_x0 = s_xl = ev->x;
+        s_y0 = set_press_y = ev->y;
         set_active = ctrl_at(ev->x, ev->y);
         s_bar_drag = set_active == CTRL_VOL_BAR || set_active == CTRL_BRI_BAR;
         if (s_bar_drag) {
@@ -651,6 +777,15 @@ static void list_input(const input_event_t *ev)
     case IN_MOVE:
         if (s_bar_drag) {
             bar_drag(set_active, ev->x);
+            break;
+        }
+        s_xl = ev->x;
+        if (!s_drag && !s_swipe && ev->x - s_x0 > 3 * DRAG_PX && ev->x - s_x0 > 2 * abs(ev->y - s_y0)) {
+            s_swipe = true;  // a swipe to the right: BACK at the lift
+            input_tap_cancel();
+            set_active = CTRL_NONE;
+        }
+        if (s_swipe) {
             break;
         }
         if (s_ksd && ks_move(&s_ks, ev->y, ev->t_ms)) {
@@ -669,6 +804,11 @@ static void list_input(const input_event_t *ev)
         if (s_ksd) {
             ks_up(&s_ks, ev->t_ms);
         }
+        if (s_swipe && s_xl - s_x0 > 8 * DRAG_PX && set_page == PAGE_MAIN) {
+            sfx_ui(SFX_BACK);
+            settings_back();
+        }
+        s_swipe = false;
         if (s_changed_volume) {
             sfx_play(SFX_COIN);  // hear the new volume (the full level: not a UI sound)
             s_changed_volume = false;
@@ -685,7 +825,9 @@ static void list_input(const input_event_t *ev)
             break;
         }
         int c = ctrl_at(ev->x, ev->y);
-        if (c != CTRL_VOL_BAR && c != CTRL_BRI_BAR) {
+        if (c == CTRL_CAT) {
+            open_cat(set_rows[row_at(ev->y)] - R_CAT0);
+        } else if (c != CTRL_VOL_BAR && c != CTRL_BRI_BAR) {
             do_ctrl(c);
         }
         break;
@@ -707,6 +849,11 @@ static void set_init(void)
         if (!imu && (r == R_ROTATE || r == R_TILT || r == R_ASCALE || r == R_TCAL || r == R_MOVE)) {
             continue;
         }
+#if CONFIG_TFN_DIAL
+        if (!imu && r == R_DIAL) {
+            continue;
+        }
+#endif
 #if CONFIG_TFN_FREE_ROTATE
         if (!imu && r == R_FROT) {
             continue;
@@ -725,8 +872,9 @@ static void set_init(void)
             continue;  // (the Watcher: its USB-C goes to a USB-UART
         }
         // converter, not to the chip; the wheel is no screen key)
-        set_rows[set_nrows++] = (uint8_t)r;
+        set_have[r] = true;
     }
+    set_cats_init();
 }
 
 static void set_enter(int64_t now)
@@ -736,13 +884,12 @@ static void set_enter(int64_t now)
     memset(s_wpw, 0, sizeof s_wpw);
     memset(set_pass, 0, sizeof set_pass);
 #endif
-    set_page = PAGE_MAIN;
     set_active = CTRL_NONE;
     set_qr_press = CTRL_NONE;
     s_changed_volume = false;
-    s_touch = s_drag = s_bar_drag = false;
-    set_scroll = 0;
-    ks_init(&s_ks, SET_LIST_B - SET_LIST_Y, 0);  // (set_update sets the length of the list)
+    s_touch = s_drag = s_bar_drag = s_swipe = false;
+    set_cat = -1;
+    show_cats();  // (the first level; the length of the list: set_update)
     s_ksd = false;
     s_prev = now;
     s_about_at = -1000000;
@@ -771,7 +918,7 @@ static void kbd_done(int r)
             bool ok = r == KBD_OK && device_guard_local_unlock(s_wpw);
             memset(s_wpw, 0, sizeof s_wpw);
             s_kbd_admin = false;
-            set_page = PAGE_MAIN;
+            page_done();
             if (r == KBD_OK) {
                 sysui_message(ok ? "ADMIN ACCESS: 2 MINUTES" : "PASSWORD REFUSED OR WAIT REQUIRED", 4);
             }
@@ -792,7 +939,7 @@ static void kbd_done(int r)
         if (r == KBD_OK || r == KBD_CANCEL) {
             memset(s_wpw, 0, sizeof s_wpw);
             set_kbd_web = false;
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     }
@@ -813,20 +960,99 @@ static void kbd_done(int r)
     }
 }
 
-#if BOARD_WHEEL
-// The wheel (the Watcher): it scrolls the list, moves the focus over the networks and the keys; a push selects
-// the network or the key in focus. (A long push is BACK: main.c.)
+#if SET_WHEEL
+// a push of the wheel on row i: its main control (a category opens; VOLUME and BRIGHTNESS: the wheel changes the
+// value until the next push)
+static void row_push(int i)
+{
+    const int r = set_rows[i];
+    if (r >= R_CAT0) {
+        open_cat(r - R_CAT0);
+        return;
+    }
+    int c = ctrl_right(r);
+    switch (r) {
+    case R_VOLUME:
+    case R_BRIGHT:
+        set_edit = !set_edit;
+        sfx_ui(set_edit ? SFX_CLICK : SFX_BACK);
+        if (!set_edit && s_changed_volume) {
+            sfx_play(SFX_COIN);  // hear the new volume
+            s_changed_volume = false;
+        }
+        settings_save();
+        return;
+    case R_SLEEP:
+        c = CTRL_SLEEP_NEXT;
+        break;
+    case R_POWER:
+        c = CTRL_PWOFF_NEXT;
+        break;
+    case R_DEEP:
+        c = CTRL_DEEP_NEXT;
+        break;
+    case R_HOTSPOT:
+        c = CTRL_HS_START;
+        break;
+    case R_TILT:
+        c = CTRL_TILT;
+        break;
+    case R_ASCALE:
+        c = CTRL_AS_MODE;
+        break;
+    default:
+        break;
+    }
+    if (c != CTRL_NONE) {
+        do_ctrl(c);
+    }
+}
+
+// the wheel on the list: a step moves the focus one row (or changes the value: set_edit), a push acts on the focus
+static void wheel_list(int st, int pr)
+{
+    // (a board with no round panel shows the focus row for 5 s after a step: the first push only shows it)
+    const int64_t now = esp_timer_get_time() / 1000;
+    const bool shown = SET_RND || now - set_wheel_at < 5000;
+    set_wheel_at = now;
+    const int f = set_focus_row();
+    pr = shown ? pr : 0;
+    if (st && set_edit && f >= 0) {
+        if (set_rows[f] == R_VOLUME) {
+            set_volume(g_settings.volume + 5 * st);
+        } else {
+            set_brightness(g_settings.brightness + 12 * st);
+        }
+        sfx_ui(SFX_TICK);
+    } else if (st) {
+        set_edit = false;
+        float g = ks_goal(&s_ks);
+        ks_nudge(&s_ks, (float)(st * ROW_H));
+        if (ks_goal(&s_ks) != g) {
+            sfx_ui(SFX_TICK);
+        }
+    }
+    if (pr && f >= 0) {
+        row_push(f);
+    }
+}
+
+// The wheel (the Watcher; the dial gestures): it moves the categories and the rows of the list, the focus over the
+// networks and the keys; a push selects the category, the row, the network or the key in focus. (BACK: a long push of
+// the wheel, a double knock: main.c.)
 static void wheel_step(int st, int pr)
 {
     switch (set_page) {
-    case PAGE_MAIN:
-        if (st) {
-            float g = ks_goal(&s_ks);
-            ks_nudge(&s_ks, (float)(st * ROW_H));
-            if (ks_goal(&s_ks) != g) {
-                sfx_ui(SFX_TICK);
-            }
+    case PAGE_CATS:
+#if BOARD_ROUND
+        if (SET_RND) {
+            break;  // (the carousel: set_update)
         }
+#endif
+        wheel_list(st, pr);
+        break;
+    case PAGE_MAIN:
+        wheel_list(st, pr);
         break;
     case PAGE_WIFI:
         if (st && set_nlist > 0) {
@@ -889,59 +1115,92 @@ static void set_input(const input_event_t *ev)
         return;
     case PAGE_FRIENDS:
         if (friends_page_input(ev, ev->t_ms)) {
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     case PAGE_NOTIFY:
         if (notify_page_input(ev, ev->t_ms)) {
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     case PAGE_STANDBY:
         if (standby_page_input(ev, ev->t_ms)) {
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     case PAGE_PUB:
         if (tfn_pub_page_input(ev, ev->t_ms)) {
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     case PAGE_POOL:
         if (pool_page_input(ev, ev->t_ms)) {
             pool_page_leave();
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
     case PAGE_CALIB:
         if (calib_input(ev, ev->t_ms)) {
-            set_page = PAGE_MAIN;
+            page_done();
         }
         return;
+#if BOARD_ROUND
+    case PAGE_CATS:
+        if (SET_RND) {
+            const int c = set_cats_input(ev);
+            if (c >= 0) {
+                open_cat(c);
+            }
+            return;
+        }
+        list_input(ev);
+        return;
+#endif
     default:
         list_input(ev);
         return;
     }
 }
 
+// the wheel (SET_WHEEL) and the glide of the round carousel of the categories (dt: s)
+static void set_update_wheel(float dt)
+{
+#if SET_WHEEL
+    const int st = input_wheel(), pr = input_wheel_presses();
+#else
+    const int st = 0, pr = 0;
+#endif
+#if BOARD_ROUND
+    if (set_page == PAGE_CATS && SET_RND) {
+        const int c = set_cats_update(dt, st, pr);
+        if (c >= 0) {
+            open_cat(c);
+        }
+        return;
+    }
+#endif
+#if SET_WHEEL
+    if (st || pr) {
+        wheel_step(st, pr);
+    }
+#endif
+    (void)dt;
+    (void)st;
+    (void)pr;
+}
+
 static void set_update(int64_t now)
 {
+    const float dt = (float)(now - s_prev) / 1000.0f;
     s_prev = now;
     if (GUARD_BUILD && !device_guard_local_admin() && (set_page == PAGE_FRIENDS || set_page == PAGE_SAVED)) {
         friends_page_leave();
-        set_page = PAGE_MAIN;
+        page_done();
     }
-    ks_set_max(&s_ks, (float)MAX_SCROLL);
+    ks_set_max(&s_ks, (float)(MAX_SCROLL > 0 ? MAX_SCROLL : 0));
     ks_update(&s_ks, now);
     set_scroll = ks_pos(&s_ks);
-#if BOARD_WHEEL
-    {
-        int st = input_wheel(), pr = input_wheel_presses();
-        if (st || pr) {
-            wheel_step(st, pr);
-        }
-    }
-#endif
+    set_update_wheel(dt < 0 ? 0 : dt > 0.1f ? 0.1f : dt);
     if (set_page == PAGE_FRIENDS) {
         friends_page_update(now);
     }
@@ -1013,44 +1272,19 @@ static void set_render(int64_t now)
     case PAGE_CALIB:
         calib_render(now);
         break;
+#if BOARD_ROUND
+    case PAGE_CATS:
+        if (SET_RND) {
+            set_cats_render();
+            break;
+        }
+        set_list_render(now);
+        break;
+#endif
     default:
         set_list_render(now);
         break;
     }
-}
-
-#include "../libs/tficon/tficon.h"
-// a quad of a gear tooth at the angle a (half width hw at the root, ht at the tip)
-static void set_icon_tooth(float cx, float cy, float a, float ri, float ro, float hw, float ht, uint16_t c)
-{
-    float ca = fcos(a), sa = fsin(a);
-    float p[8] = {cx + ca * ri - sa * hw, cy + sa * ri + ca * hw, cx + ca * ro - sa * ht, cy + sa * ro + ca * ht,
-                  cx + ca * ro + sa * ht, cy + sa * ro - ca * ht, cx + ca * ri + sa * hw, cy + sa * ri - ca * hw};
-    tfi_convex(p, 4, c, 256);
-}
-// the menu icon: a silver gear and a small orange gear that turn together (one tooth in 2 s)
-static void set_icon(int x, int y, int s)
-{
-    tfi_begin(x, y, s);
-    tfi_tile(x, y, s, tfi_hex(0x6a8cff), tfi_hex(0x27349a));
-    float u = s / 100.0f, ph = tfi_ph(2);
-    // the small gear, lower right, turns the other way
-    float gx = x + 70 * u, gy = y + 69 * u, ga = -ph * 1.0472f + 0.26f;
-    for (int k = 0; k < 6; k++) {
-        set_icon_tooth(gx, gy, ga + k * 1.0472f, 11.5f * u, 17.5f * u, 4.4f * u, 3.2f * u, tfi_hex(0xf28a1c));
-    }
-    tfi_disc(gx, gy, 12.5f * u, tfi_hex(0xffc76e), tfi_hex(0xf07812), 256);
-    tfi_disc(gx, gy, 4.5f * u, tfi_hex(0x8a3d00), tfi_hex(0xc06018), 256);
-    // the big gear
-    float cx = x + 42 * u, cy = y + 42 * u, a0 = ph * 0.7854f;
-    for (int k = 0; k < 8; k++) {
-        set_icon_tooth(cx, cy, a0 + k * 0.7854f, 20 * u, 28 * u, 5.6f * u, 4.2f * u, tfi_hex(0xc9d3e6));
-    }
-    tfi_disc(cx, cy, 21 * u, rgb(255, 255, 255), tfi_hex(0xaebad0), 256);
-    tfi_disc(cx, cy, 9 * u, tfi_hex(0x4c5872), tfi_hex(0x8d99b0), 256);
-    tfd_disc(cx, cy, 4 * u, tfi_hex(0xdfe6f2), 256);
-    tfi_spark(cx - 10 * u, cy - 12 * u, 3 * u, 160);
-    tfi_end();
 }
 
 const app_t app_settings = {

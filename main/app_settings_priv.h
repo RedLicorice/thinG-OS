@@ -1,6 +1,7 @@
 #pragma once
 // The private header of SETUP: main/app_settings.c (the list, the app) and its parts app_settings_wifi.c (the
-// WiFi and QR pages) and app_settings_draw.c (the drawing of the list). Only these files include it.
+// WiFi and QR pages), app_settings_draw.c (the drawing of the list), app_settings_cats.c (the categories) and
+// app_settings_tiles.c (the carousel of the categories, the icons). Only these files include it.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +42,8 @@
 #include "web_auth.h"
 #include "device_guard.h"
 #include "ios_link.h"
+#include "dial.h"
+#include "dial_core.h"
 #if CONFIG_TFN_DEVICE_PROTECTION
 #define GUARD_BUILD 1
 #else
@@ -142,9 +145,11 @@
 #define TILT_R     20
 #if BOARD_ROUND
 // THE ROUND LIST: in the native round frame (APP_ROUND_HI: 466 x 466, 412 on the Watcher; SR() scales the values of
-// 466) the title is on the top cap, the rows are in a middle box (y SET_LIST_Y .. SET_LIST_B), BACK is on the bottom
-// cap. The other pages of SETUP show the 320 x 240 frame in the circle: each value below chooses at run time (the
-// values of the 320 x 240 frame after ':').
+// 466) the rows use the whole circle: the title of the category is above the first row and scrolls with the list, the
+// row in the middle of the screen is the focus (the list snaps a row to the middle), and each row is as wide as the
+// circle at its height (set_row_box(): LIST_X and LIST_W of the row, between SET_ROW_MIN and SET_ROW_MAX). No BACK on
+// the screen: a swipe to the right, the PWR key or a double knock. The other pages of SETUP show the 320 x 240 frame
+// in the circle: each value below chooses at run time (the values of the 320 x 240 frame after ':').
 #define SET_RND gfx_round()
 #define SR(v)   ((v) * gfx_w / 466)
 enum {
@@ -184,36 +189,44 @@ enum {
 #undef RIGHT_X
 #undef RIGHT_W
 #undef TILT_CX
-#define SCR_W      (SET_RND ? gfx_w : 320)
-#define SCR_H      (SET_RND ? gfx_h : 240)
-#define BACK_W     (SET_RND ? 0 : SF_BACK_W)
-#define LIST_X     (SET_RND ? SR(64) : SF_LIST_X)
-#define LIST_W     (SET_RND ? SR(338) : SF_LIST_W)
-#define ROW_H      (SET_RND ? SR(92) : SF_ROW_H)
-#define BTN_W      (SET_RND ? SR(56) : SF_BTN_W)
-#define CTL_H      (SET_RND ? SR(46) : SF_CTL_H)
-#define MINUS_X    (SET_RND ? LIST_X + SR(12) : SF_MINUS_X)
-#define BAR_X      (SET_RND ? MINUS_X + BTN_W + SR(10) : SF_BAR_X)
-#define BAR_W      (SET_RND ? LIST_W - 2 * BTN_W - SR(44) : SF_BAR_W)
-#define PLUS_X     (SET_RND ? BAR_X + BAR_W + SR(10) : SF_PLUS_X)
-#define SLP_NEXT_X (SET_RND ? MINUS_X + BTN_W + SR(10) : SF_SLP_NEXT_X)
-#define SLP_NEXT_W (SET_RND ? LIST_X + LIST_W - SR(12) - SLP_NEXT_X : SF_SLP_NEXT_W)
-#define HS_PREV_X  (SET_RND ? MINUS_X : SF_HS_PREV_X)
-#define HS_NEXT_X  (SET_RND ? HS_PREV_X + BTN_W + SR(10) : SF_HS_NEXT_X)
-#define SBAR_X     (SET_RND ? LIST_X + LIST_W + SR(8) : 312)
-#define CTL_Y      (SET_RND ? SR(38) : 26)
-#define RIGHT_X    (SET_RND ? LIST_X + LIST_W - SR(12) - RIGHT_W : 200)
-#define RIGHT_W    (SET_RND ? SR(130) : 100)
-#define TILT_CX    (SET_RND ? LIST_X + LIST_W - SR(40) : 276)
-#define SET_LIST_Y (SET_RND ? SR(96) : 0)  // the top of the rows
-#define SET_LIST_B (SET_RND ? SR(380) : SCR_H)
-#define SET_BACK_Y SR(388)  // BACK: the bottom cap
-#define SET_BACK_H SR(50)
+#define SCR_W       (SET_RND ? gfx_w : 320)
+#define SCR_H       (SET_RND ? gfx_h : 240)
+#define BACK_W      (SET_RND ? 0 : SF_BACK_W)
+#define LIST_X      (SET_RND ? set_rx : SF_LIST_X)
+#define LIST_W      (SET_RND ? set_rw : SF_LIST_W)
+#define ROW_H       (SET_RND ? SR(92) : SF_ROW_H)
+#define BTN_W       (SET_RND ? SR(56) : SF_BTN_W)
+#define CTL_H       (SET_RND ? SR(46) : SF_CTL_H)
+#define MINUS_X     (SET_RND ? LIST_X + SR(12) : SF_MINUS_X)
+#define BAR_X       (SET_RND ? MINUS_X + BTN_W + SR(10) : SF_BAR_X)
+#define BAR_W       (SET_RND ? LIST_W - 2 * BTN_W - SR(44) : SF_BAR_W)
+#define PLUS_X      (SET_RND ? BAR_X + BAR_W + SR(10) : SF_PLUS_X)
+#define SLP_NEXT_X  (SET_RND ? MINUS_X + BTN_W + SR(10) : SF_SLP_NEXT_X)
+#define SLP_NEXT_W  (SET_RND ? LIST_X + LIST_W - SR(12) - SLP_NEXT_X : SF_SLP_NEXT_W)
+#define HS_PREV_X   (SET_RND ? MINUS_X : SF_HS_PREV_X)
+#define HS_NEXT_X   (SET_RND ? HS_PREV_X + BTN_W + SR(10) : SF_HS_NEXT_X)
+#define SBAR_X      (SET_RND ? LIST_X + LIST_W + SR(8) : 312)
+#define CTL_Y       (SET_RND ? SR(38) : 26)
+#define RIGHT_X     (SET_RND ? LIST_X + LIST_W - SR(12) - RIGHT_W : 200)
+#define RIGHT_W     (SET_RND ? SR(130) : 100)
+#define TILT_CX     (SET_RND ? LIST_X + LIST_W - SR(40) : 276)
+#define SET_LIST_Y  (SET_RND ? SCR_H / 2 - ROW_H / 2 : 0)  // the top of the first row (the title is above it)
+#define SET_LIST_B  SCR_H
+#define SET_ROW_MIN SR(320)  // the narrowest row (near the top and the bottom of the circle)
+#define SET_ROW_MAX SR(392)  // the widest row (in the middle)
+extern int set_rx, set_rw;  // LIST_X and LIST_W of the row now (set_row_box)
+void set_row_box(int y);
 #endif
 #endif
+#ifndef SET_RND
+#define SET_RND 0  // (no round panel)
+#endif
+// the wheel of the Watcher or the dial gestures (dial.h) move the focus of SETUP
+#define SET_WHEEL (BOARD_WHEEL || CONFIG_TFN_DIAL)
 #ifndef SET_LIST_Y
 #define SET_LIST_Y 0  // the rows: from the top of the screen to its bottom
 #define SET_LIST_B SCR_H
+#define set_row_box(y)
 #endif
 
 enum {
@@ -251,6 +264,9 @@ enum {
     R_TILT,
     R_ASCALE,
     R_TCAL,
+#if CONFIG_TFN_DIAL
+    R_DIAL,  // DIAL GESTURES: OFF / LOW / NORMAL / HIGH (dial.h)
+#endif
     R_TOUCH,
     R_DEV,
     R_STORE,  // STORE SOURCE: AUTO, MANAGER or STATIC (tfn_sstore.h)
@@ -261,7 +277,25 @@ enum {
     R_ABOUT,
     N_ROWS
 };
+// THE CATEGORIES (app_settings_cats.c): the first level of SETUP. On a board with no round panel they are rows of the
+// list: R_CAT0 + the category.
+enum {
+    SC_DISPLAY,
+    SC_SOUND,
+    SC_CONNECT,
+    SC_NOTIFY,
+    SC_POWER,
+    SC_SENSORS,
+    SC_SYSTEM,
+    SC_N
+};
+#define R_CAT0 N_ROWS
+#if BOARD_ROUND
+// (the round list: the last row can come to the middle)
+#define MAX_SCROLL (SET_RND ? (set_nrows - 1) * ROW_H : set_nrows * ROW_H - (SET_LIST_B - SET_LIST_Y) + 4)
+#else
 #define MAX_SCROLL (set_nrows * ROW_H - (SET_LIST_B - SET_LIST_Y) + 4)
+#endif
 
 enum {
     CTRL_NONE,
@@ -318,6 +352,10 @@ enum {
     CTRL_IOS,
     CTRL_IOSFG,
 #endif
+#if CONFIG_TFN_DIAL
+    CTRL_DIAL,
+#endif
+    CTRL_CAT,  // a category row (the first level of a board with no round panel)
 };
 
 // pages
@@ -333,7 +371,8 @@ enum {
     PAGE_SAVED,
     PAGE_PUB,
     PAGE_POOL,
-    PAGE_STANDBY
+    PAGE_STANDBY,
+    PAGE_CATS  // the first level: the categories
 };
 
 // the WiFi page and its keyboard. THE THUMB: the rows are 43 px (3.49, 5.7 mm) and 58 px (the 320 x 240
@@ -419,6 +458,7 @@ extern int set_nrows;
 extern int set_page;
 extern uint8_t set_rows[N_ROWS];
 extern float set_scroll;
+bool settings_back(void);
 // app_settings_wifi.c
 void set_ask_answer(int a);
 void set_ask_input(const input_event_t *ev);
@@ -441,7 +481,31 @@ void set_wifi_input(const input_event_t *ev);
 uint16_t set_wifi_line(char *buf, int len);
 void set_wifi_pick(int i);
 void set_wifi_render(int64_t now);
+int set_focus_row(void);      // the row of the wheel (the round list: the row in the middle), -1 = none
+extern bool set_edit;         // the wheel changes the value of the focus row (VOLUME, BRIGHTNESS), not the place
+extern int64_t set_wheel_at;  // the last step or push of the wheel (a board with no round panel shows the focus then)
+extern int set_press_y;       // the y of the last touch down
 // app_settings_draw.c
 void set_list_render(int64_t now);
+// app_settings_cats.c (the model of the categories)
+extern bool set_have[N_ROWS];
+extern int set_cat;
+extern uint8_t set_cats[SC_N];
+extern int set_ncats;
+void set_cats_init(void);
+void set_cats_show(void);
+void set_cat_open(int c);
+const char *set_cat_name(int c);
+// the words of the rows of category c on this board ("BRIGHTNESS, THEME, ROTATION, ...")
+void set_cat_about(int c, char *buf, int n);
+// s ends at the last ", " where fits(s) is true; returns the rest after it (NULL: all of s fits, or not one word)
+char *set_words_fit(char *s, bool (*fits)(const char *s));
+// app_settings_tiles.c (the round carousel of the categories, the icons)
+void set_cats_focus(int c);
+void set_cat_icon(int c, int x, int y, int s);
+int set_cats_input(const input_event_t *ev);
+int set_cats_update(float dt, int steps, int pushes);
+void set_cats_render(void);
+void set_icon(int x, int y, int s);
 extern float set_chip_c;
 extern uint32_t set_free_int, set_free_ps, set_free_fs;

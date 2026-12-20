@@ -957,6 +957,7 @@ void input_flush(void)
     xQueueReset(s_queue);
     s_tap_cancel = false;
     s_wheel_presses = 0;
+    s_wheel_keys = 0;  // (steps of the keys or of the dial gestures that the app before did not read)
 #if BOARD_WHEEL
     s_wheel_last = board_wheel_pos();
 #endif

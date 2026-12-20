@@ -166,8 +166,16 @@ void con_kbd(char *cmd)
 // "imu"
 void con_imu(char *cmd)
 {
-    // the gravity direction, for a check of the IMU axes: "imu 10" = 5 lines a second for 10 s
+    // the gravity direction, for a check of the IMU axes: "imu 10" = 5 lines a second for 10 s. "imu trace 10": the
+    // samples of the dial gestures for 10 s (dial.h)
     char *a = strtok(NULL, " \t\r\n");
+#if CONFIG_TFN_DIAL
+    if (a && !strcmp(a, "trace")) {
+        char *b = strtok(NULL, " \t\r\n");
+        dial_trace(b ? atoi(b) : 10);
+        return;
+    }
+#endif
     int secs = a ? atoi(a) : 0;
     if (secs > 60) {
         secs = 60;

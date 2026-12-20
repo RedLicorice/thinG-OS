@@ -31,6 +31,11 @@ void set_ask_input(const input_event_t *ev)
     (void)ev;
 }
 
+void set_ask_answer(int a)
+{
+    (void)a;
+}
+
 void set_ask_render(void)
 {
 }
@@ -38,6 +43,37 @@ void set_ask_render(void)
 void set_list_render(int64_t now)
 {
     (void)now;
+}
+
+// (app_settings_tiles.c: the carousel of the categories and the icons)
+void set_cats_focus(int c)
+{
+    (void)c;
+}
+
+int set_cats_input(const input_event_t *ev)
+{
+    (void)ev;
+    return -1;
+}
+
+int set_cats_update(float dt, int steps, int pushes)
+{
+    (void)dt;
+    (void)steps;
+    (void)pushes;
+    return -1;
+}
+
+void set_cats_render(void)
+{
+}
+
+void set_icon(int x, int y, int s)
+{
+    (void)x;
+    (void)y;
+    (void)s;
 }
 
 void set_qr_input(const input_event_t *ev)

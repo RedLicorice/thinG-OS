@@ -10,6 +10,7 @@
 #include "gfx.h"
 #include "imu.h"
 #include "settings.h"
+#include "dial.h"
 
 #define ROT_FLAT_G 0.35f  // less gravity in the panel plane: the board is flat, theta stays
 #define ROT_TAU_S  0.12f  // the low-pass of the gravity vector
@@ -151,6 +152,10 @@ void rot_tick(int64_t t)
         gfx_set_native(fr);  // (before the render of this frame)
     }
     if (s_forced || !imu_ok()) {
+        return;
+    }
+    if (dial_rot_hold()) {
+        s_last = t;  // (a twist of the dial gestures turns the menu, not the picture: the angle waits)
         return;
     }
     float gx, gy, gz;

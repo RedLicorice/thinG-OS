@@ -57,6 +57,7 @@
 #include "webcam.h"
 #include "power.h"
 #include "alarm.h"
+#include "dial.h"
 
 // the test hooks of the board (console.c has the empty ones; board.c of the 3.49 has the real ones)
 extern int64_t g_touch_log_until_ms;

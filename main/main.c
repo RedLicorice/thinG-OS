@@ -17,6 +17,7 @@
 #include "standby.h"
 #include "tfn/companion.h"
 #include "rotate.h"
+#include "dial.h"
 
 static const char *TAG = "main";
 
@@ -300,8 +301,8 @@ static void switch_app(const app_t *app, int64_t t)
 static void menu_auto_rotate(int64_t t)
 {
     static int64_t since;
-    if (mai_app != &app_menu || !g_settings.auto_rotate || BOARD_FIXED_ORIENT || sysui_panel_on()) {
-        since = 0;
+    if (mai_app != &app_menu || !g_settings.auto_rotate || BOARD_FIXED_ORIENT || sysui_panel_on() || dial_rot_hold()) {
+        since = 0;  // (dial_rot_hold: a twist of the dial gestures turns the menu, not the screen)
         return;
     }
     orient_t want = imu_upright_any(gfx_orient(), 0.5f);  // also portrait: the vertical menu
@@ -610,6 +611,7 @@ static void frame_touches(int64_t t)
     while (input_get(&ev)) {
         mai_active_at = t;
         mai_touch_at = mai_hand_at = t;
+        dial_touch(ev.kind != IN_UP && ev.kind != IN_TAP);  // (a knock near a touch is the finger: dial.h)
         int lx, ly;
         gfx_touch_to_logical(ev.x, ev.y, &lx, &ly);
         ev.x = (int16_t)lx;
@@ -797,6 +799,11 @@ static void main_frame(void)
         const bool frozen = frame_panel(t);
         frame_keys(t);
         frame_touches(t);
+        // the dial gestures (dial.h): to an app that reads the wheel, with the screen on and nothing over the app; a
+        // double knock is BACK
+        if (dial_poll(!frozen && mai_saver == SAVER_ON && mai_app->wheel && !sysui_panel_on() && !s_next_app)) {
+            mai_go_back();
+        }
         if (s_next_app) {
             const app_t *a = s_next_app;
             s_next_app = NULL;

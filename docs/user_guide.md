@@ -27,7 +27,25 @@ when an installed app stops the board at each start.
 
 ## 2. SETUP
 
-SETUP (in the group SETTINGS) is a list of rows. Drag the list up or down to scroll. A short drag moves one row.
+SETUP (in the group SETTINGS) opens on its categories: DISPLAY, SOUND, CONNECT, NOTIFICATIONS, POWER & KEYS, SENSORS
+and SYSTEM. On a round board they are a carousel, as the round menu: swipe to move, tap the middle tile (or push the
+wheel) to open. On the other boards they are rows of a list. A category opens the list of its rows (NOTIFICATIONS
+opens its page at once). Drag the list up or down to scroll. A short drag moves one row. On a round board the list
+uses the whole circle and the row in the middle is the focus of the wheel.
+
+BACK goes up one level (a page to its category, a category to the categories, the categories to the menu): the PWR
+key, a swipe to the right on a category list, the strip at the left (a board with no round panel), a double knock
+(section 2.2) or, on the Watcher, a hold of the wheel.
+
+| Category | Rows |
+| --- | --- |
+| DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, SCREEN SLEEP, STANDBY |
+| SOUND | VOLUME, SOUND, UI SOUNDS, VIBRATION, TOUCH VIBRATION, SOUND TO USB |
+| CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, FORGET IPHONE, FRIENDS, POOL |
+| NOTIFICATIONS | the page of the notices (section 4) |
+| POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
+| SENSORS | DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |
+| SYSTEM | APP LANGUAGE, DEVELOPER MODE, STORE SOURCE, TRUSTED PUBLISHERS, TEMPERATURE, FREE MEMORY, ABOUT |
 
 | Row | What it does |
 | --- | --- |
@@ -53,6 +71,7 @@ SETUP (in the group SETTINGS) is a list of rows. Drag the list up or down to scr
 | FORGET IPHONE | Two taps: the board forgets the paired iPhone (on the iPhone: Forget This Device) |
 | TILT TEST, TILT CALIBRATE, TILT SCALE | The check and the calibration of the motion sensor |
 | TOUCH TEST | A test of the touch panel |
+| DIAL GESTURES | OFF, LOW, NORMAL or HIGH: the board as its own wheel (section 2.2; only a board with the option `CONFIG_TFN_DIAL`, NORMAL by default on the AMOLED-1.75C) |
 | DEVELOPER MODE | App packages with no signature can run (for the developers of apps). ON asks first: tap TURN ON with your finger |
 | TEMPERATURE, FREE MEMORY | The temperature of the chip, and the free internal RAM and PSRAM |
 | ABOUT | The version of the firmware |
@@ -70,6 +89,22 @@ saved before. The board keeps up to 10 networks, the last one in use first. FORG
 
 The keyboard: a finger on a key lights it. After 0.2 s a big copy of the key shows above it. You can slide the finger
 to another key. The key under the finger when you lift it is the key that the board types.
+
+### 2.2 DIAL GESTURES
+
+On a board with a motion sensor and no wheel (the AMOLED-1.75C), the board itself is a wheel in the menu, in SETUP and
+in the apps that use the wheel, while the screen is on:
+
+- **Twist** the board about the middle of its screen, as a dial: one step for each 18 degrees (NORMAL; 24 LOW, 14
+  HIGH). Clockwise goes forward (down a list, right in the menu). The picture does not turn while you twist, and for
+  1 s after the last step.
+- **Knock** once on the case (not on the glass): open, or push (the row in the middle of a SETUP list; VOLUME and
+  BRIGHTNESS: then the twist sets the value, and a knock ends it).
+- **Knock twice** fast: BACK.
+
+A knock comes 0.45 s after it (the board waits for a second knock). A touch on the glass, a twist, a walk or a shake is
+no knock. The USB console tells each step and knock (the tag `dial`); `dial stats` counts them, and `imu trace 10`
+records the motion sensor for 10 s (a trace for `tests/unit/vectors/`).
 
 ## 3. The settings panel
 

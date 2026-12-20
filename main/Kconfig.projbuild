@@ -174,6 +174,21 @@ menu "TFN OS"
             main/main_keys.c screen_key: a short press of PWR at the top level of the menu turns the screen off (and
             a short press of BOOT on the 3.49). The user can still switch it in SETUP (store "scr_key").
 
+    config TFN_DIAL
+        bool "Dial gestures: twist the board to turn, knock on it to push (a virtual wheel from the IMU)"
+        default n
+        help
+            main/dial.c and main/dial_core.c: a board with a motion sensor and no wheel gets the wheel input of the
+            Watcher from its IMU. A twist about the screen normal gives wheel steps, a knock on the case a push, a
+            double knock BACK, for the menu, SETUP and the apps that read the wheel. SETUP > DIAL GESTURES (store
+            "dial"), the console "dial" and "imu trace". When it is off, the code is not in the build.
+
+    config TFN_DIAL_DEFAULT
+        int "SETUP > DIAL GESTURES of a board that has no choice saved (0 OFF, 1 LOW, 2 NORMAL, 3 HIGH)"
+        depends on TFN_DIAL
+        range 0 3
+        default 0
+
     config TFN_IOS_LINK
         bool "The iPhone link: the notices, the music and the time of a paired iPhone (no app on the phone)"
         default n
