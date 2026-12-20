@@ -38,7 +38,7 @@ bool dial_core_twisting(const dial_core_t *d, int64_t t_us)
 
 const char *dial_core_why(int why)
 {
-    static const char *const W[] = {"ok",        "no calm before", "no calm after", "burst too long",
+    static const char *const W[] = {"ok",       "no calm before", "no calm after", "burst too long",
                                     "too hard", "a touch",        "a twist"};
     return why >= 0 && why < (int)(sizeof W / sizeof W[0]) ? W[why] : "?";
 }

@@ -124,10 +124,10 @@ static void icon_display(float x, float y, float u)
 static void icon_sound(float x, float y, float u)
 {
     const uint16_t w = rgb(255, 255, 255);
-    const float body[8] = {x + 22 * u, y + 40 * u, x + 36 * u, y + 40 * u, x + 36 * u, y + 60 * u, x + 22 * u,
-                           y + 60 * u};
-    const float cone[8] = {x + 34 * u, y + 40 * u, x + 54 * u, y + 24 * u, x + 54 * u, y + 76 * u, x + 34 * u,
-                           y + 60 * u};
+    const float body[8] = {x + 22 * u, y + 40 * u, x + 36 * u, y + 40 * u,
+                           x + 36 * u, y + 60 * u, x + 22 * u, y + 60 * u};
+    const float cone[8] = {x + 34 * u, y + 40 * u, x + 54 * u, y + 24 * u,
+                           x + 54 * u, y + 76 * u, x + 34 * u, y + 60 * u};
     tfi_convex(body, 4, w, 256);
     tfi_convex(cone, 4, w, 256);
     tfi_arc(x + 56 * u, y + 50 * u, 12 * u, 5 * u, -0.9f, 0.9f, w, 230);
@@ -148,8 +148,8 @@ static void icon_connect(float x, float y, float u)
 static void icon_notify(float x, float y, float u)
 {
     const uint16_t w = rgb(255, 255, 255);
-    const float bell[8] = {x + 30 * u, y + 44 * u, x + 70 * u, y + 44 * u, x + 78 * u, y + 68 * u, x + 22 * u,
-                           y + 68 * u};
+    const float bell[8] = {x + 30 * u, y + 44 * u, x + 70 * u, y + 44 * u,
+                           x + 78 * u, y + 68 * u, x + 22 * u, y + 68 * u};
     tfi_disc(x + 50 * u, y + 76 * u, 7 * u, tfi_hex(0xffe0a0), tfi_hex(0xf0a020), 256);
     tfi_disc(x + 50 * u, y + 44 * u, 20 * u, w, tfi_hex(0xffe4e4), 256);
     tfi_convex(bell, 4, w, 256);

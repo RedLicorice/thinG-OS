@@ -20,7 +20,7 @@ typedef struct {
     float pos;  // the place now (animated), in items
     int sel;    // the selected item
     bool touch, drag, hold_done;
-    bool caught;  // this touch stopped a glide: its tap opens nothing
+    bool caught;    // this touch stopped a glide: its tap opens nothing
     int x0, press;  // the press: x, and the item under it (-1 = none)
     float pos0;
     int64_t down_t;
@@ -43,7 +43,7 @@ void car_glide(car_t *c, float dt, int n);
 void car_geom(const car_t *c, int i, int *x, int *y, int *s);
 int car_item_at(const car_t *c, int x, int y, int n);
 
-// THE LOOK. The sky (ta: the colour of the middle; AMOLED NERO: true black with a thin edge), then the owner draws its
+// THE LOOK. The sky (ta: the colour of the middle; AMOLED NERO: true black with a thin edge), then the caller draws its
 // stars, then the rim.
 void car_sky(const uint8_t ta[3]);
 void car_rim(const uint8_t ta[3]);

@@ -230,8 +230,9 @@ void dial_trace(int secs)
 
 static void dial_stats(void)
 {
-    ESP_LOGI(TAG, "dial: setting %d, %s; since the reset: %d steps, %d knocks, %d double knocks, %d refused; %d used, "
-                  "%d not used",
+    ESP_LOGI(TAG,
+             "dial: setting %d, %s; since the reset: %d steps, %d knocks, %d double knocks, %d refused; %d used, "
+             "%d not used",
              dial_setting(), s_active ? "active" : "not active", s_n_steps, s_n_knocks, s_n_doubles, s_n_refused,
              s_n_used, s_n_dropped);
 }

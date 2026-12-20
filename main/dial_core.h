@@ -24,14 +24,14 @@ enum {
     DIAL_CHOICES
 };
 
-#define DIAL_IDLE_MS       600  // no twist this long: the part of a detent goes
-#define DIAL_TWIST_MS      300  // a twist is "in progress" this long after its last fast sample
-#define DIAL_QUIET_PRE_MS  150  // a knock needs this much calm before its burst
-#define DIAL_QUIET_POST_MS 100  // ... and after it
-#define DIAL_DOUBLE_MS     450  // the second knock of a double: this long after the first spike at most
-#define DIAL_DOUBLE_MIN_MS 120  // ... and this long at least (one burst that rings is not two knocks)
-#define DIAL_BURST_MS      160  // the longest burst of a knock (the accelerometer filter of the QMI8658 is 6 Hz)
-#define DIAL_TOUCH_MS      250  // a touch this near a knock: the knock was the finger
+#define DIAL_IDLE_MS       600    // no twist this long: the part of a detent goes
+#define DIAL_TWIST_MS      300    // a twist is "in progress" this long after its last fast sample
+#define DIAL_QUIET_PRE_MS  150    // a knock needs this much calm before its burst
+#define DIAL_QUIET_POST_MS 100    // ... and after it
+#define DIAL_DOUBLE_MS     450    // the second knock of a double: this long after the first spike at most
+#define DIAL_DOUBLE_MIN_MS 120    // ... and this long at least (one burst that rings is not two knocks)
+#define DIAL_BURST_MS      160    // the longest burst of a knock (the accelerometer filter of the QMI8658 is 6 Hz)
+#define DIAL_TOUCH_MS      250    // a touch this near a knock: the knock was the finger
 #define DIAL_QUIET_G       0.05f  // the high-pass under this: calm
 #define DIAL_MOVE_RAD      0.6f   // the gyro over this (rad/s, about 34 deg/s): the board moves (no calm)
 #define DIAL_MAX_G         3.0f   // a burst over this is a drop or a hit, not a knock
@@ -56,13 +56,13 @@ typedef struct {
 
 // the result of one sample
 typedef struct {
-    int steps;        // wheel steps (+ = clockwise)
-    int knocks;       // single knocks told now
-    int doubles;      // double knocks told now
-    int refused;      // knocks refused now (why: the reason of the last one)
-    int why;          // DIAL_* reason
-    float peak_g;     // the peak of the last knock told or refused
-    int64_t spike_us; // the time of the burst of the last knock told or refused
+    int steps;         // wheel steps (+ = clockwise)
+    int knocks;        // single knocks told now
+    int doubles;       // double knocks told now
+    int refused;       // knocks refused now (why: the reason of the last one)
+    int why;           // DIAL_* reason
+    float peak_g;      // the peak of the last knock told or refused
+    int64_t spike_us;  // the time of the burst of the last knock told or refused
 } dial_out_t;
 
 typedef struct {
