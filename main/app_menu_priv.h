@@ -29,6 +29,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "mfont.h"
+#include "carousel.h"
 
 #define ICON         84
 #define LABEL_H      16  // the name under an icon (scale 2 text is 14 px high)
@@ -285,10 +286,7 @@ bool men_g_under(int p, int g);
 void men_count_groups(void);
 bool men_setup_in_menu(void);
 // (menu_round.c: the round menu (the Watcher, the 1.75C))
-extern float men_rpos;
-extern int men_rsel;
-extern bool men_rtouch, men_rdrag;
-extern bool men_rhold_done;
+extern car_t men_car;  // the row (carousel.h)
 void men_r_clamp(void);
 void men_r_level_changed(int from_level);
 void men_r_enter(void);

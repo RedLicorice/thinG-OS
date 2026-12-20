@@ -70,3 +70,6 @@ const char *menu_profile(void);
 uint32_t menu_profile_hash(void);
 // The PWR key in the menu: up one level. Returns false at the top level.
 bool menu_back(void);
+// The PWR key in SETUP: up one level (a page to its category list, a category to the categories). Returns false at the
+// first level.
+bool settings_back(void);

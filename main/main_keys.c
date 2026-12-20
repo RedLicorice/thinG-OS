@@ -182,6 +182,38 @@ int app_keys_read(int *presses_a, int *presses_b)
     return (app_key_down() ? 1 : 0) | (own && s_b_was ? 2 : 0);
 }
 
+// SETUP goes up one level (its pages, its category list), not to the menu
+static bool setup_back(void)
+{
+#if ARCADE_APP_ON(SETTINGS)
+    return mai_app == &app_settings && settings_back();
+#else
+    return false;
+#endif
+}
+
+bool mai_go_back(void)
+{
+    if (notify_center_on()) {
+        notify_center_close();  // (the PWR key closes the notification center)
+    } else if (sysui_ask_back()) {
+        sfx_ui(SFX_BACK);  // a closable question (the hold question of the menu) goes
+    } else if (standby_on()) {
+        sfx_ui(SFX_BACK);
+        standby_hide();  // STANDBY: the menu
+    } else if (setup_back()) {
+        sfx_ui(SFX_BACK);
+    } else if (mai_app != &app_menu) {
+        sfx_ui(SFX_BACK);
+        app_open(&app_menu);
+    } else if (menu_back()) {
+        sfx_ui(SFX_BACK);  // in the menu: up one level
+    } else {
+        return false;
+    }
+    return true;
+}
+
 #if BOARD_WHEEL
 // The wheel button (the Watcher). A short push = the main action: an app with app_t.wheel reads it
 // (input_wheel_presses()); for the other apps it is a tap in the middle of the screen. A hold of
@@ -216,6 +248,8 @@ void mai_pwr_key_poll(int64_t t)
                 sysui_panel_key(SK_HOLD);  // the panel shows: MENU (in the menu: the panel goes)
             } else if (mai_app == &app_menu && menu_back()) {
                 sfx_ui(SFX_BACK);  // in a menu group: up one level
+            } else if (setup_back()) {
+                sfx_ui(SFX_BACK);  // SETUP: up one level
             } else if (mai_pull_allow()) {
                 sfx_ui(SFX_CLICK);
                 sysui_panel_key(SK_HOLD);  // the settings panel, MENU in the ring
@@ -279,19 +313,7 @@ void mai_pwr_key_poll(int64_t t)
         return;
     }
     if (armed && down_at && t - down_at >= PWR_SHORT_MS) {
-        if (notify_center_on()) {
-            notify_center_close();  // (the PWR key closes the notification center)
-        } else if (sysui_ask_back()) {
-            sfx_ui(SFX_BACK);  // a closable question (the hold question of the menu) goes
-        } else if (standby_on()) {
-            sfx_ui(SFX_BACK);
-            standby_hide();  // STANDBY: the menu
-        } else if (mai_app != &app_menu) {
-            sfx_ui(SFX_BACK);
-            app_open(&app_menu);
-        } else if (menu_back()) {
-            sfx_ui(SFX_BACK);  // in the menu: up one level
-        } else if (settings_screen_key()) {
+        if (!mai_go_back() && settings_screen_key()) {
             screen_key(t, "the PWR key");  // at the top level of the menu: the screen off
         }
     }

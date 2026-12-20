@@ -99,6 +99,9 @@ bool mai_app_runs(void);
 // (main_keys.c) the keys, the pull rule of the settings panel
 extern int mai_key_presses;
 void mai_pwr_key_poll(int64_t t);
+// BACK, as a short press of PWR: the notification center or a question goes, STANDBY goes, SETUP or the menu goes up
+// one level, an app goes to the menu. False: nothing to go back from (the top level of the menu).
+bool mai_go_back(void);
 void mai_boot_key_poll(int64_t t);
 void mai_keys_two_poll(int64_t t);  // KEY B of an app with APP_KEY_TWO
 void mai_calm_wait(int ms);

@@ -824,10 +824,10 @@ void men_home_close(void)
     men_spot_level_changed();
     men_hold_done = true;
     if (gfx_round()) {
-        men_rtouch = men_rdrag = false;
-        men_rhold_done = true;
+        men_car.touch = men_car.drag = false;
+        men_car.hold_done = true;
         men_r_clamp();
-        men_rpos = (float)men_rsel;
+        men_car.pos = (float)men_car.sel;
     }
 }
 // the PWR key (menu_back): one step back

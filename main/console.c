@@ -124,6 +124,9 @@ static const con_cmd_t CON_CMDS[] = {
 #if BOARD_WHEEL
         {"wheel", con_wheel},
 #endif
+#if CONFIG_TFN_DIAL
+        {"dial", con_dial},
+#endif
         {"store", con_store},
         {"storeall", con_storeall},
         {"storedel", con_storedel},

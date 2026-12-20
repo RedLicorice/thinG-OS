@@ -10,10 +10,12 @@ gate tests/pool/gate.py against fake boards and a fake manager), and test_dev_to
 files of the step gitleaks of tests/ci_local.py).
 The test of the static store
 (test_sstore.c) reads the sample store in tests/unit/sstore/ (tests/unit/sstore_sample.py makes it again).
-test_input_gate.c runs the real touch task of main/input.c (the fakes of tests/unit/fake_input/): the rule of a
+test_dial.c runs the dial gestures (main/dial_core.c) on made traces and on the traces of a board
+(tests/unit/vectors/dial_*.csv). test_input_gate.c runs the real touch task of main/input.c (the fakes of tests/unit/fake_input/): the rule of a
 consent. test_pub_web.c compiles main/tfn_pub.c (the fakes of tests/unit/fake_pub/): the answer of GET /api/pub and
 the prompt of a key. test_sysui_ask.c compiles main/sysui.c and main/app_settings.c (the fakes of
-tests/unit/fake_sysui/; the real fonts of main/kfont.c for the width of the texts): the consent question, the fit of
+tests/unit/fake_sysui/; the real fonts of main/kfont.c for the width of the texts; the categories of
+main/app_settings_cats.c): the consent question, the fit of
 its texts in each frame, and the question of SETUP > DEVELOPER MODE. Its second build (test_sysui_ask_round) is for a
 round board kind: the round frames. test_setup_pages.c compiles
 the two consent pages of SETUP, main/tfn_pub_page.c and main/pool_page.c (the ESP-IDF fakes of tests/unit/fake_sysui/).
@@ -57,8 +59,12 @@ LINK_SRCS = ['main/link.c', 'main/link_meet.c', 'main/lan.c', 'main/friends.c', 
 # the fake parts of the upload test of tfn_web.c (the ESP-IDF headers that it uses; tfn_app.h with the two app
 # folders in the work folder of the test)
 FAKE_WEB = 'tests/unit/fake_web'
+# the traces of the IMU that a board recorded for the dial gestures (test_dial.c; the console "imu trace")
+DIAL_TRACES = sorted(os.path.join(HERE, 'vectors', n) for n in os.listdir(os.path.join(HERE, 'vectors'))
+                     if n.startswith('dial_') and n.endswith('.csv'))
 # the sources of test_sysui_ask.c, and the options of its second build: a round board kind (the round frames)
-SYSUI_SRCS = ['main/sysui.c', 'main/app_settings.c', 'main/kfont.c', FAKE_SYSUI + '/setup_fakes.c']
+SYSUI_SRCS = ['main/sysui.c', 'main/app_settings.c', 'main/app_settings_cats.c', 'main/kfont.c',
+              FAKE_SYSUI + '/setup_fakes.c']
 ROUND_KIND = {'name': 'test_sysui_ask_round', 'defs': ['-DCONFIG_TFN_TARGET_AMOLED175=1']}
 # (the test, the sources that it compiles with, the arguments of the run[, the include folders before main/[, the
 # options of the build: 'name' = the name of the program, 'defs' = more arguments of the compiler]])
@@ -67,6 +73,7 @@ COMP_SRCS = ['libs/tfncomp/tfncomp.c', 'libs/tfncomp/tc_x25519.c', 'libs/tfncomp
 TESTS = [
     ('test_web_util.c', ['main/web_util.c'], []),
     ('test_ui_hit.c', [], []),
+    ('test_dial.c', ['main/dial_core.c'], DIAL_TRACES),
     ('test_utf8.c', [], []),
     ('test_watch_svc.c', ['main/watch_svc.c'], []),
     ('test_ios_proto.c', ['main/ios_proto.c', 'main/tz.c'], []),

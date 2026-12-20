@@ -37,6 +37,7 @@
 #include "audio.h"
 #include "gfx.h"
 #include "settings.h"
+#include "dial.h"
 #if BOARD_IMU_WHEEL
 #include "app.h"  // (app_current(): the app that reads the wheel itself gets no tilt from it)
 #endif
@@ -929,6 +930,9 @@ static void imu_step(void)
     vel_step(a, w, mag, dt);
 
     hit_step(px, py, pz, m, now);
+    if (!nogyro) {
+        dial_sample(now, a, w);  // (the dial gestures, dial.h: only with the gyro on, the screen on)
+    }
 
 #if CONFIG_TFN_IMU_DEBUG
     static int64_t last_log;

@@ -292,6 +292,10 @@ open it with DTR and RTS low.
 | `menu` | Print the menu layout of the board (`open menu` opens the menu). `menu reset` puts the built-in layout back: it changes the board. |
 | `sleepnow [off]` | The screen saver now (a test). |
 | `nvs` | The NVS use, and the spill store of a full NVS. |
+| `dial stats` / `dial reset` | The dial gestures (the AMOLED-1.75C, `CONFIG_TFN_DIAL`): the steps, knocks, double knocks and refused knocks since the start or the reset, the setting, active or not. Each gesture also has a log line with the tag `dial`. |
+| `dial step N`, `dial knock [g]`, `dial double`, `dial tap [x y]` | Tests of the dial gestures through the real path: a twist of N detents (+ = clockwise), a knock (a bump of the accelerometer), a double knock, a finger tap at the logical point with its bump (it must give no knock). |
+| `dial set 0..3` | SETUP > DIAL GESTURES: OFF, LOW, NORMAL, HIGH. |
+| `imu trace [s]` | The samples of the dial gestures for s seconds (default 10), then `TRACE BEGIN n`, one line `t_us,ax,ay,az,wx,wy,wz` each, `TRACE END` (a trace for `tests/unit/vectors/`). |
 | `clock` | The time source, the time, the time of the clock chip. |
 | `sdusb` | The USB file protocol of `sdk/tools/sd_usb.py`. |
 
