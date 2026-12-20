@@ -40,6 +40,7 @@
 #include "sysui.h"
 #include "web_auth.h"
 #include "device_guard.h"
+#include "ios_link.h"
 #if CONFIG_TFN_DEVICE_PROTECTION
 #define GUARD_BUILD 1
 #else
@@ -242,6 +243,10 @@ enum {
     R_WEBPASS,
     R_FRIENDS,
     R_NOTIFY,
+#if CONFIG_TFN_IOS_LINK
+    R_IOS,    // IPHONE: ON / OFF of the iPhone link (ios_link.h)
+    R_IOSFG,  // FORGET IPHONE: the bond goes
+#endif
     R_STANDBY,  // STANDBY: the screen at a wake and in the idle menu (standby_page.h)
     R_TILT,
     R_ASCALE,
@@ -308,6 +313,10 @@ enum {
 #endif
 #if CONFIG_TFN_THEMES
     CTRL_THEME,
+#endif
+#if CONFIG_TFN_IOS_LINK
+    CTRL_IOS,
+    CTRL_IOSFG,
 #endif
 };
 
@@ -402,6 +411,9 @@ enum {
 extern uint16_t set_c_text, set_c_dim, set_c_box, set_c_box_on, set_c_accent, set_c_card, set_c_card2, set_c_line;
 int set_row_y(int i);
 extern int set_active;
+#if CONFIG_TFN_IOS_LINK
+extern int64_t set_ios_fg_arm;  // FORGET IPHONE: the first tap (app_settings.c)
+#endif
 extern bool set_kbd_web;
 extern int set_nrows;
 extern int set_page;

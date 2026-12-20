@@ -25,6 +25,7 @@
 #include "sysui.h"
 #include "uikit.h"
 #include "watch.h"
+#include "ios_link.h"  // (ios_link_answer: a button of a notice of the iPhone)
 #include "../libs/kscroll/kscroll.h"
 
 static const char *TAG = "notify";
@@ -261,7 +262,7 @@ static void changed(void)  // (under the lock)
 
 // ---------------------------------------------------------------- the list
 static uint32_t post(const char *app, const char *title, const char *text, const char *link,
-                     const char *const act[NT_NACT], const char *cb, int rate)
+                     const char *const act[NT_NACT], const char *cb, int rate, bool quiet)
 {
     if (!s_n || !app || !app[0] || !notify_all_on() || notify_mode(app) == NM_OFF) {
         return 0;
@@ -312,7 +313,7 @@ static uint32_t post(const char *app, const char *title, const char *text, const
     const uint32_t id = n->id;
     changed();
     UNLOCK();
-    if (notify_mode(app) == NM_ON) {
+    if (notify_mode(app) == NM_ON && !quiet) {
         s_new_mono = mono;
         s_new_id = id;
         s_new_cnt++;
@@ -330,7 +331,13 @@ static uint32_t post(const char *app, const char *title, const char *text, const
 uint32_t notify_post_ex(const char *app, const char *title, const char *text, const char *link,
                         const char *const act[NT_NACT], const char *cb)
 {
-    return post(app, title, text, link, act, cb, NT_RATE);
+    return post(app, title, text, link, act, cb, NT_RATE, false);
+}
+
+uint32_t notify_post_opt(const char *app, const char *title, const char *text, const char *link,
+                         const char *const act[NT_NACT], const char *cb, unsigned opt)
+{
+    return post(app, title, text, link, act, cb, opt & NT_OPT_NO_RATE ? 1000000 : NT_RATE, (opt & NT_OPT_QUIET) != 0);
 }
 
 uint32_t notify_post(const char *app, const char *title, const char *text, const char *link)
@@ -367,7 +374,7 @@ uint32_t tfn_notify_alert(const char *title, const char *text, const char *link,
     if (!app || !s_n) {
         return 0;
     }
-    const uint32_t id = post(app, title, text, link, NULL, NULL, NT_RATE_AL);
+    const uint32_t id = post(app, title, text, link, NULL, NULL, NT_RATE_AL, false);
     if (!id || notify_mode(app) != NM_ON) {
         return id;
     }
@@ -546,6 +553,9 @@ static void answer(const notice_t *n, int a)
 {
     if (!n->cb[0]) {
         return;
+    }
+    if (ios_link_answer(n->cb, a)) {
+        return;  // (a notice of the iPhone: the action goes to the phone, ios_link.c)
     }
     LOCK();
     if (s_nans == NT_NANS) {

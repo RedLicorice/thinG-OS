@@ -36,6 +36,12 @@ uint32_t notify_post(const char *app, const char *title, const char *text, const
 // The same with up to three buttons (act: NULL or "" = none) and the key of the answer for the manager.
 uint32_t notify_post_ex(const char *app, const char *title, const char *text, const char *link,
                         const char *const act[NT_NACT], const char *cb);
+// The same with options: NT_OPT_QUIET = into the list and the badge only (no banner, no wake, no voice: a notice that
+// is old or silent on the phone); NT_OPT_NO_RATE = no limit of NT_RATE in an hour (the notices of a phone, ios_link.c).
+#define NT_OPT_QUIET   0x1u
+#define NT_OPT_NO_RATE 0x2u
+uint32_t notify_post_opt(const char *app, const char *title, const char *text, const char *link,
+                         const char *const act[NT_NACT], const char *cb, unsigned opt);
 
 int notify_count(void);                 // the notices that the board keeps
 int notify_unread(const char *app);     // the unread notices of an app (NULL: of all apps): the badge

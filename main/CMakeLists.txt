@@ -64,6 +64,11 @@ else()
             list(APPEND arcade_args "--extra-off=${arcade_v}")
         endif()
     endforeach()
+    # the iPhone link (main/Kconfig.projbuild TFN_IOS_LINK; the extra ios_link of main/apps.json): a board with no
+    # Bluetooth has no such option, so it is off unless the sdkconfig turns it on
+    if(NOT CONFIG_TFN_IOS_LINK)
+        list(APPEND arcade_args "--extra-off=CONFIG_TFN_IOS_LINK")
+    endif()
     execute_process(COMMAND "${arcade_python}" "${CMAKE_CURRENT_SOURCE_DIR}/apps_gen.py" ${arcade_args}
                     RESULT_VARIABLE arcade_rc OUTPUT_VARIABLE arcade_out ERROR_VARIABLE arcade_err
                     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE)

@@ -1,5 +1,6 @@
-// The scan of the Bluetooth LE devices nearby (see tfn/ble_scan.h). This file starts the NimBLE stack with no GATT
-// service and no advertising, scans with the observer role, and keeps a short list of the devices that it heard.
+// The scan of the Bluetooth LE devices nearby (see tfn/ble_scan.h). This file is a user of the NimBLE stack
+// (ble_core.c: the stack starts with the first user), scans with the observer role, and keeps a short list of the
+// devices that it heard. The scan runs beside the other users (the gamepad, the iPhone link).
 
 #include "sdkconfig.h"
 #include <string.h>
@@ -35,20 +36,13 @@ void ble_scan_tick(int64_t now_ms)
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "esp_bt.h"
-#include "esp_heap_caps.h"
-#include "nimble/nimble_port.h"
-#include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
-#include "app.h"     // (app_current: the app that owns the scan)
-#include "bt_pad.h"  // (bt_pad_state: the gamepad has the radio)
+#include "app.h"       // (app_current: the app that owns the scan)
+#include "ble_core.h"  // (the stack)
 
 static const char *TAG = "blescan";
 
-// the internal RAM that the BLE start needs (the same limits as bt_pad.c, where they are measured)
-#define SCAN_NEED_FREE  40000
-#define SCAN_NEED_BLOCK 16000
 // the scan timing (units of 0.625 ms): a window of 30 ms each 50 ms leaves air time for the WiFi
 #define SCAN_ITVL   80
 #define SCAN_WINDOW 48
@@ -64,7 +58,6 @@ static int s_n;
 static char s_prefix[BLE_SCAN_NAME];
 static const app_t *s_owner;
 static int64_t s_gone_at;
-static void (*s_old_sync)(void);  // (the sync callback of the stack before the scan: it comes back at the stop)
 
 // One packet: the device of this address gets the signal, and the name when the packet has one.
 static void heard(const uint8_t addr[6], const char *name, int8_t rssi)
@@ -147,17 +140,14 @@ static void disc_start(void)
     }
 }
 
+// the host is ready (each start of the stack): the scan starts
 static void on_sync(void)
 {
-    disc_start();
+    if (s_state == SC_ON) {
+        disc_start();
+    }
 }
-
-static void host_task(void *param)
-{
-    (void)param;
-    nimble_port_run();  // returns only after nimble_port_stop()
-    nimble_port_freertos_deinit();
-}
+static const ble_user_ops_t SCAN_OPS = {.sync = on_sync};
 
 bool ble_scan_start(const char *name_prefix)
 {
@@ -170,37 +160,12 @@ bool ble_scan_start(const char *name_prefix)
     if (s_state == SC_ON) {
         return true;
     }
-    if (bt_pad_state() != PAD_OFF && bt_pad_state() != PAD_FAILED) {
-        ESP_LOGW(TAG, "the radio is busy: the BLE gamepad runs");
+    s_state = SC_ON;  // (first: the sync of the stack starts the scan)
+    if (!ble_core_acquire(BLE_USER_SCAN, &SCAN_OPS)) {
+        s_state = SC_OFF;
         return false;
     }
-    const size_t ifree = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    const size_t iblock = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (ifree < SCAN_NEED_FREE || iblock < SCAN_NEED_BLOCK) {
-        ESP_LOGE(TAG, "no start: internal RAM %u free, %u in the largest block", (unsigned)ifree, (unsigned)iblock);
-        return false;
-    }
-    esp_err_t err = esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
-    esp_bt_controller_config_t cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
-    if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
-        err = esp_bt_controller_init(&cfg);
-    }
-    if (err == ESP_OK) {
-        err = esp_bt_controller_enable(ESP_BT_MODE_BLE);
-    }
-    if (err == ESP_OK) {
-        err = esp_nimble_init();
-    }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "BLE start failed: %s", esp_err_to_name(err));
-        return false;
-    }
-    s_old_sync = ble_hs_cfg.sync_cb;
-    ble_hs_cfg.sync_cb = on_sync;
-    s_state = SC_ON;
-    nimble_port_freertos_init(host_task);
-    ESP_LOGI(TAG, "scan started (prefix \"%s\"): internal RAM %u free", s_prefix,
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    ESP_LOGI(TAG, "scan started (prefix \"%s\")", s_prefix);
     return true;
 }
 
@@ -210,16 +175,11 @@ void ble_scan_stop(void)
         return;
     }
     s_state = SC_OFF;  // (first: the end of the scan does not start it again)
-    ble_gap_disc_cancel();
-    const int e1 = nimble_port_stop();
-    const esp_err_t e2 = e1 == 0 ? nimble_port_deinit() : ESP_FAIL;
-    ble_hs_cfg.sync_cb = s_old_sync;
-    if (e1 != 0 || e2 != ESP_OK) {
-        ESP_LOGE(TAG, "BLE stop failed: host %d, deinit %d", e1, (int)e2);
-        return;
+    if (ble_gap_disc_active()) {
+        ble_gap_disc_cancel();
     }
-    ESP_LOGI(TAG, "scan stopped: internal RAM %u free",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    ble_core_release(BLE_USER_SCAN);
+    ESP_LOGI(TAG, "scan stopped");
 }
 
 bool ble_scan_on(void)

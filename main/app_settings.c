@@ -95,6 +95,12 @@ static int ctrl_right(int r)
     case R_THEME:
         return CTRL_THEME;
 #endif
+#if CONFIG_TFN_IOS_LINK
+    case R_IOS:
+        return CTRL_IOS;
+    case R_IOSFG:
+        return CTRL_IOSFG;
+#endif
     case R_DEV:
         return CTRL_DEV;
     case R_MOVE:
@@ -430,6 +436,35 @@ static bool do_ctrl_page(int c)
     return true;
 }
 
+#if CONFIG_TFN_IOS_LINK
+int64_t set_ios_fg_arm;  // FORGET IPHONE: the time of the first tap (the second tap in 3 s forgets)
+// IPHONE: ON / OFF; FORGET IPHONE: two taps (true: c was one of them)
+static bool do_ctrl_ios(int c)
+{
+    if (c == CTRL_IOS) {
+        ios_link_set_enabled(!ios_link_enabled());
+        sfx_ui(SFX_CLICK);
+        return true;
+    }
+    if (c != CTRL_IOSFG) {
+        return false;
+    }
+    const int64_t now = esp_timer_get_time() / 1000;
+    if (now - set_ios_fg_arm > 3000) {
+        set_ios_fg_arm = now;
+        sfx_ui(SFX_CLICK);
+        return true;
+    }
+    set_ios_fg_arm = 0;
+    ios_link_forget();
+    sfx_ui(SFX_BACK);
+    sysui_message("IPHONE FORGOTTEN. ON THE IPHONE: FORGET THIS DEVICE", 4);
+    return true;
+}
+#else
+#define do_ctrl_ios(c) false
+#endif
+
 // the < and > of the sleep and power choices (true: c was one of them)
 static bool do_ctrl_power(int c)
 {
@@ -461,7 +496,7 @@ static bool do_ctrl_power(int c)
 
 static void do_ctrl(int c)
 {
-    if (do_ctrl_page(c) || do_ctrl_power(c)) {
+    if (do_ctrl_page(c) || do_ctrl_power(c) || do_ctrl_ios(c)) {
         settings_save();
         return;
     }

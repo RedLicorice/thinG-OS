@@ -48,6 +48,7 @@
 #include "console.h"
 #include "bt_pad.h"
 #include "ble_scan.h"
+#include "ios_link.h"
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
 #include "export.h"

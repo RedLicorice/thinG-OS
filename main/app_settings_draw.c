@@ -1200,6 +1200,52 @@ static void draw_row_theme(int i, int64_t now)
 #define DRAW_ROW draw_row
 #endif
 
+#if CONFIG_TFN_IOS_LINK
+// IPHONE (CONFIG_TFN_IOS_LINK): ON / OFF and the state of the link; FORGET IPHONE (two taps); the other rows: DRAW_ROW
+static void draw_row_ios(int i, int64_t now)
+{
+    const int y = set_row_y(i), cy = y + CTL_Y, r = set_rows[i];
+    if (r != R_IOS && r != R_IOSFG) {
+        DRAW_ROW(i, now);
+        return;
+    }
+    if (y + ROW_H < 0 || y >= SCR_H) {
+        return;
+    }
+    ios_status_t st;
+    ios_link_status(&st);
+    ROW_CARD(i, y);
+    const char *l1, *l2;
+    if (r == R_IOS) {
+        l1 = st.state == IOS_OFF ? "OFF: NO LINK" : st.state == IOS_READY ? "ON: CONNECTED" : "ON: NOTICES, MUSIC,";
+        l2 = st.state == IOS_OFF     ? "TO THE PHONE"
+             : st.state == IOS_READY ? "NOTICES, MUSIC, TIME"
+                                     : "TIME OF THE PHONE";
+    } else {
+        l1 = st.paired ? "AN IPHONE IS PAIRED" : "NO IPHONE PAIRED";
+        l2 = "TAP TWICE: THE BOND GOES";
+    }
+    const char *name = r == R_IOS ? "IPHONE" : "FORGET IPHONE";
+#if SET_WIDE
+    char sub[64];
+    snprintf(sub, sizeof sub, "%s %s", l1, l2);
+    row_text(y, name, sub, set_c_dim, SUB_R);
+#else
+    gfx_text(TEXT_X, y + 6, name, 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, l1, 1, st.state == IOS_READY && r == R_IOS ? THEME_SETUP_OK : set_c_dim);
+    gfx_text(TEXT_X, cy + 22, l2, 1, set_c_dim);
+#endif
+    if (r == R_IOS) {
+        toggle(cy, ios_link_enabled(), set_active == CTRL_IOS);
+        return;
+    }
+    const bool armed = esp_timer_get_time() / 1000 - set_ios_fg_arm < 3000;
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, armed ? "SURE?" : "FORGET", 1, set_active == CTRL_IOSFG || armed, false);
+}
+#undef DRAW_ROW
+#define DRAW_ROW draw_row_ios
+#endif
+
 void set_list_render(int64_t now)
 {
     gfx_fill(THEME_SETUP_BG);
