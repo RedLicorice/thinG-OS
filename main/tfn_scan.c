@@ -1,5 +1,6 @@
 // TFN OS: the scan: the read of a manifest, the scan of the app folders, the rescan, the tick, the clean-up of the upload folders (main/tfn_app.c has the rest; tfn_app_priv.h).
 #include "tfn_app_priv.h"
+#include "app_gatt.h"
 
 static const char *TAG = "tfn";
 
@@ -162,6 +163,7 @@ void tfa_do_rescan(void)
     LOCK();
     do_rescan_locked();
     UNLOCK();
+    app_gatt_apps_changed();  // (after the lock: it can start the BLE stack again with the services of the new list)
 }
 static void do_rescan_locked(void)
 {

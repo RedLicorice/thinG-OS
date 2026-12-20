@@ -14,10 +14,9 @@
 // it (it keeps about 35-42 KB of internal RAM, and with it on, the SD card reads and the WiFi can fail). A paired
 // computer reconnects when the app opens again. Pairing: "just works", bonds are kept in NVS.
 
-// Stop the stack and give its RAM back (from the app task); the next bt_pad_start() starts it again.
+// Stop the stack and give its RAM back (from the app task); the next bt_pad_start() starts it again. (The stop after
+// the app that holds the stack closed: the app() hook of ble_core.h and a one-shot timer.)
 void bt_pad_stop(void);
-// Each frame of the app task: the stop after the app that holds the stack closed.
-void bt_pad_tick(int64_t now_ms);
 
 #define BT_MOD_RCTRL  0x10
 #define BT_MOD_RSHIFT 0x20

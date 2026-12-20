@@ -781,7 +781,6 @@ static char sim_pad_name[30] = "TFN PAD";
 long sim_pad_reports;
 bool bt_pad_start(void) { return true; }
 void bt_pad_stop(void) {}
-void bt_pad_tick(int64_t now_ms) { (void)now_ms; }
 pad_state_t bt_pad_state(void) { return PAD_READY; }
 const char *bt_pad_name(void) { return sim_pad_name; }
 void bt_pad_set_name(const char *n) { if (n && n[0]) snprintf(sim_pad_name, sizeof(sim_pad_name), "%s", n); }
@@ -799,7 +798,8 @@ bool ble_scan_start(const char *name_prefix) { (void)name_prefix; sim_ble_scan =
 void ble_scan_stop(void) { sim_ble_scan = false; }
 bool ble_scan_on(void) { return sim_ble_scan; }
 int ble_scan_get(ble_seen_t *out, int max) { (void)out; (void)max; return 0; }
-void ble_scan_tick(int64_t now_ms) { (void)now_ms; }
+#include "ble_core.h"
+void ble_core_app_changed(void) {}
 // BT KEYS: the keyboard, the media keys, the mouse (the host tests count them)
 long sim_kbd_reports, sim_mouse_moves;
 void bt_kbd_report(uint8_t mods, const uint8_t keys[6]) { (void)mods; (void)keys; sim_kbd_reports++; }

@@ -14,12 +14,15 @@
 // The value of "gatt=" of a manifest ("<service>,<rx>,<tx>,<open 1|0>", the UUIDs in their text form): the UUIDs into
 // uuid (16 bytes each, NimBLE order). 0 = none or not valid, 1 = an encrypted link, 2 = open.
 uint8_t app_gatt_parse(const char *v, uint8_t uuid[GATT_UUIDS][16]);
-void app_gatt_tick(int64_t now_ms);  // main.c, each pass: the table, the advertising
+void app_gatt_apps_changed(void);    // tfn_scan.c (the app task): the list of the installed apps changed
+void app_gatt_host_ready(void);      // ble_core.c: the host is ready (the store of the last table)
 void app_gatt_left(const char *id);  // tfn_left: the app closes (its callback goes, before its code is freed)
 #else
-static inline void app_gatt_tick(int64_t now_ms)
+static inline void app_gatt_apps_changed(void)
 {
-    (void)now_ms;
+}
+static inline void app_gatt_host_ready(void)
+{
 }
 static inline void app_gatt_left(const char *id)
 {

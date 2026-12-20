@@ -30,14 +30,18 @@ bool ble_core_ready(void)
 {
     return false;
 }
-bool ble_core_start_ok(int64_t now_ms)
+int ble_core_boot_wait_ms(void)
 {
-    (void)now_ms;
-    return false;
+    return 0;
+}
+void ble_core_app_changed(void)
+{
 }
 #else
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_sleep.h"
@@ -49,6 +53,9 @@ bool ble_core_start_ok(int64_t now_ms)
 #include "host/util/util.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
+#include "app.h"  // (app_task_call: ble_later_t)
+#include "ble_adv.h"
+#include "app_gatt.h"
 
 static const char *TAG = "ble";
 
@@ -67,6 +74,10 @@ static int s_gatt;            // the users whose services are in the table of th
 static bool s_gap_own;        // a user added the GAP and GATT services (esp_hidd): its stop() takes them away
 static volatile bool s_up;    // the stack runs
 static volatile bool s_ready;
+static SemaphoreHandle_t s_tmx;  // the list of the timers (ble_timer_t)
+static StaticSemaphore_t s_tmx_buf;
+static ble_timer_t *s_timers;  // the timers made in this start of the stack
+static bool s_tok;             // the default event queue of the host exists: a timer can be made
 
 void ble_store_config_init(void);
 int ble_gatts_conn_can_alloc(void);  // (NimBLE, not in a public header: see stack_stop)
@@ -85,6 +96,10 @@ static void on_sync(void)
             s_ops[i]->sync();
         }
     }
+#if CONFIG_TFN_IOS_LINK || CONFIG_TFN_APP_GATT
+    ble_adv_host_sync();  // (the advertising of the parts that the users set)
+#endif
+    app_gatt_host_ready();  // (the bonded centrals learn that the last services of the apps went)
 }
 
 static void on_reset(int reason)
@@ -160,6 +175,10 @@ static bool stack_start(void)
         ESP_LOGE(TAG, "BLE start failed: %s", esp_err_to_name(err));
         return false;
     }
+    if (!s_tmx) {
+        s_tmx = xSemaphoreCreateMutexStatic(&s_tmx_buf);
+    }
+    s_tok = true;  // (the default event queue exists now: the timers of the users can be made)
     // "just works" pairing with a bond: the board shows no code and takes none
     ble_hs_cfg.sm_io_cap = BLE_SM_IO_CAP_NO_IO;
     ble_hs_cfg.sm_bonding = 1;
@@ -179,14 +198,107 @@ static bool stack_start(void)
     return true;
 }
 
+// ---------------------------------------------------------------- the timers of the users (ble_core.h)
+static void timer_fire(struct ble_npl_event *ev)
+{
+    const ble_timer_t *t = ble_npl_event_get_arg(ev);
+    t->fn();
+}
+
+void ble_timer_arm(ble_timer_t *t, uint32_t ms)
+{
+    if (!s_tmx) {
+        return;  // (the stack never started)
+    }
+    xSemaphoreTake(s_tmx, portMAX_DELAY);
+    if (s_tok && !t->made) {
+        ble_npl_callout_init(&t->co, nimble_port_get_dflt_eventq(), timer_fire, t);
+        t->made = true;
+        t->next = s_timers;
+        s_timers = t;
+    }
+    if (t->made) {
+        ble_npl_callout_reset(&t->co, ble_npl_time_ms_to_ticks32(ms));
+    }
+    xSemaphoreGive(s_tmx);
+}
+
+void ble_timer_stop(ble_timer_t *t)
+{
+    if (!s_tmx) {
+        return;
+    }
+    xSemaphoreTake(s_tmx, portMAX_DELAY);
+    if (t->made) {
+        ble_npl_callout_stop(&t->co);
+    }
+    xSemaphoreGive(s_tmx);
+}
+
+// the stop of the stack (after the host task ended): the callouts go back to the pools of NimBLE
+static void timers_drop(void)
+{
+    xSemaphoreTake(s_tmx, portMAX_DELAY);
+    s_tok = false;
+    for (ble_timer_t *t = s_timers; t; t = t->next) {
+        ble_npl_callout_stop(&t->co);
+    }
+    for (ble_timer_t *t = s_timers; t; t = t->next) {
+        ble_npl_callout_deinit(&t->co);
+        t->made = false;
+    }
+    s_timers = NULL;
+    xSemaphoreGive(s_tmx);
+}
+
+static void later_fire(void *arg)
+{
+    const ble_later_t *l = arg;
+    app_task_call(l->fn);
+}
+
+void ble_later_arm(ble_later_t *l, uint32_t ms)
+{
+    if (!l->h) {
+        const esp_timer_create_args_t a = {.callback = later_fire, .arg = l, .name = "blelater"};
+        if (esp_timer_create(&a, &l->h) != ESP_OK) {
+            ESP_LOGE(TAG, "no timer for a delayed action");
+            return;
+        }
+    }
+    esp_timer_stop(l->h);
+    esp_timer_start_once(l->h, (uint64_t)ms * 1000);
+}
+
+void ble_later_stop(ble_later_t *l)
+{
+    if (l->h) {
+        esp_timer_stop(l->h);
+    }
+}
+
+// all the advertising of the board (each instance)
+static void adv_stop_all(void)
+{
+#if CONFIG_BT_NIMBLE_EXT_ADV
+    for (int i = 0; i < BLE_ADV_INSTANCES; i++) {
+        if (ble_gap_ext_adv_active(i)) {
+            ble_gap_ext_adv_stop(i);
+        }
+    }
+#else
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+    }
+#endif
+}
+
 static bool stack_stop(void)
 {
     const int64_t t0 = esp_timer_get_time();
     const size_t in0 = ifree();
     s_ready = false;
-    if (ble_gap_adv_active()) {
-        ble_gap_adv_stop();
-    }
+    adv_stop_all();
     if (ble_gap_disc_active()) {
         ble_gap_disc_cancel();
     }
@@ -197,6 +309,10 @@ static bool stack_stop(void)
         s_ready = true;
         return false;
     }
+    timers_drop();  // (the host task ended: no callout runs any more)
+#if CONFIG_TFN_IOS_LINK || CONFIG_TFN_APP_GATT
+    ble_adv_host_stop();
+#endif
     // 2. the services. (ESP-IDF 6.1 bug: ble_gatts_stop() frees the GATT block of BLE_STATIC_TO_DYNAMIC and sets it
     // to NULL; nimble_port_deinit() calls ble_gatts_stop() again and reads through the NULL pointer: a LoadProhibited
     // panic. ble_gatts_conn_can_alloc() makes a new empty block for that second stop.)
@@ -304,13 +420,23 @@ bool ble_core_ready(void)
     return s_ready;
 }
 
-bool ble_core_start_ok(int64_t now_ms)
+int ble_core_boot_wait_ms(void)
 {
     static int s_woke = -1;
     if (s_woke < 0) {
         s_woke = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
     }
-    return s_woke || now_ms >= BLE_BOOT_MS;
+    const int64_t up = esp_timer_get_time() / 1000;
+    return s_woke || up >= BLE_BOOT_MS ? 0 : (int)(BLE_BOOT_MS - up);
+}
+
+void ble_core_app_changed(void)
+{
+    for (int i = 0; i < N_USERS; i++) {
+        if ((s_users & (1 << i)) && s_ops[i] && s_ops[i]->app) {
+            s_ops[i]->app();
+        }
+    }
 }
 
 int ble_core_sec_event(struct ble_gap_event *ev)
@@ -335,4 +461,121 @@ int ble_core_sec_event(struct ble_gap_event *ev)
         return 0;
     }
 }
+#if CONFIG_BT_NIMBLE_EXT_ADV
+// ---------------------------------------------------------------- the legacy advertising API on the instance 0
+// With CONFIG_BT_NIMBLE_EXT_ADV the legacy advertising functions of NimBLE only return BLE_HS_ENOTSUP. The gamepad,
+// BLE-MIDI (bt_pad.c) and the apps with the class "ble" (the ABI table) call them: main/CMakeLists.txt links those
+// calls here (--wrap), and these functions run them on the advertising instance 0 with legacy PDUs (ble_adv.c has the
+// instances 1 and 2). The data waits here until the start (an instance takes its data only after its configuration).
+int __wrap_ble_gap_adv_set_data(const uint8_t *data, int n);
+int __wrap_ble_gap_adv_rsp_set_data(const uint8_t *data, int n);
+int __wrap_ble_gap_adv_set_fields(const struct ble_hs_adv_fields *f);
+int __wrap_ble_gap_adv_rsp_set_fields(const struct ble_hs_adv_fields *f);
+int __wrap_ble_gap_adv_start(uint8_t own, const ble_addr_t *direct, int32_t duration_ms,
+                             const struct ble_gap_adv_params *ap, ble_gap_event_fn *cb, void *arg);
+int __wrap_ble_gap_adv_stop(void);
+int __wrap_ble_gap_adv_active(void);
+
+static uint8_t s_ld[2][BLE_HS_ADV_MAX_SZ];  // the packet and the scan response
+static uint8_t s_ld_n[2];
+
+static int legacy_push(int k)
+{
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(s_ld[k], s_ld_n[k]);
+    if (!om) {
+        return BLE_HS_ENOMEM;
+    }
+    return k ? ble_gap_ext_adv_rsp_set_data(0, om) : ble_gap_ext_adv_set_data(0, om);  // (they take om)
+}
+
+static int legacy_data(int k, const uint8_t *data, int n)
+{
+    if (n < 0 || n > BLE_HS_ADV_MAX_SZ || (!data && n)) {
+        return BLE_HS_EINVAL;
+    }
+    if (n) {
+        memcpy(s_ld[k], data, (size_t)n);
+    }
+    s_ld_n[k] = (uint8_t)n;
+    return ble_gap_ext_adv_active(0) ? legacy_push(k) : 0;
+}
+
+static int legacy_fields(int k, const struct ble_hs_adv_fields *f)
+{
+    uint8_t b[BLE_HS_ADV_MAX_SZ];
+    uint8_t n = 0;
+    const int rc = ble_hs_adv_set_fields(f, b, &n, sizeof b);
+    return rc ? rc : legacy_data(k, b, n);
+}
+
+int __wrap_ble_gap_adv_set_data(const uint8_t *data, int n)
+{
+    return legacy_data(0, data, n);
+}
+int __wrap_ble_gap_adv_rsp_set_data(const uint8_t *data, int n)
+{
+    return legacy_data(1, data, n);
+}
+int __wrap_ble_gap_adv_set_fields(const struct ble_hs_adv_fields *f)
+{
+    return legacy_fields(0, f);
+}
+int __wrap_ble_gap_adv_rsp_set_fields(const struct ble_hs_adv_fields *f)
+{
+    return legacy_fields(1, f);
+}
+
+int __wrap_ble_gap_adv_start(uint8_t own, const ble_addr_t *direct, int32_t duration_ms,
+                             const struct ble_gap_adv_params *ap, ble_gap_event_fn *cb, void *arg)
+{
+    if (!ap) {
+        return BLE_HS_EINVAL;
+    }
+    if (ble_gap_ext_adv_active(0)) {
+        return BLE_HS_EALREADY;
+    }
+    // (the legacy PDUs: ADV_IND, ADV_DIRECT_IND, ADV_SCAN_IND with a scan response, else ADV_NONCONN_IND)
+    const bool dir = ap->conn_mode == BLE_GAP_CONN_MODE_DIR;
+    struct ble_gap_ext_adv_params p = {
+            .legacy_pdu = 1,
+            .connectable = ap->conn_mode != BLE_GAP_CONN_MODE_NON,
+            .scannable = !dir && (ap->conn_mode == BLE_GAP_CONN_MODE_UND || s_ld_n[1]),
+            .directed = dir,
+            .high_duty_directed = dir && ap->high_duty_cycle,
+            .itvl_min = ap->itvl_min,
+            .itvl_max = ap->itvl_max,
+            .channel_map = ap->channel_map,
+            .filter_policy = ap->filter_policy,
+            .own_addr_type = own,
+            .primary_phy = BLE_HCI_LE_PHY_1M,
+            .secondary_phy = BLE_HCI_LE_PHY_1M,
+            .tx_power = 127,  // (no preference: the default power of the controller, as the legacy advertising)
+    };
+    if (dir && direct) {
+        p.peer = *direct;
+    }
+    int rc = ble_gap_ext_adv_configure(0, &p, NULL, cb, arg);
+    if (rc == 0 && !dir) {
+        rc = legacy_push(0);
+    }
+    if (rc == 0 && p.scannable) {
+        rc = legacy_push(1);
+    }
+    if (rc == 0) {
+        const int32_t d = duration_ms == BLE_HS_FOREVER ? 0 : (duration_ms + 9) / 10;  // (units of 10 ms)
+        rc = ble_gap_ext_adv_start(0, d > 0xFFFF ? 0xFFFF : (int)d, 0);
+    }
+    return rc;
+}
+
+int __wrap_ble_gap_adv_stop(void)
+{
+    return ble_gap_ext_adv_active(0) ? ble_gap_ext_adv_stop(0) : BLE_HS_EALREADY;
+}
+
+int __wrap_ble_gap_adv_active(void)
+{
+    return ble_gap_ext_adv_active(0);
+}
+#endif  // CONFIG_BT_NIMBLE_EXT_ADV
 #endif  // CONFIG_BT_ENABLED

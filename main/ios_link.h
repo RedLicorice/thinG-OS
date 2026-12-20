@@ -35,10 +35,10 @@ typedef struct {
 } ios_status_t;
 
 #if CONFIG_TFN_IOS_LINK
-void ios_link_tick(int64_t now_ms);  // main.c, each pass: ON / OFF, the advertising, the waits
-bool ios_link_enabled(void);         // SETUP > IPHONE (default: CONFIG_TFN_IOS_LINK_DEFAULT)
-void ios_link_set_enabled(bool on);
-void ios_link_forget(void);  // SETUP > FORGET IPHONE: the bond goes (the phone must forget the board too)
+void ios_link_init(void);     // main.c, at the start of the board: the link starts (after BLE_BOOT_MS) when it is ON
+bool ios_link_enabled(void);  // SETUP > IPHONE (default: CONFIG_TFN_IOS_LINK_DEFAULT)
+void ios_link_set_enabled(bool on);  // (the app task: the link starts or stops now)
+void ios_link_forget(void);          // SETUP > FORGET IPHONE: the bond goes (the phone must forget the board too)
 void ios_link_status(ios_status_t *out);
 // the music that plays now (false: no AMS); a key of AMS_CMD_*
 bool ios_link_media(ams_now_t *out);
@@ -53,9 +53,8 @@ static inline bool ios_link_is_peer(const uint8_t val[6])
     (void)val;
     return false;
 }
-static inline void ios_link_tick(int64_t now_ms)
+static inline void ios_link_init(void)
 {
-    (void)now_ms;
 }
 static inline bool ios_link_enabled(void)
 {

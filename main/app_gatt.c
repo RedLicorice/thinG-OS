@@ -12,6 +12,10 @@
 // of 251 bytes (data length extension), an ATT MTU of 247 (CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU) and a connection
 // interval of 11.25 ms (not 7.5 ms: see tune(); a central that sends one packet in each event gets ~21 KB/s, one
 // that sends two gets the 32 KB/s of the stream).
+//
+// NOTHING IS POLLED: the table changes at a scan of the installed apps (app_gatt_apps_changed), the advertising at
+// the events of the links, at an open or a close of an app (the app() hook of ble_core.h) and at a one-shot timer of
+// the host task (the end of the fast advertising, the 2M PHY).
 #include "sdkconfig.h"
 #if CONFIG_TFN_APP_GATT
 #include <stdio.h>
@@ -20,7 +24,6 @@
 #include "freertos/semphr.h"
 #include "esp_attr.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "host/ble_hs.h"
 #include "host/ble_gap.h"
 #include "host/ble_gatt.h"
@@ -52,12 +55,12 @@ typedef struct {
     char id[24];
     uint8_t mode;  // 1 = an encrypted link, 2 = open
     ble_uuid128_t uuid[GATT_UUIDS];
-    uint16_t val[2];          // the value handles of rx and tx
-    volatile uint16_t conn;   // the central of the app (CONN_NONE: none)
-    volatile bool sub;        // it subscribed to tx
-    uint16_t tuned;           // the link that got the speed (ble_gap_set_data_len, the PHY, the interval)
-    uint8_t phy_tries;        // the requests of the 2M PHY
-    volatile int64_t phy_at;  // ms: ask for the 2M PHY then, when the central did not (0: no)
+    uint16_t val[2];         // the value handles of rx and tx
+    volatile uint16_t conn;  // the central of the app (CONN_NONE: none)
+    volatile bool sub;       // it subscribed to tx
+    uint16_t tuned;          // the link that got the speed (ble_gap_set_data_len, the PHY, the interval)
+    uint8_t phy_tries;       // the requests of the 2M PHY
+    volatile bool phy_due;   // ask for the 2M PHY at the timer s_phy_t, when the central did not
     uint8_t mfg[MFG_MAX], mfg_n;
 } gapp_t;
 
@@ -71,20 +74,30 @@ static uint8_t s_rx[RX_MAX] EXT_RAM_BSS_ATTR;
 static volatile int s_n;  // the apps in the table of the stack
 static int s_next_n;
 static uint32_t s_hash, s_next_hash;  // the tables (0: no services)
-static uint32_t s_gen = UINT32_MAX;   // tfn_gen() of the list that was read
 static uint32_t s_perm;               // the bit of the class "ble.gatt"
 static bool s_acquired;
-static int64_t s_retry_at;
-static volatile int64_t s_fast_until;
+static volatile bool s_fast;         // the fast advertising (after a start or the end of a link, until s_fast_t)
 static SemaphoreHandle_t s_cb_lock;  // (the host task calls the app while it holds it: the close of the app waits)
 static void (*volatile s_cb)(const uint8_t *, int);
 static volatile int s_cb_app = -1;
 static struct ble_gap_event_listener s_listener;
 static bool s_listening;
 
-static int64_t now_ms(void)
+static void adv_update(void);
+static void fast_end(void);
+static void phy_check(void);
+static void table_update(void);
+static ble_timer_t s_adv_t = BLE_TIMER(adv_update);  // (armed at 0: the advertising again, on the host task)
+static ble_timer_t s_fast_t = BLE_TIMER(fast_end);
+static ble_timer_t s_phy_t = BLE_TIMER(phy_check);
+static ble_later_t s_start = BLE_LATER(table_update);  // (the app task: the start of the stack after the boot)
+
+// the fast advertising for FAST_MS (a central can come back at once)
+static void fast_start(void)
 {
-    return esp_timer_get_time() / 1000;
+    s_fast = true;
+    ble_timer_arm(&s_fast_t, FAST_MS);
+    ble_timer_arm(&s_adv_t, 0);
 }
 
 uint8_t app_gatt_parse(const char *v, uint8_t uuid[GATT_UUIDS][16])
@@ -184,7 +197,8 @@ static void tune(gapp_t *a, uint16_t conn)
     }
     a->tuned = conn;
     a->phy_tries = 0;
-    a->phy_at = now_ms() + PHY_WAIT_MS;  // (a central often asks for the 2M PHY itself: two requests collide)
+    a->phy_due = true;  // (a central often asks for the 2M PHY itself: two requests collide)
+    ble_timer_arm(&s_phy_t, PHY_WAIT_MS);
     const int r1 = ble_gap_set_data_len(conn, 251, 2120);
     // (units: 1.25 ms, 10 ms. 11.25 ms, not 7.5: iOS keeps the iPhone link at a multiple of 15 ms (420 ms), and 7.5
     // divides it, so once the events of the two links overlap they overlap at each event of the iPhone until the
@@ -207,6 +221,7 @@ static void take(gapp_t *a, uint16_t conn, bool sub)
     a->conn = conn;
     a->sub = sub;
     tune(a, conn);
+    ble_timer_arm(&s_adv_t, 0);  // (the open app has its central: the slow advertising)
 }
 
 static int access_cb(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
@@ -280,7 +295,8 @@ static int gatt_listen(struct ble_gap_event *ev, void *arg)
                 a->conn = CONN_NONE;
                 a->sub = false;
                 a->tuned = CONN_NONE;
-                s_fast_until = now_ms() + FAST_MS;  // (it can come back at once)
+                a->phy_due = false;
+                fast_start();  // (it can come back at once)
             }
         }
         return 0;
@@ -294,7 +310,8 @@ static int gatt_listen(struct ble_gap_event *ev, void *arg)
             ESP_LOGI(TAG, "%s: PHY tx %d rx %d (status 0x%x)", a->id, ev->phy_updated.tx_phy, ev->phy_updated.rx_phy,
                      ev->phy_updated.status);
             if (ev->phy_updated.status == BLE_ERR_DIFF_TRANS_COLL) {
-                a->phy_at = now_ms() + PHY_WAIT_MS;  // (the central asked at the same time: later)
+                a->phy_due = true;  // (the central asked at the same time: later)
+                ble_timer_arm(&s_phy_t, PHY_WAIT_MS);
             }
         }
         return 0;
@@ -386,7 +403,7 @@ static void gatt_sync(void)
         store_set(KEY_HASH, s_hash);
         ESP_LOGI(TAG, "a new table of services: Service Changed for the bonded centrals");
     }
-    s_fast_until = now_ms() + FAST_MS;
+    fast_start();
 }
 
 static void gatt_stop(void)
@@ -399,13 +416,20 @@ static void gatt_stop(void)
         s_app[k].conn = CONN_NONE;
         s_app[k].sub = false;
         s_app[k].tuned = CONN_NONE;
+        s_app[k].phy_due = false;
     }
 }
 
-static const ble_user_ops_t GATT_OPS = {.gatt = gatt_add, .sync = gatt_sync, .stop = gatt_stop};
+// the open app changed (the app task): its service goes into the advertising
+static void gatt_app(void)
+{
+    ble_timer_arm(&s_adv_t, 0);
+}
 
-// ---------------------------------------------------------------- the advertising (the app task)
-static void adv_update(int64_t now)
+static const ble_user_ops_t GATT_OPS = {.gatt = gatt_add, .sync = gatt_sync, .stop = gatt_stop, .app = gatt_app};
+
+// ---------------------------------------------------------------- the advertising (the host task)
+static void adv_update(void)
 {
     if (!s_acquired || !s_n || !ble_core_ready() || (ble_core_users() & BLE_USER_PAD)) {
         ble_adv_set(ADV_PART_GATT, NULL);
@@ -433,7 +457,7 @@ static void adv_update(int64_t now)
     r.name_len = nl < room ? nl : room;
     r.name_is_complete = nl <= room;
     // fast while the open app waits for its central, and after a start or the end of a link; else 318.75 ms
-    const bool fast = now < s_fast_until || (open >= 0 && a->conn == CONN_NONE);
+    const bool fast = s_fast || (open >= 0 && a->conn == CONN_NONE);
     ble_adv_part_t p = {
             .itvl_min = fast ? BLE_GAP_ADV_ITVL_MS(30) : 510,
             .itvl_max = fast ? BLE_GAP_ADV_ITVL_MS(50) : 540,
@@ -446,17 +470,23 @@ static void adv_update(int64_t now)
     ble_adv_set(ADV_PART_GATT, &p);
 }
 
-// the 2M PHY for the centrals of the apps that are still on 1M (the app task)
-static void phy_tick(int64_t now)
+static void fast_end(void)
+{
+    s_fast = false;
+    adv_update();
+}
+
+// the 2M PHY for the centrals of the apps that are still on 1M (the host task: the timer of tune())
+static void phy_check(void)
 {
     for (int k = 0; k < s_n; k++) {
         gapp_t *a = &s_app[k];
         const uint16_t c = a->conn;
         uint8_t tx = 0, rx = 0;
-        if (!a->phy_at || now < a->phy_at || c == CONN_NONE) {
+        if (!a->phy_due || c == CONN_NONE) {
             continue;
         }
-        a->phy_at = 0;
+        a->phy_due = false;
         if (ble_gap_read_le_phy(c, &tx, &rx) == 0 && tx == BLE_GAP_LE_PHY_2M && rx == BLE_GAP_LE_PHY_2M) {
             continue;
         }
@@ -468,51 +498,56 @@ static void phy_tick(int64_t now)
     }
 }
 
-// ---------------------------------------------------------------- the main loop
-// the stack: on while an app with a service is installed; a new list of services: a new table
-static void stack_tick(int64_t now)
+// ---------------------------------------------------------------- the table (the app task)
+// the bonded centrals read the table again: the last app with a service went (now, or at the next start of the host)
+void app_gatt_host_ready(void)
 {
-    if (tfn_gen() != s_gen) {
-        s_gen = tfn_gen();
-        collect();
-    }
-    if (s_next_n && !s_acquired && now >= s_retry_at && ble_core_start_ok(now)) {
-        if (!ble_core_acquire(BLE_USER_GATT, &GATT_OPS)) {
-            s_retry_at = now + RETRY_MS;
-            ESP_LOGW(TAG, "the BLE stack did not start: the board tries again in %d s", RETRY_MS / 1000);
-            return;
-        }
-        s_acquired = true;
-    } else if (!s_next_n && s_acquired) {
-        ESP_LOGI(TAG, "no app with a service: the services go");
-        s_acquired = false;
-        ble_core_release(BLE_USER_GATT);
-    } else if (s_acquired && s_next_hash != s_hash) {
-        ESP_LOGI(TAG, "the apps with a service changed: a new table");
-        ble_core_refresh(BLE_USER_GATT);
-    }
-    // (the last app with a service went while another user keeps the stack: the bonded centrals read the table again)
-    if (!s_acquired && ble_core_ready() && store_get(KEY_HASH, 0)) {
+    if (!s_acquired && store_get(KEY_HASH, 0)) {
         ble_svc_gatt_changed(0x0001, 0xFFFF);
         store_set(KEY_HASH, 0);
     }
 }
 
-void app_gatt_tick(int64_t now)
+// the stack: on while an app with a service is installed; a new list of services: a new table
+static void table_update(void)
 {
-    static int64_t s_next_at;
-    if (now < s_next_at) {
-        return;
+    if (s_next_n && !s_acquired) {
+        const int wait = ble_core_boot_wait_ms();
+        if (wait) {
+            ble_later_arm(&s_start, (uint32_t)wait);
+            return;
+        }
+        s_acquired = true;  // (first: the sync of the host task advertises the services)
+        if (!ble_core_acquire(BLE_USER_GATT, &GATT_OPS)) {
+            // (not enough internal RAM: no event tells when there is more, so a new try after a wait)
+            s_acquired = false;
+            ble_later_arm(&s_start, RETRY_MS);
+            ESP_LOGW(TAG, "the BLE stack did not start: the board tries again in %d s", RETRY_MS / 1000);
+            return;
+        }
+    } else if (!s_next_n && s_acquired) {
+        ESP_LOGI(TAG, "no app with a service: the services go");
+        s_acquired = false;
+        ble_adv_set(ADV_PART_GATT, NULL);
+        ble_core_release(BLE_USER_GATT);
+        if (ble_core_ready()) {
+            app_gatt_host_ready();  // (another user keeps the stack)
+        }
+    } else if (s_acquired && s_next_hash != s_hash) {
+        ESP_LOGI(TAG, "the apps with a service changed: a new table");
+        ble_core_refresh(BLE_USER_GATT);
     }
-    s_next_at = now + 200;
+}
+
+void app_gatt_apps_changed(void)
+{
     if (!s_cb_lock) {
         bool unknown;
         s_perm = tfn_perms_parse("ble.gatt", &unknown);
         s_cb_lock = xSemaphoreCreateRecursiveMutex();
     }
-    stack_tick(now);
-    phy_tick(now);
-    adv_update(now);
+    collect();
+    table_update();
 }
 
 void app_gatt_left(const char *id)
@@ -604,6 +639,7 @@ void tfn_gatt_adv_data(const uint8_t *d, int n)
         memcpy(s_app[k].mfg, d, (size_t)n);
     }
     s_app[k].mfg_n = (uint8_t)n;
+    ble_timer_arm(&s_adv_t, 0);
 }
 
 const char *tfn_gatt_busy(void)

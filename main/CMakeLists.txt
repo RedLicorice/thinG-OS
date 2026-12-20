@@ -139,6 +139,13 @@ idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=esp_elf_arch_relocate" APPEND)
 # THE WEB PASSWORD: main/web_auth.c puts its gate in front of each handler of the board web server, also
 # the handlers of the installed apps (they reach httpd_register_uri_handler through the ABI table of this firmware)
 idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=httpd_register_uri_handler" APPEND)
+# EXTENDED ADVERTISING (the AMOLED-1.75: two advertising sets at the same time, main/ble_adv.c): NimBLE then has no
+# legacy advertising API, so main/ble_core.c runs it on the instance 0 for the gamepad and the apps
+if(CONFIG_BT_NIMBLE_EXT_ADV)
+    foreach(f set_data rsp_set_data set_fields rsp_set_fields start stop active)
+        idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=ble_gap_adv_${f}" APPEND)
+    endforeach()
+endif()
 # app.h finds apps_gen.h and apps_list.inc here; SCN_HAS_<KEY>=1 for each finished scene of SCENES (scn_ready).
 # libs/ and third_party/ themselves: an app includes a lib in the SDK form ("tfdraw/tfdraw.h", "zstd/zstd.h"), as out
 # of the repo (sdk/docs/app_repo.md)
