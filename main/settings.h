@@ -22,7 +22,8 @@ int store_make_room(void);
 bool store_spill_get(int i, char key[16], uint32_t *val);
 bool store_spill_del(const char *key);
 // SETUP > APP LANGUAGE: the language of all apps (-1 = not set, 0 English, 1 Hebrew). A missing "*_lang" key of an app
-// gives it; settings_lang_all_set() also clears the "*_lang" keys of the apps (each app then follows it).
+// gives it; settings_lang_all_set() also clears the "*_lang" keys of the apps (each app then follows it). With no
+// CONFIG_TFN_REGION_IL: always 0, the set does nothing, and store_get() of each "*_lang" key gives 0.
 int settings_lang_all(void);
 // SETUP > SCREEN KEY (store "scr_key", main_keys.c screen_key): with no choice saved, CONFIG_TFN_SCREEN_KEY_DEFAULT
 bool settings_screen_key(void);

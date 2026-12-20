@@ -11,13 +11,16 @@
 #define CONFIG_TFN_TARGET_WATCHER 1
 #elif SIM_FRAME_AM175
 #define CONFIG_TFN_TARGET_AMOLED175 1
-#define CONFIG_TFN_THEMES 1  // (sdkconfig.defaults.amoled175)
+#define CONFIG_TFN_THEMES 1  // (sdkconfig.defaults.amoled175; it has no CONFIG_TFN_REGION_IL)
 #elif SIM_FRAME_TAB5
 #define CONFIG_TFN_TARGET_TAB5 1
 #elif SIM_FRAME_AM18
 #define CONFIG_TFN_TARGET_AMOLED18 1
 #else
 #define CONFIG_TFN_TARGET_WS349 1
+#endif
+#if !SIM_FRAME_AM175
+#define CONFIG_TFN_REGION_IL 1  // (the default of main/Kconfig.projbuild)
 #endif
 #define CONFIG_TFN_BRIGHTNESS 230
 #define CONFIG_TFN_VOLUME 85

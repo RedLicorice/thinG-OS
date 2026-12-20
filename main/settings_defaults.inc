@@ -1,7 +1,7 @@
 // The one-time reset of the saved choices of the apps (settings.c includes this file; settings_load() calls
 // defaults_once() after the NVS start).
 //
-// The defaults: all the apps with English and Hebrew start in Hebrew, and all the optional tilts are ON, on all
+// The defaults: all the apps with English and Hebrew start in Hebrew (only with CONFIG_TFN_REGION_IL), and all the optional tilts are ON, on all
 // the boards, with no exceptions (also PADS and the Watcher). A new default in an app does not change a board that has
 // an old choice saved (QUEST and SUNSET save the language at each save). Thus this step writes the new values ONE time on
 // each board, at the first start of the new firmware. Then the key "def_v" is 1, and the step does not run again: a
@@ -14,6 +14,7 @@
 #define DEFAULTS_V 1            // the number of the last step: the value of "def_v" after all the steps
 #define DEF_NONE   0xEEEEEEEEu  // (store_get(): no value saved; no app writes this value to these keys)
 
+#ifdef CONFIG_TFN_REGION_IL
 // the language keys of the apps with English and Hebrew (0 = English, 1 = Hebrew)
 static const char *const DEF_LANG_KEYS[] = {
         "q_lang",    // QUEST (WHITE CITY)
@@ -27,6 +28,7 @@ static const char *const DEF_LANG_KEYS[] = {
         "lw_lang",   // LAST SHOW
         "lb_lang",   // SIDE B
 };
+#endif
 
 static void defaults_once(void)
 {
@@ -35,10 +37,12 @@ static void defaults_once(void)
         return;
     }
     if (v < 1) {
-        // step 1: Hebrew in all the apps with English and Hebrew
+#ifdef CONFIG_TFN_REGION_IL
+        // step 1: Hebrew in all the apps with English and Hebrew (with no CONFIG_TFN_REGION_IL: English only)
         for (unsigned i = 0; i < sizeof DEF_LANG_KEYS / sizeof DEF_LANG_KEYS[0]; i++) {
             store_set(DEF_LANG_KEYS[i], 1);
         }
+#endif
         // ... and TILT ON in all the optional tilts
         store_set("pb_tilt", 1);                        // TEAM BUILDING
         store_set("wr_tilt", 1);                        // WRONG ROOM

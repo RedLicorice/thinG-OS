@@ -31,6 +31,11 @@ static const char *const PTXT[2][PT_N] = {
         {"עוצמת קול", "בהירות", "המשך", "תפריט", "הגדרות", "מושתק", "להחזיק", "לחיצה נוספת", "עוד"},
 };
 static const pitems_t *s_items;  // (the items of the app: see below)
+// the LANGUAGE item of an app (a PI_PICK named "LANGUAGE": English or Hebrew)
+static bool lang_item(const pitem_t *it)
+{
+    return it->kind == PI_PICK && it->vals && it->name[0] && !strcmp(it->name[0], "LANGUAGE");
+}
 static bool app_hebrew(const app_t *a)
 {
     static const struct {
@@ -88,7 +93,7 @@ static bool app_hebrew(const app_t *a)
     if (s_items) {
         for (int i = 0; i < s_items->n; i++) {
             const pitem_t *it = &s_items->items[i];
-            if (it->kind != PI_PICK || !it->key || !it->vals || !it->name[0] || strcmp(it->name[0], "LANGUAGE")) {
+            if (!it->key || !lang_item(it)) {
                 continue;
             }
             uint32_t v = store_get(it->key, it->def);
@@ -201,6 +206,11 @@ bool sysui_panel_redraw(void)
 }
 static bool item_shown(int i)
 {
+#ifndef CONFIG_TFN_REGION_IL
+    if (lang_item(&s_items->items[i])) {
+        return false;  // (English only: no LANGUAGE item)
+    }
+#endif
     return !s_items->shown || s_items->shown(s_items->items[i].id);
 }
 static int item_val(const pitem_t *it)

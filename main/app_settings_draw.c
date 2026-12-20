@@ -4,6 +4,10 @@
 #include "theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "tfn_id.h"
 
+#ifdef CONFIG_TFN_REGION_IL
+#define LANG_NAME (settings_lang_all() == 0 ? "ENGLISH" : "HEBREW")  // the value of APP LANGUAGE
+#endif
+
 // the about row: values read once a second
 uint32_t set_free_int, set_free_ps, set_free_fs;
 float set_chip_c = NAN;  // the temperature of the chip (board_chip_temp, once a second)
@@ -624,11 +628,12 @@ static void draw_row(int i, int64_t now)
         row_text(y, "AUTO ROTATE", "TURN THE PICTURE WITH THE BOARD", set_c_dim, SUB_R);
         toggle(cy, g_settings.auto_rotate, set_active == CTRL_ROTATE);
         break;
+#ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         row_text(y, "APP LANGUAGE", "ALL APPS; EACH APP CAN CHANGE IT IN ITS PANEL", set_c_dim, SUB_R);
-        button(RIGHT_X, cy, RIGHT_W, CTL_H, settings_lang_all() == 0 ? "ENGLISH" : "HEBREW", 1, set_active == CTRL_LANG,
-               true);
+        button(RIGHT_X, cy, RIGHT_W, CTL_H, LANG_NAME, 1, set_active == CTRL_LANG, true);
         break;
+#endif
     case R_SLEEP:
         row_text(y, "SCREEN SLEEP", "DIM, THEN OFF, WITH NO ACTIVITY", set_c_dim, SLP_PREV_X - 8);
         sleep_ctl(cy);
@@ -1060,13 +1065,14 @@ static void draw_row(int i, int64_t now)
         gfx_text(TEXT_X, cy + 22, "WITH THE BOARD", 1, set_c_dim);
         toggle(cy, g_settings.auto_rotate, set_active == CTRL_ROTATE);
         break;
+#ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         gfx_text(TEXT_X, y + 6, "APP LANGUAGE", 2, set_c_text);
         gfx_text(TEXT_X, cy + 10, "ALL APPS; EACH APP", 1, set_c_dim);
         gfx_text(TEXT_X, cy + 22, "CAN CHANGE IT", 1, set_c_dim);
-        button(RIGHT_X, cy, RIGHT_W, CTL_H, settings_lang_all() == 0 ? "ENGLISH" : "HEBREW", 1, set_active == CTRL_LANG,
-               true);
+        button(RIGHT_X, cy, RIGHT_W, CTL_H, LANG_NAME, 1, set_active == CTRL_LANG, true);
         break;
+#endif
     case R_DEV:
         gfx_text(TEXT_X, y + 6, GUARD_BUILD ? "ADMIN ACCESS" : "DEVELOPER", 2, set_c_text);
         gfx_text(TEXT_X, cy + 10, GUARD_BUILD ? "YOUR WEB" : "APPS WITH NO", 1, set_c_dim);

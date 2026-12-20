@@ -3,8 +3,18 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "gfx.h"
+#include "sdkconfig.h"
+#include "settings.h"
 #include "tfn/theme.h"
 #include "tfn/tz.h"
+
+// The Hebrew date, Shabbat and the holidays (the slot HEBREW DATE, CANDLES and HAVDALAH of NEXT): only with
+// CONFIG_TFN_REGION_IL. Else their code is not in the build, and a saved HEBREW DATE slot shows BATTERY.
+#ifdef CONFIG_TFN_REGION_IL
+#define SB_IL 1
+#else
+#define SB_IL 0
+#endif
 
 // ---------------------------------------------------------------- the colours (a system screen uses names)
 #define THEME_STANDBY_TEXT      THEME_V(rgb(255, 255, 255), TEXT)    // the time and the main text
@@ -57,7 +67,11 @@ uint16_t sb_accent(void);            // the accent colour of the settings
 const char *sb_accent_name(int i);   // AMBER, SKY, MINT, ROSE, WHITE
 const char *sb_slot_name(int kind);  // the name of a slot kind (SETUP)
 const char *sb_face_name(int face);
-bool sb_he(void);  // the system language is Hebrew (SETUP > APP LANGUAGE)
+// the system language is Hebrew (SETUP > APP LANGUAGE)
+static inline bool sb_he(void)
+{
+    return SB_IL && settings_lang_all() == 1;
+}
 
 // ---------------------------------------------------------------- the data (standby_data.c)
 #define SBW_HOURS 8
@@ -141,7 +155,9 @@ bool sb_sky_moves(void);                                // clouds, rain or snow 
 void sb_sky_draw(float t_s);                            // the whole frame (a round frame: the circle; black outside)
 void sb_sky_free(void);                                 // the PSRAM of the masks (STANDBY ends)
 uint16_t sb_px_mix(uint16_t dst, uint16_t src, int a);  // a mix of two gfx colours (a = 0..256)
+#if SB_IL
 void sb_hdate(const sb_now_t *n, char *o, int max, bool year);  // "כ״ב בחשוון" (+ " תשפ״ז")
+#endif
 
 // ---------------------------------------------------------------- the frame (standby.c, standby_draw.c)
 typedef struct {

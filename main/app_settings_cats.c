@@ -53,7 +53,9 @@ static const uint8_t ORDER[] = {
         R_TCAL,
         R_TOUCH,
         CAT_MARK + SC_SYSTEM,
-        R_LANG,
+#ifdef CONFIG_TFN_REGION_IL
+        R_LANG,  // (APP LANGUAGE: English or Hebrew)
+#endif
         R_DEV,
         R_STORE,
         R_PUB,

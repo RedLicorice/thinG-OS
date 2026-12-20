@@ -495,14 +495,60 @@ bool tfn_store_get_file(const char *mgr_path, const char *static_rel, uint8_t **
     return true;
 }
 
+// ---------------------------------------------------------------- the apps made for Israel only
+// A board with no CONFIG_TFN_REGION_IL (main/Kconfig.projbuild) does not show or install the store apps whose use is
+// Israel only: HEBREW CALENDAR, HOME FRONT (the alerts of Pikud HaOref), the Tel Aviv games (BOULEVARD, CRUISE,
+// SUNSET, SUNSET VIEW) and the Hebrew-only RECIPES and TRIVIA. The "only" kinds of main/apps.json keep them out of
+// the packages of the kinds with no Israel parts; this list also covers a store made by another build.
+#ifndef CONFIG_TFN_REGION_IL
+static bool region_il_app(const char *id)
+{
+    static const char *const IDS[] = {"hebcal", "homefront", "home_front", "blvd",  "cruise",
+                                      "sunset", "sunview",   "recipes",    "trivia"};
+    for (size_t i = 0; i < sizeof IDS / sizeof IDS[0]; i++) {
+        if (!strcmp(id, IDS[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+// the catalog without those apps: returns the new count
+static int region_filter(tfn_cat_t *c, int n)
+{
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        if (region_il_app(c[i].id)) {
+            tfn_store_cat_free(&c[i], 1);
+            continue;
+        }
+        c[k++] = c[i];
+    }
+    for (int i = k; i < n; i++) {
+        c[i].desc = NULL;  // (its description moved to a place before k)
+    }
+    return k;
+}
+#endif
+
 // ---------------------------------------------------------------- the source of the store
 int tfn_store_catalog(tfn_cat_t *out, int max, char *msg, int len)
 {
-    return tfn_sstore_active() ? tfn_sstore_catalog(out, max, msg, len) : mgr_catalog(out, max, msg, len);
+    const int n = tfn_sstore_active() ? tfn_sstore_catalog(out, max, msg, len) : mgr_catalog(out, max, msg, len);
+#ifndef CONFIG_TFN_REGION_IL
+    return n > 0 ? region_filter(out, n) : n;
+#else
+    return n;
+#endif
 }
 
 bool tfn_store_install(const char *id, int place, void (*progress)(int pct), char *msg, int len)
 {
+#ifndef CONFIG_TFN_REGION_IL
+    if (region_il_app(id)) {
+        snprintf(msg, len, "not for this board");
+        return false;
+    }
+#endif
     // (the mark of the id covers the download too: the STORE worker and the console "apps get" use the same folder)
     if (!tfn_inst_begin(id, msg, len)) {
         return false;
