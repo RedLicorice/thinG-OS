@@ -1,6 +1,7 @@
 // The unit test of the packets of the iPhone link (main/ios_proto.c): the ANCS Notification Source, the requests of the
-// Control Point, the Data Source answers that come in parts (and a bad one), a long UTF-8 text cut at a whole
-// character, the AMS Entity Updates, the CTS time and its zone.
+// Control Point (byte for byte, as the ANCS Specification frames them), the Data Source answers that come in parts (and
+// a bad one), a long UTF-8 text cut at a whole character, the AMS Entity Updates, the CTS time and its zone, the words
+// of a failed pairing.
 // Build and run: python tests/unit/run.py
 #include <stdio.h>
 #include <string.h>
@@ -27,6 +28,60 @@ static void test_ns(void)
     CHECK(!ancs_ns_parse(p, 7, &ns));  // (short)
     const uint8_t bad[8] = {9};
     CHECK(!ancs_ns_parse(bad, 8, &ns));  // (no such event)
+}
+
+// Get Notification Attributes, as the ANCS Specification frames it: CommandID 0, NotificationUID (4 bytes, little
+// endian), then the attribute IDs; Title (1) and Message (3) need a max length (2 bytes, little endian), the others
+// none. The answer of the Data Source: CommandID, the UID, then each attribute as ID, length (2 bytes LE), value.
+static void test_framing(void)
+{
+    uint8_t b[ANCS_REQ_MAX];
+    const uint8_t want[] = {0, 0xEF, 0xBE, 0xAD, 0xDE, 0, 1, ANCS_TITLE - 1, 0, 3, ANCS_MSG - 1, 0, 5, 6, 7};
+    CHECK(ancs_req_notif(b, sizeof b, 0xDEADBEEFu) == (int)sizeof want);
+    CHECK(!memcmp(b, want, sizeof want));
+    // a length of 256 or more goes into the second byte
+    CHECK(ANCS_MSG - 1 < 256);
+    // the answer to that request, in packets of an MTU of 185 (182 bytes each) with a Message of 300 bytes cut by
+    // the phone to 159: the parser waits for the last attribute, then gives each field
+    uint8_t a[ANCS_DS_MAX];
+    int n = 0;
+    memcpy(a, want, 5);  // (CommandID and the UID)
+    n = 5;
+    const uint8_t app[] = {0, 9, 0, 'c', 'o', 'm', '.', 'a', '.', 'B', 'c', 'd'};
+    memcpy(a + n, app, sizeof app);
+    n += sizeof app;
+    a[n++] = 1, a[n++] = 2, a[n++] = 0, a[n++] = 'H', a[n++] = 'i';
+    a[n++] = 3, a[n++] = ANCS_MSG - 1, a[n++] = 0;
+    memset(a + n, 'm', ANCS_MSG - 1);
+    n += ANCS_MSG - 1;
+    a[n++] = 5, a[n++] = 0, a[n++] = 0;
+    a[n++] = 6, a[n++] = 0, a[n++] = 0;
+    a[n++] = 7, a[n++] = 1, a[n++] = 0, a[n++] = 'X';
+    ancs_ds_t s;
+    ancs_ds_begin(&s, ANCS_CMD_NOTIF_ATTRS, ANCS_NOTIF_NATTR);
+    int r = 0;
+    for (int p = 0; p < n; p += 182) {
+        const int k = n - p < 182 ? n - p : 182;
+        r = ancs_ds_feed(&s, a + p, k);
+        CHECK(p + k == n ? r == 1 : r == 0);
+    }
+    ancs_notif_t nt;
+    CHECK(r == 1 && ancs_ds_notif(&s, &nt));
+    CHECK(nt.uid == 0xDEADBEEFu && !strcmp(nt.app_id, "com.a.Bcd") && !strcmp(nt.title, "Hi"));
+    CHECK(strlen(nt.message) == ANCS_MSG - 1 && !nt.pos[0] && !strcmp(nt.neg, "X"));
+    // an answer that stops before the last attribute: not complete (the link waits, then gives up: WAIT_MS)
+    ancs_ds_begin(&s, ANCS_CMD_NOTIF_ATTRS, ANCS_NOTIF_NATTR);
+    CHECK(ancs_ds_feed(&s, a, n - 1) == 0);
+}
+
+static void test_pairing_words(void)
+{
+    CHECK(!strcmp(ble_enc_error_text(13), "SMP timeout: no pairing within 30 s"));
+    CHECK(strstr(ble_enc_error_text(0x206), "forgot the bond") != NULL);
+    CHECK(!strcmp(ble_enc_error_text(0x408), "unspecified reason"));
+    CHECK(!strcmp(ble_enc_error_text(0x305), "pairing not supported"));
+    CHECK(!strcmp(ble_enc_error_text(0x4F0), "an SMP reason"));
+    CHECK(!strcmp(ble_enc_error_text(7), "unknown"));
 }
 
 static void test_requests(void)
@@ -200,6 +255,8 @@ int main(void)
 {
     test_ns();
     test_requests();
+    test_framing();
+    test_pairing_words();
     test_ds_notif();
     test_ds_app_and_utf8();
     test_ams();

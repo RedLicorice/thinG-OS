@@ -604,24 +604,9 @@ static int gap_event(struct ble_gap_event *event, void *arg)
                      desc.conn_latency, event->conn_update.status);
         }
         return 0;
-    case BLE_GAP_EVENT_REPEAT_PAIRING:
-        // the computer forgot the old bond: forget it too and pair again
-        if (ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc) == 0) {
-            ble_store_util_delete_peer(&desc.peer_id_addr);
-        }
-        return BLE_GAP_REPEAT_PAIRING_RETRY;
-    case BLE_GAP_EVENT_PASSKEY_ACTION: {
-        // "just works": accept a number comparison if the computer asks for one
-        struct ble_sm_io io = {0};
-        if (event->passkey.params.action == BLE_SM_IOACT_NUMCMP) {
-            io.action = BLE_SM_IOACT_NUMCMP;
-            io.numcmp_accept = 1;
-            ble_sm_inject_io(event->passkey.conn_handle, &io);
-        }
-        return 0;
-    }
     default:
-        return 0;
+        // the computer forgot the old bond (it pairs again); "just works" (ble_core.h)
+        return ble_core_sec_event(event);
     }
 }
 
@@ -686,7 +671,8 @@ static void pad_gatt_stop(void)
     s_boot = false;
     s_leds = 0;
 }
-static const ble_user_ops_t PAD_OPS = {.gatt = pad_gatt, .stop = pad_gatt_stop};
+// (esp_hidd adds the GAP and GATT services itself, and its deinit takes them away)
+static const ble_user_ops_t PAD_OPS = {.gatt = pad_gatt, .stop = pad_gatt_stop, .gap_own = true};
 
 bool bt_pad_start(void)
 {

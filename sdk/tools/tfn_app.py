@@ -38,7 +38,8 @@ from tfn_pkg import die  # noqa: E402
 
 GROUPS = ('GAMES', 'UTIL')
 APP_KEYS = {'tfn_app', 'id', 'name', 'sym', 'group', 'emoji', 'version', 'srcs', 'defines', 'link', 'watch', 'new',
-            'form', 'form_help', 'oauth', 'class', 'kinds', 'idf', 'store', 'icon', 'abi_rev', 'about', 'libs'}
+            'form', 'form_help', 'oauth', 'class', 'kinds', 'idf', 'store', 'icon', 'abi_rev', 'about', 'libs',
+            'gatt'}
 
 
 def norm(p):
@@ -147,6 +148,9 @@ def load_app(folder, sdk_kinds):
             out.append(q)
         return out
     a = {k: j[k] for k in ('name', 'sym', 'group', 'emoji', 'new', 'form', 'form_help', 'oauth') if k in j}
+    if j.get('gatt'):
+        tfn_pkg.gatt_check(j['gatt'])
+        a['gatt'] = j['gatt']
     a['srcs'] = srcs(j['srcs'], 'the source')
     a['link'] = srcs(j.get('link', []), 'the library')
     if j.get('watch'):
@@ -394,7 +398,7 @@ class Build:
         if 'abi_rev' in self.j and rev > int(self.j['abi_rev']):
             die('%s needs ABI rev %d on %s, but app.json says "abi_rev": %s' % (a['name'], rev, kind, self.j['abi_rev']))
         need = tfn_pkg.policy_need(abi, args.policy)
-        perms = sorted(set(need[n] for n in und if n in need) | ({'background'} if wa else set()))
+        perms = tfn_pkg.app_perms(need, und, a)
         icon = args.icon or (os.path.join(self.folder, self.j['icon']) if self.j.get('icon') else '')
         frames = icon_png(icon) if icon else icon_plain(a['name'], pid)
         nfr, ncol = tfn_pkg.icon_write(frames, os.path.join(work, 'icon.bin'))

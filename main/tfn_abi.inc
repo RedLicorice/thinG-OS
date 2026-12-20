@@ -3,7 +3,9 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#if (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
+#if (defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT)
+#define TFN_ABI_REV 38
+#elif (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
 #define TFN_ABI_REV 37
 #else
 #define TFN_ABI_REV 36
@@ -1582,6 +1584,15 @@ ELFSYM(uxTaskGetNumberOfTasks, 0xcbf7dcdf, 0xe29737e5)
 ELFSYM(uxTaskGetSystemState, 0x6a46d163, 0xf63f2290)
 ELFSYM(vTaskGetInfo, 0xa924bd28, 0xea6321b8)
 #endif
+#if (TFN_KIND_AM175) && (defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT)
+ELFSYM(tfn_gatt_adv_data, 0x1d0fd2ff, 0x247c36b8)
+ELFSYM(tfn_gatt_busy, 0x08a6f1c8, 0x1ebe2b19)
+ELFSYM(tfn_gatt_connected, 0x1d9ee948, 0xed46bdbf)
+ELFSYM(tfn_gatt_mtu, 0x1745347b, 0x30aafcbc)
+ELFSYM(tfn_gatt_notify, 0xb8650454, 0x84d53da6)
+ELFSYM(tfn_gatt_on_write, 0x238d242c, 0xfa382890)
+ELFSYM(tfn_gatt_rssi, 0xb322a0d6, 0xeac53490)
+#endif
 #if (TFN_KIND_AM175) && (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
 ELFSYM(theme_col, 0x1da8449f, 0x706619ad)
 ELFSYM(theme_glass, 0x98a6e465, 0xb03a2730)
@@ -1623,6 +1634,7 @@ ELFPERM(16, "sound.alert", "PLAYS AN ALARM ALSO WHEN THE SOUND IS OFF")
 ELFPERM(17, "radio.rx", "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)")
 ELFPERM(18, "service", "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)")
 ELFPERM(19, "ble.scan", "SCANS FOR BLUETOOTH DEVICES NEARBY")
+ELFPERM(20, "ble.gatt", "TALKS TO A PHONE APP OVER BLUETOOTH (ITS OWN SERVICE)")
 #endif
 #ifdef ELFNEED
 ELFNEED(_uart_set_pin6, 0xd7e502fd, 0xb66ff8d7, 8)
@@ -1891,6 +1903,15 @@ ELFNEED(spi_device_polling_transmit, 0x9d8753e1, 0x9719a1fd, 9)
 ELFNEED(spi_device_queue_trans, 0xfab8fa81, 0xc45f207f, 9)
 ELFNEED(spi_device_release_bus, 0x2532d7b3, 0x26e57c6c, 9)
 ELFNEED(spi_device_transmit, 0xb593d459, 0x76199ceb, 9)
+#if defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT
+ELFNEED(tfn_gatt_adv_data, 0x1d0fd2ff, 0x247c36b8, 20)
+#endif
+#if defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT
+ELFNEED(tfn_gatt_notify, 0xb8650454, 0x84d53da6, 20)
+#endif
+#if defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT
+ELFNEED(tfn_gatt_on_write, 0x238d242c, 0xfa382890, 20)
+#endif
 ELFNEED(tfn_notify, 0x19bdae6d, 0x2b4c7dad, 12)
 ELFNEED(tfn_notify_alert, 0xca2677a4, 0xaa01e08b, 16)
 ELFNEED(tfn_secret_get, 0x874fd837, 0xf6ebd951, 14)

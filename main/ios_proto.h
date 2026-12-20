@@ -133,3 +133,10 @@ bool cts_lti_parse(const uint8_t *d, int n, int *offset_s);
 int64_t cts_epoch(const cts_time_t *t);
 // the Date attribute of an ANCS notice ("yyyyMMddTHHmmSS", the local time of the phone)
 bool ancs_date_parse(const char *s, cts_time_t *t);
+
+// ---------------------------------------------------------------- the pairing
+// The status of a failed encryption of NimBLE (BLE_GAP_EVENT_ENC_CHANGE) in words, for the log: 13 = BLE_HS_ETIMEOUT
+// (the 30 s of SMP ended: nobody tapped "Pair?" in time, or the phone never answered the Security Request), 0x200 +
+// an HCI error (0x206: the phone forgot the bond), 0x300 + the SMP reason of the board, 0x400 + the one of the phone
+// (0x408: "unspecified reason").
+const char *ble_enc_error_text(int status);

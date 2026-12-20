@@ -205,6 +205,16 @@ menu "TFN OS"
         depends on TFN_IOS_LINK
         default n
 
+    config TFN_APP_GATT
+        bool "The own Bluetooth service of an app (tfn/gatt.h): a phone app talks to it with no pairing"
+        default n
+        depends on BT_NIMBLE_ENABLED
+        help
+            main/app_gatt.c: each installed app with "gatt" in its app.json (the class "ble.gatt") gets its GATT
+            service (rx: write, tx: notify) in the table of the BLE stack, and the board advertises it while the app is
+            installed, beside the iPhone link (main/ble_adv.c: one shared advertising set). The ABI names tfn_gatt_*
+            work only on a board with this option. When it is off, none of this is in the build.
+
     menu "TFN OS extras"
         # The optional features of the core (main/apps.json core.extras). When an extra is off, its files are not
         # in the build, and its hooks in the core are empty.

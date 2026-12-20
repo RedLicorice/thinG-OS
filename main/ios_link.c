@@ -4,9 +4,16 @@
 //
 // THE PAIRING WITH NO APP ON THE PHONE. iOS lists a Bluetooth LE accessory in Settings > Bluetooth (OTHER DEVICES)
 // only when its advertising asks for a service that the phone has. So the board advertises the 128-bit UUID of ANCS as
-// a service solicitation (AD type 0x15), with its name in the scan response. The user taps the name; the phone
-// connects; the board sends a Security Request at once (SMP: bonding, Secure Connections, "just works": the board has
-// no keys for a code); iOS asks "Pair?" and keeps the bond. With the bond, iOS shows ANCS, AMS and CTS to the board.
+// a service solicitation (AD type 0x15), with its name in the scan response (ble_adv.c: the set is shared with the
+// services of the apps, app_gatt.c). The user taps the name; the phone connects.
+// THE CENTRALS. Up to 3 centrals can be connected (the iPhone, the phone of an app, one more): the link asks for a
+// bond only from an iPhone, never from another central (a phone that only uses the service of an app must see no
+// pairing dialog). An iPhone is the bonded one (its address at the connection), or a central whose GATT table has ANCS,
+// AMS or the Apple Continuity service (the board reads its services at once, with no encryption: iOS shows them before
+// the bond). Then the board sends a Security Request (SMP: bonding, Secure Connections, "just works": the board has no
+// keys for a code); iOS asks "Pair?" and keeps the bond; the setup (the subscriptions) runs only on the encrypted link.
+// A pairing that fails (13 = BLE_HS_ETIMEOUT: nobody tapped "Pair?" within the 30 s of SMP) waits for the pairing of
+// the iPhone itself, then asks once more; then the link ends (a new link can pair again).
 // The other ways were not good: a HID keyboard is listed too, but a paired keyboard hides the keyboard of the screen of
 // the iPhone; so the HID service is never in the GATT table while the iPhone link runs alone (only while an app holds
 // the radio as a gamepad: then the iPhone waits, and its connections are refused, see ios_listen).
@@ -34,7 +41,6 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
-#include "esp_sleep.h"
 #include "host/ble_hs.h"
 #include "host/ble_gap.h"
 #include "host/ble_gatt.h"
@@ -43,6 +49,7 @@
 #include "os/os_mbuf.h"
 #include "ios_link.h"
 #include "ble_core.h"
+#include "ble_adv.h"
 #include "notify.h"
 #include "settings.h"
 #include "alarm.h"
@@ -56,15 +63,19 @@ static const char *TAG = "ios";
 #define APPEARANCE  0x00C0    // a generic watch (the icon in the list of the iPhone)
 #define FAST_MS     30000     // the fast advertising after a start or a disconnection
 #define WAIT_MS     4000      // a request of ANCS with no answer
-#define NO_ENC_MS   8000      // a link with no encryption: the services are read anyway (a central that is no phone)
+#define DS_MISS     2         // requests in a row with no answer: the subscriptions are made again
+#define ENC_WAIT_MS 30000     // a pairing that timed out: the wait for the pairing of the iPhone itself
+#define ENC_RETRY   2000      // another failed encryption: the wait before the next Security Request
+#define ENC_TRIES   2         // the Security Requests of one link
 #define REDISC_MS   5000      // ANCS missing: the services are read again (iOS can add it late)
-#define BOOT_MS     10000     // the first start waits for the start of the board (the WiFi needs a large block then)
 #define SEEN_MS     300000    // while connected, the time of the last link is saved this often
 #define SEEN_MARGIN 60        // s: a pre-existing notice this much older than the last link is on the board already
 #define CONN_NONE   BLE_HS_CONN_HANDLE_NONE
 #define NJOB        32
 #define NMAP        NT_MAX
 #define NAPPS       16
+#define NWAIT       4                                       // the centrals that wait to be looked at
+#define APPLE_UUID  "d0611e78-bbb4-4591-a5f8-487910ae4366"  // the Apple Continuity service: each iPhone has it
 
 // the services and the characteristics that the board looks for
 enum {
@@ -128,13 +139,14 @@ typedef struct {
     uint32_t uid;
 } job_t;
 
-static ble_uuid_any_t s_svc_uuid[SV_N], s_chr_uuid[C_N];
+static ble_uuid_any_t s_svc_uuid[SV_N], s_chr_uuid[C_N], s_apple_uuid;
 static bool s_uuids;
 static char s_name[30];
+static ble_adv_part_t s_adv[2];  // the advertising: slow, fast
 
 static volatile int s_state = IOS_OFF;
 static bool s_acquired;
-static int64_t s_retry_at, s_conn_at, s_redisc_at;
+static int64_t s_retry_at, s_redisc_at;
 static int s_redisc_n;
 static volatile uint16_t s_conn = CONN_NONE;
 static char s_peer[32];
@@ -142,6 +154,14 @@ static bool s_has[SV_N];
 static uint32_t s_count;
 static struct ble_gap_event_listener s_listener;
 static bool s_listening;
+static volatile bool s_apple;   // the central of the link is an iPhone (the bonded one; ANCS, AMS or Continuity)
+static bool s_apple_svc;        // its GATT table has the Apple Continuity service
+static int s_enc_tries;         // the Security Requests of this link
+static int64_t s_enc_at;        // no encryption yet: a new Security Request (or the end) at this time (0: none)
+static int s_ds_miss;           // ANCS requests in a row with no answer
+static uint16_t s_wait[NWAIT];  // the centrals that connected while the link looked at another one
+static int s_nwait;
+static volatile int64_t s_fast_until;  // the fast advertising until this time
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static uint16_t s_sv_start[SV_N], s_sv_end[SV_N];
@@ -173,7 +193,6 @@ static struct {
 } s_apps[NAPPS];  // the names of the apps of the phone (Get App Attributes)
 static int s_apps_at;
 
-static int ios_gap(struct ble_gap_event *ev, void *arg);
 static void setup_run(void);
 static void pump(void);
 
@@ -240,6 +259,7 @@ static void make_uuids(void)
     }
     ble_uuid_from_str(&s_svc_uuid[SV_ANCS], ANCS_SVC_UUID);
     ble_uuid_from_str(&s_svc_uuid[SV_AMS], AMS_SVC_UUID);
+    ble_uuid_from_str(&s_apple_uuid, APPLE_UUID);
     s_svc_uuid[SV_CTS].u16 = (ble_uuid16_t)BLE_UUID16_INIT(0x1805);
     for (int i = 0; i < C_N; i++) {
         if (CHR[i].uuid[0]) {
@@ -251,12 +271,10 @@ static void make_uuids(void)
     s_uuids = true;
 }
 
-static void adv_start(bool fast)
+// the part of the link in the shared advertising (ble_adv.h): flags (3 bytes), the solicitation of ANCS (18), the
+// appearance (4); the name in the scan response. Slow: about 420 ms (an interval of Apple); fast: 20-30 ms.
+static void adv_make(void)
 {
-    if (s_state != IOS_WAITING || s_conn != CONN_NONE || !ble_core_ready() || ble_gap_adv_active()) {
-        return;
-    }
-    // flags (3 bytes), the solicitation of ANCS (18), the appearance (4); the name in the scan response
     struct ble_hs_adv_fields f = {0}, r = {0};
     f.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
     f.sol_uuids128 = &s_svc_uuid[SV_ANCS].u128;
@@ -266,25 +284,21 @@ static void adv_start(bool fast)
     r.name = (uint8_t *)s_name;
     r.name_len = strlen(s_name);
     r.name_is_complete = 1;
-    struct ble_gap_adv_params p = {
-            .conn_mode = BLE_GAP_CONN_MODE_UND,
-            .disc_mode = BLE_GAP_DISC_MODE_GEN,
-            .itvl_min = fast ? BLE_GAP_ADV_ITVL_MS(20) : 668,  // (668 x 0.625 ms = 417.5 ms: an interval of Apple)
-            .itvl_max = fast ? BLE_GAP_ADV_ITVL_MS(30) : 700,
-    };
-    int rc = ble_gap_adv_set_fields(&f);
-    if (rc == 0) {
-        rc = ble_gap_adv_rsp_set_fields(&r);
+    for (int i = 0; i < 2; i++) {
+        ble_adv_part_t *p = &s_adv[i];
+        memset(p, 0, sizeof *p);
+        ble_hs_adv_set_fields(&f, p->adv, &p->adv_n, sizeof p->adv);
+        ble_hs_adv_set_fields(&r, p->rsp, &p->rsp_n, sizeof p->rsp);
+        p->itvl_min = i ? BLE_GAP_ADV_ITVL_MS(20) : 668;  // (668 x 0.625 ms = 417.5 ms)
+        p->itvl_max = i ? BLE_GAP_ADV_ITVL_MS(30) : 700;
     }
-    if (rc == 0) {
-        rc = ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, fast ? FAST_MS : BLE_HS_FOREVER, &p, ios_gap, NULL);
-    }
-    if (rc == 0) {
-        ESP_LOGI(TAG, "advertising (%s) as \"%s\": waiting for the iPhone", fast ? "fast" : "slow", s_name);
-    } else if (rc != BLE_HS_EALREADY && rc != BLE_HS_EBUSY && rc != BLE_HS_ENOMEM) {
-        // (ENOMEM: a central connects now, its link is not free yet; the next tick tries again)
-        ESP_LOGW(TAG, "advertising failed: %d (the board tries again)", rc);
-    }
+}
+
+// the board advertises for the iPhone while no iPhone is linked (a central that is not one does not count)
+static void adv_update(int64_t now)
+{
+    const bool want = s_state == IOS_WAITING || (s_state == IOS_LINKING && !s_apple);
+    ble_adv_set(ADV_PART_IOS, want ? &s_adv[now < s_fast_until] : NULL);
 }
 
 // ---------------------------------------------------------------- the state of a link
@@ -310,15 +324,115 @@ static void link_reset(void)
     taskEXIT_CRITICAL(&s_lock);
 }
 
+static void services_seen(void);
 static void discovery_start(void)
 {
     memset(s_sv_start, 0, sizeof s_sv_start);
     memset(s_val, 0, sizeof s_val);
     memset(s_cccd, 0, sizeof s_cccd);
     memset(s_has, 0, sizeof s_has);
+    s_apple_svc = false;
     s_phase = P_SVCS;
     s_step = 0;
     setup_run();
+}
+
+static bool encrypted(void)
+{
+    struct ble_gap_conn_desc d;
+    return s_conn != CONN_NONE && ble_gap_conn_find(s_conn, &d) == 0 && d.sec_state.encrypted;
+}
+
+// a Security Request to the iPhone: a new bond, or the encryption with the bond that the board has
+static void sec_request(void)
+{
+    s_enc_tries++;
+    s_enc_at = 0;
+    const int rc = ble_gap_security_initiate(s_conn);
+    ESP_LOGI(TAG, "asking the iPhone for the bond (%d of %d): %d", s_enc_tries, ENC_TRIES, rc);
+    if (rc != 0 && rc != BLE_HS_EALREADY) {
+        s_enc_at = now_ms() + ENC_RETRY;  // (EALREADY: the iPhone pairs already)
+    }
+}
+
+// the centrals that wait while the link looks at another one (the host task)
+static void wait_put(uint16_t c, bool first)
+{
+    taskENTER_CRITICAL(&s_lock);
+    if (s_nwait < NWAIT) {  // (NWAIT >= the connections)
+        if (first) {
+            memmove(&s_wait[1], &s_wait[0], (size_t)s_nwait * sizeof s_wait[0]);
+            s_wait[0] = c;
+        } else {
+            s_wait[s_nwait] = c;
+        }
+        s_nwait++;
+    }
+    taskEXIT_CRITICAL(&s_lock);
+}
+static void wait_drop(uint16_t c)
+{
+    taskENTER_CRITICAL(&s_lock);
+    int k = 0;
+    for (int i = 0; i < s_nwait; i++) {
+        if (s_wait[i] != c) {
+            s_wait[k++] = s_wait[i];
+        }
+    }
+    s_nwait = k;
+    taskEXIT_CRITICAL(&s_lock);
+}
+// the first central that waits (CONN_NONE: none)
+static uint16_t wait_pop(void)
+{
+    taskENTER_CRITICAL(&s_lock);
+    const uint16_t c = s_nwait ? s_wait[0] : CONN_NONE;
+    if (s_nwait) {
+        s_nwait--;
+        memmove(&s_wait[0], &s_wait[1], (size_t)s_nwait * sizeof s_wait[0]);
+    }
+    taskEXIT_CRITICAL(&s_lock);
+    return c;
+}
+
+// a central for the link: the bonded iPhone gets a Security Request at once; another central gets no request, the
+// board reads its services first (services_seen)
+static void link_take(uint16_t c)
+{
+    link_reset();
+    s_conn = c;
+    s_seen_ref = store_get("ios_seen", 0);
+    s_fast = -1;
+    s_state = IOS_LINKING;
+    s_peer[0] = 0;
+    s_apple = is_iphone(c);
+    s_enc_tries = 0;
+    s_enc_at = 0;
+    s_ds_miss = 0;
+    if (s_apple && !encrypted()) {
+        ESP_LOGI(TAG, "the bonded iPhone connected (handle %d)", c);
+        sec_request();
+        return;
+    }
+    ESP_LOGI(TAG, "a central connected (handle %d): reading its services, no bond asked", c);
+    discovery_start();
+}
+
+// the services of the central are known: an iPhone goes on (after a Security Request when the link has no encryption
+// yet: on_enc), another central is left to the services of the apps (ios_link_tick looks at the next one that waits)
+static void services_seen(void)
+{
+    if (!s_apple && !s_sv_start[SV_ANCS] && !s_sv_start[SV_AMS] && !s_apple_svc) {
+        ESP_LOGI(TAG, "the central %d has no ANCS, AMS or Continuity: not an iPhone, the link leaves it", s_conn);
+        link_reset();
+        s_state = IOS_WAITING;
+        return;
+    }
+    s_apple = true;
+    if (!encrypted()) {
+        s_phase = P_IDLE;
+        sec_request();
+    }
 }
 
 // ---------------------------------------------------------------- the time (CTS)
@@ -524,6 +638,7 @@ static void ds_done(void)
     const bool notif = s_cur.kind == J_NOTIF && ancs_ds_notif(&s_ds, &nt);
     const bool app = s_cur.kind == J_APP && ancs_ds_app(&s_ds, id, sizeof id, name, sizeof name) && name[0];
     s_ds.cmd = -1;
+    s_ds_miss = 0;
     if (notif && seen_before(&nt, &s_cur)) {
         ESP_LOGI(TAG, "ANCS: notice %lu (%s) is older than the last link: on the board already", (unsigned long)nt.uid,
                  nt.date);
@@ -707,6 +822,10 @@ static void step_done(void)
     }
     s_phase++;
     s_step = 0;
+    if (s_phase == P_CHRS) {
+        services_seen();  // (an iPhone? With no encryption yet the setup waits for it)
+        return;
+    }
     if (s_phase == P_DSCS) {
         for (int i = 0; i < SV_N; i++) {
             s_has[i] = s_sv_start[i] != 0;
@@ -732,6 +851,7 @@ static int svc_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
                 s_sv_end[i] = svc->end_handle;
             }
         }
+        s_apple_svc |= !ble_uuid_cmp(&svc->uuid.u, &s_apple_uuid.u);
         return 0;
     }
     if (err->status != BLE_HS_EDONE) {
@@ -958,116 +1078,106 @@ static void on_notify(uint16_t attr, struct os_mbuf *om)
 
 static void on_connect(const struct ble_gap_event *ev)
 {
+    const uint16_t c = ev->connect.conn_handle;
     if (ev->connect.status != 0) {
-        ESP_LOGW(TAG, "a connection failed: %d", ev->connect.status);
-        adv_start(true);
-        return;
+        return;  // (ble_adv.c advertises again)
     }
-    link_reset();
-    s_conn = ev->connect.conn_handle;
-    s_conn_at = now_ms();
-    s_seen_ref = store_get("ios_seen", 0);
-    s_fast = -1;
-    s_state = IOS_LINKING;
-    s_peer[0] = 0;
-    ESP_LOGI(TAG, "connected (handle %d): asking for the bond", s_conn);
-    const int rc = ble_gap_security_initiate(s_conn);
-    if (rc != 0) {
-        ESP_LOGW(TAG, "security request: %d", rc);
+    if (s_conn == CONN_NONE && s_state == IOS_WAITING) {
+        link_take(c);
+    } else {
+        wait_put(c, is_iphone(c));  // (the link looks at another central now; the bonded iPhone goes first)
     }
 }
 
 static void on_enc(const struct ble_gap_event *ev)
 {
     struct ble_gap_conn_desc d;
-    if (ev->enc_change.status != 0 || ble_gap_conn_find(ev->enc_change.conn_handle, &d) != 0) {
-        ESP_LOGW(TAG, "encryption failed: %d", ev->enc_change.status);
+    const int st = ev->enc_change.status;
+    const bool found = ble_gap_conn_find(ev->enc_change.conn_handle, &d) == 0;
+    if (st != 0 || !found) {
+        ESP_LOGW(TAG, "encryption failed: %d (0x%x: %s)", st, st, ble_enc_error_text(st));
+        int64_t wait = ENC_RETRY;
+        if (st == BLE_HS_ETIMEOUT) {
+            wait = ENC_WAIT_MS;  // (the iPhone can still pair by itself: a tap on "Pair?" after the 30 s)
+        } else if (st == BLE_HS_HCI_ERR(BLE_ERR_PINKEY_MISSING) && found) {
+            ble_store_util_delete_peer(&d.peer_id_addr);  // (the iPhone forgot the bond: a new pairing)
+        }
+        s_enc_at = now_ms() + wait;
         return;
     }
-    ESP_LOGI(TAG, "encrypted: %s, %s; reading the services", d.sec_state.bonded ? "bonded" : "NOT bonded",
+    s_enc_at = 0;
+    ESP_LOGI(TAG, "encrypted: %s, %s", d.sec_state.bonded ? "bonded" : "NOT bonded",
              d.sec_state.authenticated ? "authenticated" : "just works");
     if (s_phase == P_IDLE) {
-        discovery_start();
+        discovery_start();  // (the setup waited for the encryption: services_seen)
     }
 }
 
-static int ios_gap(struct ble_gap_event *ev, void *arg)
+// all GAP events of all links (ble_adv.c owns the advertising and the security events): the link uses the ones of
+// its central
+static int ios_listen(struct ble_gap_event *ev, void *arg)
 {
     (void)arg;
     struct ble_gap_conn_desc d;
+    uint16_t c = CONN_NONE;
+    if (s_state == IOS_PAUSED) {
+        // while an app has the radio as a gamepad, a connection of the bonded iPhone goes at once (else iOS would find
+        // the HID service and take the board as a keyboard)
+        if (ev->type == BLE_GAP_EVENT_CONNECT && ev->connect.status == 0) {
+            c = ev->connect.conn_handle;
+        } else if (ev->type == BLE_GAP_EVENT_ENC_CHANGE) {
+            c = ev->enc_change.conn_handle;
+        }
+        if (c != CONN_NONE && is_iphone(c)) {
+            ESP_LOGI(TAG, "the iPhone connected while an app has the radio: refused");
+            ble_gap_terminate(c, BLE_ERR_REM_USER_CONN_TERM);
+        }
+        return 0;
+    }
+    if (s_state == IOS_OFF || s_state == IOS_FAILED) {
+        return 0;
+    }
     switch (ev->type) {
     case BLE_GAP_EVENT_CONNECT:
         on_connect(ev);
         return 0;
     case BLE_GAP_EVENT_DISCONNECT:
+        wait_drop(ev->disconnect.conn.conn_handle);
+        if (ev->disconnect.conn.conn_handle != s_conn) {
+            return 0;
+        }
         ESP_LOGI(TAG, "disconnected (reason 0x%x)", ev->disconnect.reason);
         if (s_phase == P_READY) {
             seen_save();
         }
         link_reset();
-        if (s_state != IOS_OFF && s_state != IOS_PAUSED) {
-            s_state = IOS_WAITING;
-            adv_start(true);
-        }
+        s_state = IOS_WAITING;
+        s_fast_until = now_ms() + FAST_MS;
         return 0;
     case BLE_GAP_EVENT_ENC_CHANGE:
-        on_enc(ev);
+        if (ev->enc_change.conn_handle == s_conn) {
+            on_enc(ev);
+        }
         return 0;
     case BLE_GAP_EVENT_NOTIFY_RX:
-        on_notify(ev->notify_rx.attr_handle, ev->notify_rx.om);
+        if (ev->notify_rx.conn_handle == s_conn) {
+            on_notify(ev->notify_rx.attr_handle, ev->notify_rx.om);
+        }
         return 0;
     case BLE_GAP_EVENT_MTU:
-        ESP_LOGI(TAG, "MTU %d", ev->mtu.value);
+        if (ev->mtu.conn_handle == s_conn) {
+            ESP_LOGI(TAG, "MTU %d", ev->mtu.value);
+        }
         return 0;
     case BLE_GAP_EVENT_CONN_UPDATE:
-        if (ble_gap_conn_find(ev->conn_update.conn_handle, &d) == 0) {
+        if (ev->conn_update.conn_handle == s_conn && ble_gap_conn_find(s_conn, &d) == 0) {
             ESP_LOGI(TAG, "connection interval %d ms, latency %d, timeout %d ms (status %d)", d.conn_itvl * 5 / 4,
                      d.conn_latency, d.supervision_timeout * 10, ev->conn_update.status);
         }
         return 0;
-    case BLE_GAP_EVENT_ADV_COMPLETE:
-        adv_start(false);  // (the fast part ended)
-        return 0;
-    case BLE_GAP_EVENT_REPEAT_PAIRING:
-        // the iPhone forgot the board and pairs again: the old bond goes
-        ESP_LOGI(TAG, "the phone pairs again: the old bond goes");
-        if (ble_gap_conn_find(ev->repeat_pairing.conn_handle, &d) == 0) {
-            ble_store_util_delete_peer(&d.peer_id_addr);
-        }
-        return BLE_GAP_REPEAT_PAIRING_RETRY;
-    case BLE_GAP_EVENT_PASSKEY_ACTION: {
-        struct ble_sm_io io = {0};
-        if (ev->passkey.params.action == BLE_SM_IOACT_NUMCMP) {
-            io.action = BLE_SM_IOACT_NUMCMP;
-            io.numcmp_accept = 1;
-            ble_sm_inject_io(ev->passkey.conn_handle, &io);
-        }
-        return 0;
-    }
     default:
         return 0;
     }
-}
-
-// all GAP events: while an app has the radio as a gamepad, a connection of the bonded iPhone goes at once (else iOS
-// would find the HID service and take the board as a keyboard)
-static int ios_listen(struct ble_gap_event *ev, void *arg)
-{
-    (void)arg;
-    if (s_state != IOS_PAUSED) {
-        return 0;
-    }
-    uint16_t c = CONN_NONE;
-    if (ev->type == BLE_GAP_EVENT_CONNECT && ev->connect.status == 0) {
-        c = ev->connect.conn_handle;
-    } else if (ev->type == BLE_GAP_EVENT_ENC_CHANGE) {
-        c = ev->enc_change.conn_handle;
-    }
-    if (c != CONN_NONE && is_iphone(c)) {
-        ESP_LOGI(TAG, "the iPhone connected while an app has the radio: refused");
-        ble_gap_terminate(c, BLE_ERR_REM_USER_CONN_TERM);
-    }
-    return 0;
 }
 
 // ---------------------------------------------------------------- the user of the stack (ble_core.h)
@@ -1085,10 +1195,11 @@ static void ios_sync(void)
         ESP_LOGI(TAG, "paused: an app has the radio (GAMEPAD, BT KEYS, MIDI)");
         return;
     }
-    ble_svc_gap_device_name_set(s_name);
     ble_svc_gap_device_appearance_set(APPEARANCE);
+    adv_make();
+    s_fast_until = now_ms() + FAST_MS;
     s_state = IOS_WAITING;
-    adv_start(true);
+    ESP_LOGI(TAG, "waiting for the iPhone as \"%s\"", s_name);
 }
 
 static void ios_stop(void)
@@ -1098,13 +1209,14 @@ static void ios_stop(void)
         s_listening = false;
     }
     link_reset();
+    s_nwait = 0;
 }
 
 static const ble_user_ops_t IOS_OPS = {.sync = ios_sync, .stop = ios_stop};
 
 static void link_on(int64_t now)
 {
-    snprintf(s_name, sizeof s_name, "%s", friends_my_name()[0] ? friends_my_name() : "TFN");
+    snprintf(s_name, sizeof s_name, "%s", ble_adv_name());
     const size_t in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!ble_core_acquire(BLE_USER_IOS, &IOS_OPS)) {
         s_state = IOS_FAILED;
@@ -1120,24 +1232,59 @@ static void link_on(int64_t now)
 
 static void link_off(void)
 {
-    const int was = s_state;
     s_state = IOS_OFF;  // (first: the end of the link does not advertise again)
+    ble_adv_set(ADV_PART_IOS, NULL);
     if (s_listening) {
         ble_gap_event_listener_unregister(&s_listener);
         s_listening = false;
     }
-    if (s_conn != CONN_NONE) {
+    if (s_conn != CONN_NONE && s_apple) {
         if (s_phase == P_READY) {
             seen_save();
         }
-        ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
-    } else if (was == IOS_WAITING && ble_gap_adv_active()) {
-        ble_gap_adv_stop();
+        ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);  // (another central stays: the apps use it)
     }
+    s_nwait = 0;
     ble_core_release(BLE_USER_IOS);
     s_acquired = false;
     link_reset();
     ESP_LOGI(TAG, "off");
+}
+
+// the waits of a link: the encryption, the answers of ANCS, the services that came late (the app task)
+static void link_waits(int64_t now)
+{
+    // no encryption yet: one more Security Request, then the end of the link (SMP: no new pairing after a timeout on
+    // the same link; at the next link the iPhone can pair again)
+    if (s_enc_at && now >= s_enc_at && s_conn != CONN_NONE) {
+        s_enc_at = 0;
+        if (encrypted()) {
+            // (it came meanwhile)
+        } else if (s_enc_tries < ENC_TRIES) {
+            sec_request();
+        } else {
+            ESP_LOGW(TAG, "no bond after %d requests: the link ends (the iPhone can pair again)", s_enc_tries);
+            ble_gap_terminate(s_conn, BLE_ERR_AUTH_FAIL);
+        }
+    }
+    if (s_busy && now > s_busy_until) {
+        ESP_LOGW(TAG, "ANCS: no answer for the notice %lu", (unsigned long)s_cur.uid);
+        if (s_cur.kind == J_APP) {
+            pend_post(NULL);
+        }
+        job_end();
+        // (the data source does not answer: its subscription is made again, before the one of the notices)
+        if (++s_ds_miss >= DS_MISS && s_phase == P_READY && !s_busy) {
+            ESP_LOGW(TAG, "ANCS: %d requests with no answer: the subscriptions are made again", s_ds_miss);
+            s_ds_miss = 0;
+            discovery_start();
+        }
+    }
+    if (s_redisc_at && now >= s_redisc_at && s_phase == P_READY && !s_busy && s_conn != CONN_NONE) {
+        s_redisc_at = 0;
+        ESP_LOGI(TAG, "reading the services again (ANCS was missing)");
+        discovery_start();
+    }
 }
 
 // ---------------------------------------------------------------- the API (ios_link.h)
@@ -1149,12 +1296,7 @@ void ios_link_tick(int64_t now)
     }
     s_next = now + 200;
     const bool want = ios_link_enabled();
-    // (the first start waits for the start of the board; after a deep sleep it starts at once: the phone waits)
-    static int s_woke = -1;
-    if (s_woke < 0) {
-        s_woke = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
-    }
-    if (want && !s_acquired && now >= s_retry_at && (now >= BOOT_MS || s_woke)) {
+    if (want && !s_acquired && now >= s_retry_at && ble_core_start_ok(now)) {
         link_on(now);
     } else if (!want && s_acquired) {
         link_off();
@@ -1162,10 +1304,14 @@ void ios_link_tick(int64_t now)
     if (!s_acquired) {
         return;
     }
-    // (an app took the advertising for a while: it comes back)
-    if (s_state == IOS_WAITING && s_conn == CONN_NONE && !ble_gap_adv_active()) {
-        adv_start(false);
+    // (a central that connected while the link looked at another one: its turn)
+    if (s_state == IOS_WAITING && s_conn == CONN_NONE && s_nwait) {
+        const uint16_t c = wait_pop();
+        if (c != CONN_NONE) {
+            link_take(c);
+        }
     }
+    adv_update(now);
     if (s_state == IOS_READY && s_conn != CONN_NONE) {
         if (want_fast() != s_fast) {
             conn_params(want_fast());
@@ -1174,23 +1320,7 @@ void ios_link_tick(int64_t now)
             seen_save();
         }
     }
-    if (s_busy && now > s_busy_until) {
-        ESP_LOGW(TAG, "ANCS: no answer for the notice %lu", (unsigned long)s_cur.uid);
-        if (s_cur.kind == J_APP) {
-            pend_post(NULL);
-        }
-        job_end();
-    }
-    // a central with no encryption, and ANCS that came late: the services are read (no request of the setup runs)
-    if (s_state == IOS_LINKING && s_phase == P_IDLE && s_conn != CONN_NONE && now - s_conn_at > NO_ENC_MS) {
-        ESP_LOGW(TAG, "no encryption after %d s: reading the services anyway", NO_ENC_MS / 1000);
-        discovery_start();
-    }
-    if (s_redisc_at && now >= s_redisc_at && s_phase == P_READY && !s_busy && s_conn != CONN_NONE) {
-        s_redisc_at = 0;
-        ESP_LOGI(TAG, "reading the services again (ANCS was missing)");
-        discovery_start();
-    }
+    link_waits(now);
 }
 
 bool ios_link_enabled(void)

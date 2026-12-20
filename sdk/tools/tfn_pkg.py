@@ -191,6 +191,34 @@ def policy_need(abi, src, cache={}):
     return need
 
 
+def app_perms(need, und, a):
+    """The permission classes of an app: the classes of its names (need: policy_need), "background" for a watcher and
+    "ble.gatt" for its own Bluetooth service (app.json "gatt")."""
+    return sorted(set(need[n] for n in und if n in need) | ({'background'} if a.get('watch') else set())
+                  | ({'ble.gatt'} if a.get('gatt') else set()))
+
+
+GATT_UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+
+
+def gatt_check(g):
+    """app.json "gatt" (tfn/gatt.h): {"service", "rx", "tx": 128-bit UUIDs, "open": true|false} -> the value of
+    gatt= in the manifest ("<service>,<rx>,<tx>,<1|0>"; main/app_gatt.c reads it)."""
+    if not isinstance(g, dict) or set(g) - {'service', 'rx', 'tx', 'open'}:
+        die('app.json: "gatt" must be {"service", "rx", "tx", "open"} (sdk/docs/app_json.md)')
+    u = []
+    for k in ('service', 'rx', 'tx'):
+        v = str(g.get(k, '')).lower()
+        if not GATT_UUID.match(v):
+            die('app.json: "gatt" "%s" must be a 128-bit UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx): %r' % (k, g.get(k)))
+        u.append(v)
+    if len(set(u)) != 3:
+        die('app.json: "gatt": the service, rx and tx need three different UUIDs')
+    if not isinstance(g.get('open', False), bool):
+        die('app.json: "gatt" "open" must be true or false')
+    return ','.join(u) + (',1' if g.get('open') else ',0')
+
+
 def desc_check(pid, en, he):
     # stop when a text is too long or has a character that the board fonts do not have (a TAB and a line break too)
     for lang, t in (('en', en), ('he', he)):
@@ -308,7 +336,7 @@ APP_FLAGS = ('landscape', 'native', 'round', 'round_fit', 'wheel', 'key', 'run',
 
 def manifest(pid, a, ver, code, abi, rev, perms, kind, fl, eb, ram, notes='', wb=b'', ib=b'', nfr=0, desc_en='',
              desc_he='', publisher=''):
-    """The bytes of manifest.txt. a: the app entry (name, group, emoji, new, form, form_help, oauth, watch); fl: the
+    """The bytes of manifest.txt. a: the app entry (name, group, emoji, new, form, form_help, oauth, watch, gatt); fl: the
     app_t flags (APP_FLAGS, as text); eb, wb, ib: the bytes of app.elf, watch.elf, icon.bin; publisher: the key ID of
     the developer key (16 hex digits, dev_key()), or ''."""
     wa = a.get('watch')
@@ -326,6 +354,8 @@ def manifest(pid, a, ver, code, abi, rev, perms, kind, fl, eb, ram, notes='', wb
             lines.append('%s=%s' % (k, ' '.join(str(a[k]).split())))
     if wa:
         lines += ['watch=%d' % wa.get('every', 15), 'watch_bytes=%d' % len(wb), 'watch_sha256=' + hashlib.sha256(wb).hexdigest()]
+    if a.get('gatt'):
+        lines.append('gatt=' + gatt_check(a['gatt']))  # (its own Bluetooth service: main/app_gatt.c)
     if publisher:
         lines.append('publisher=' + publisher)        # (the store signature over it = the countersign, tfn_pub.h)
     if ib:

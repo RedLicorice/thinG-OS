@@ -1,5 +1,6 @@
 // The one owner of the NimBLE stack (see ble_core.h): the controller, the host task, the GATT table and the bonds.
-// The gamepad (bt_pad.c), the scan of the apps (ble_scan.c) and the iPhone link (ios_link.c) are its users.
+// The gamepad (bt_pad.c), the scan of the apps (ble_scan.c), the iPhone link (ios_link.c) and the services of the
+// apps (app_gatt.c) are its users.
 
 #include "sdkconfig.h"
 #include "ble_core.h"
@@ -16,6 +17,11 @@ bool ble_core_release(int user)
     (void)user;
     return true;
 }
+bool ble_core_refresh(int user)
+{
+    (void)user;
+    return false;
+}
 int ble_core_users(void)
 {
     return 0;
@@ -24,11 +30,17 @@ bool ble_core_ready(void)
 {
     return false;
 }
+bool ble_core_start_ok(int64_t now_ms)
+{
+    (void)now_ms;
+    return false;
+}
 #else
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_sleep.h"
 #include "esp_bt.h"
 #include "esp_heap_caps.h"
 #include "nimble/nimble_port.h"
@@ -46,12 +58,13 @@ static const char *TAG = "ble";
             // the largest block can be only 17-19 KB, so a limit of 21000 or more refuses
             // the second start. 4 starts with a block of 17408 bytes worked on a 3.49
             // board, with no failed memory request in the log (main.c alloc_failed))
-#define N_USERS 3
+#define N_USERS 4
 
 static const ble_user_ops_t *s_ops[N_USERS];
 static volatile int s_users;  // the users now
 static int s_run;             // the users of the stack that runs (their stop() runs at its stop)
 static int s_gatt;            // the users whose services are in the table of the stack that runs
+static bool s_gap_own;        // a user added the GAP and GATT services (esp_hidd): its stop() takes them away
 static volatile bool s_up;    // the stack runs
 static volatile bool s_ready;
 
@@ -96,6 +109,30 @@ static size_t iblock(void)
     return heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
+// The GATT table: the GAP and GATT services first (a user that adds them itself goes first), then the services of the
+// other users (the order of their bits)
+static void add_services(void)
+{
+    s_gatt = 0;
+    s_gap_own = false;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < N_USERS; i++) {
+            const ble_user_ops_t *o = s_ops[i];
+            if (!(s_run & (1 << i)) || !o || !o->gatt || o->gap_own != (pass == 0)) {
+                continue;
+            }
+            if (o->gatt()) {
+                s_gatt |= 1 << i;
+                s_gap_own |= o->gap_own;
+            }
+        }
+        if (pass == 0 && !s_gap_own) {
+            ble_svc_gap_init();
+            ble_svc_gatt_init();
+        }
+    }
+}
+
 static bool stack_start(void)
 {
     // The BLE controller needs internal RAM (blocks up to 30 KB). With too little, its start ends in an assert and
@@ -133,16 +170,7 @@ static bool stack_start(void)
     ble_hs_cfg.sync_cb = on_sync;  // (a gatt() hook can chain its own: esp_hidd does)
     ble_hs_cfg.reset_cb = on_reset;
     s_run = s_users;
-    s_gatt = 0;
-    for (int i = 0; i < N_USERS; i++) {
-        if ((s_run & (1 << i)) && s_ops[i] && s_ops[i]->gatt && s_ops[i]->gatt()) {
-            s_gatt |= 1 << i;
-        }
-    }
-    if (!s_gatt) {
-        ble_svc_gap_init();
-        ble_svc_gatt_init();
-    }
+    add_services();
     ble_store_config_init();
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
     s_up = true;
@@ -177,7 +205,7 @@ static bool stack_stop(void)
             s_ops[i]->stop();  // (esp_hidd_dev_deinit: it stops the GATT server and its services)
         }
     }
-    if (!s_gatt) {
+    if (!s_gap_own) {
         ble_gatts_stop();
         ble_svc_gatt_deinit();
         ble_svc_gap_deinit();
@@ -186,6 +214,7 @@ static bool stack_stop(void)
     // 3. the host memory and the controller
     const esp_err_t e2 = nimble_port_deinit();
     s_run = s_gatt = 0;
+    s_gap_own = false;
     if (e2 != ESP_OK) {
         ESP_LOGE(TAG, "BLE stop failed: deinit %d", (int)e2);
         return false;
@@ -257,6 +286,14 @@ bool ble_core_release(int user)
     return true;
 }
 
+bool ble_core_refresh(int user)
+{
+    if (!s_up || !(s_users & user)) {
+        return false;
+    }
+    return restart();
+}
+
 int ble_core_users(void)
 {
     return s_users;
@@ -265,5 +302,37 @@ int ble_core_users(void)
 bool ble_core_ready(void)
 {
     return s_ready;
+}
+
+bool ble_core_start_ok(int64_t now_ms)
+{
+    static int s_woke = -1;
+    if (s_woke < 0) {
+        s_woke = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
+    }
+    return s_woke || now_ms >= BLE_BOOT_MS;
+}
+
+int ble_core_sec_event(struct ble_gap_event *ev)
+{
+    struct ble_gap_conn_desc d;
+    switch (ev->type) {
+    case BLE_GAP_EVENT_REPEAT_PAIRING:
+        // the central forgot the old bond and pairs again: the old bond goes
+        ESP_LOGI(TAG, "a central pairs again: its old bond goes");
+        if (ble_gap_conn_find(ev->repeat_pairing.conn_handle, &d) == 0) {
+            ble_store_util_delete_peer(&d.peer_id_addr);
+        }
+        return BLE_GAP_REPEAT_PAIRING_RETRY;
+    case BLE_GAP_EVENT_PASSKEY_ACTION:
+        // "just works": a number comparison that the central asks for is accepted
+        if (ev->passkey.params.action == BLE_SM_IOACT_NUMCMP) {
+            struct ble_sm_io io = {.action = BLE_SM_IOACT_NUMCMP, .numcmp_accept = 1};
+            ble_sm_inject_io(ev->passkey.conn_handle, &io);
+        }
+        return 0;
+    default:
+        return 0;
+    }
 }
 #endif  // CONFIG_BT_ENABLED

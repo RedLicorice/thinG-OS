@@ -9,7 +9,8 @@
 "sound.alert": {"bit": 16, "text": "PLAYS AN ALARM ALSO WHEN THE SOUND IS OFF"},
 "service": {"bit": 18, "text": "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)"},
 "radio.rx": {"bit": 17, "text": "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)"},
-"ble.scan": {"bit": 19, "text": "SCANS FOR BLUETOOTH DEVICES NEARBY"}
+"ble.scan": {"bit": 19, "text": "SCANS FOR BLUETOOTH DEVICES NEARBY"},
+"ble.gatt": {"bit": 20, "text": "TALKS TO A PHONE APP OVER BLUETOOTH (ITS OWN SERVICE)"}
 },
 "names": [
 {"name": "device_guard_setup_allowed", "if": "CONFIG_TFN_DEVICE_PROTECTION", "why": "AI account setup is allowed only during owner administration on a protected board", "by": "TFN OS"},
@@ -356,6 +357,13 @@
 {"name": "theme_glass_ring", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the soft gold edge and glow of a selected thing (tfn/theme.h)", "by": "TFN OS"},
 {"name": "theme_kf", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the text face of the active theme for a system face (tfn/theme.h: Lato in AMOLED NERO)", "by": "TFN OS"},
 {"name": "theme_kf_num", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the face of the figures of the active theme (tfn/theme.h: JetBrains Mono in AMOLED NERO)", "by": "TFN OS"},
-{"name": "theme_mono", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the big figures of the active theme (tfn/theme.h: JetBrains Mono in AMOLED NERO)", "by": "TFN OS"}
+{"name": "theme_mono", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the big figures of the active theme (tfn/theme.h: JetBrains Mono in AMOLED NERO)", "by": "TFN OS"},
+{"name": "tfn_gatt_on_write", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "perm": "ble.gatt", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_notify", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "perm": "ble.gatt", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_adv_data", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "perm": "ble.gatt", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_connected", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_mtu", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_rssi", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "tfn_gatt_busy", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"}
 ]
 }

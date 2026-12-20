@@ -39,6 +39,7 @@ GROUPS = [
     ('Music engine', ['music.h', 'midi_bg.h', 'midifile.h', 'drumkit.h', 'instr.h']),
     ('MIDI ports', ['usb_midi.h', 'ble_midi.h']),
     ('Bluetooth gamepad', ['bt_pad.h', 'pad_config.h']),
+    ('Bluetooth service of an app', ['gatt.h']),
     ('Network and radio', ['wifi.h', 'link.h', 'friends.h', 'net2.h', 'duo.h', 'duel.h', 'ha.h', 'lan.h', 'walkie.h']),
     ('Drawing modules', ['qr.h']),
     ('Network and data modules', ['tfnet.h', 'tfmqtt.h', 'zimread.h']),
