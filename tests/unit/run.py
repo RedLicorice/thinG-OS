@@ -69,6 +69,7 @@ TESTS = [
     ('test_ui_hit.c', [], []),
     ('test_utf8.c', [], []),
     ('test_watch_svc.c', ['main/watch_svc.c'], []),
+    ('test_ios_proto.c', ['main/ios_proto.c', 'main/tz.c'], []),
     ('test_ota_sig.c', ['main/ota_sig.c', 'tests/unit/host_crypto.c'], [VEC]),
     ('test_ota_flow.c', ['main/ota_flow.c', 'main/ota_sig.c', 'tests/unit/host_crypto.c'], [VEC]),
     ('test_tfn_id.c', [], []),

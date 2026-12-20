@@ -49,6 +49,8 @@ SETUP (in the group SETTINGS) is a list of rows. Drag the list up or down to scr
 | FRIENDS | The name of the board and its friends (section 8) |
 | POOL | The pool of the board: JOIN with the 6 digits, LEAVE, the members (section 8.3) |
 | NOTIFICATIONS | The rules of the notices (section 4) |
+| IPHONE | ON: the iPhone link (section 10.1; only a board with it, ON by default on the AMOLED-1.75C) |
+| FORGET IPHONE | Two taps: the board forgets the paired iPhone (on the iPhone: Forget This Device) |
 | TILT TEST, TILT CALIBRATE, TILT SCALE | The check and the calibration of the motion sensor |
 | TOUCH TEST | A test of the touch panel |
 | DEVELOPER MODE | App packages with no signature can run (for the developers of apps). ON asks first: tap TURN ON with your finger |
@@ -275,6 +277,20 @@ password ([security.md](security.md)).
 - **BLE MIDI:** the MIDI apps show the board as "TFN MIDI" on Bluetooth.
 - **USB:** on a computer, the board can be a USB sound input ("TFN SOUND", SETUP > SOUND TO USB) or a USB MIDI device
   ("TFN MIDI").
+
+### 10.1 The iPhone link
+
+A board with the iPhone link (the AMOLED-1.75C) pairs with an iPhone with no app on the phone. On the iPhone: Settings >
+Bluetooth, tap the name of the board (the app IPHONE shows it), then PAIR. The link then works in the background, in
+each app and with the screen off:
+
+- the notices of the iPhone come to the notices of the board (the app IPHONE); a notice that goes from the iPhone goes
+  from the board; a call and a notice with actions get their buttons (ANSWER / DECLINE);
+- the app IPHONE shows the music that plays on the iPhone, with big keys: previous, play / pause, next, volume - and +;
+- the time of the iPhone sets the clock of the board when the board has no time from the network.
+
+While GAMEPAD, BT KEYS or a MIDI app has Bluetooth, the iPhone waits (the board is no keyboard for the iPhone). SETUP >
+IPHONE turns the link off (the Bluetooth radio then stops); FORGET IPHONE removes the pairing.
 
 ## 11. The console
 
