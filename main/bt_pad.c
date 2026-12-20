@@ -108,6 +108,7 @@ const char *bt_pad_midi_name(void)
 #include "app.h"         // (app_current: the app that owns the stack)
 #include "pad_config.h"  // (pad_config_keep_bt_name: the saved name)
 #include "ble_core.h"    // (the stack: the gamepad is one of its users)
+#include "ios_link.h"    // (ios_link_is_peer: the forget keeps the iPhone)
 
 static const char *TAG = "pad";
 
@@ -1000,6 +1001,16 @@ void bt_pad_forget(void)
     if (s_state == PAD_OFF || s_state == PAD_FAILED) {
         return;
     }
-    ble_store_clear();
+    // the bonds of the computers go; the bond of the iPhone link (ios_link.c) stays
+    ble_addr_t peers[MYNEWT_VAL(BLE_STORE_MAX_BONDS)];
+    int n = 0;
+    if (ble_store_util_bonded_peers(peers, &n, MYNEWT_VAL(BLE_STORE_MAX_BONDS)) != 0) {
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        if (!ios_link_is_peer(peers[i].val)) {
+            ble_gap_unpair(&peers[i]);
+        }
+    }
 }
 #endif  // CONFIG_BT_ENABLED

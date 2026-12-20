@@ -214,6 +214,11 @@ static bool is_iphone(uint16_t conn)
     ble_addr_t a;
     return peer_saved(&a) && ble_gap_conn_find(conn, &d) == 0 && !ble_addr_cmp(&d.peer_id_addr, &a);
 }
+bool ios_link_is_peer(const uint8_t val[6])
+{
+    ble_addr_t a;
+    return peer_saved(&a) && !memcmp(a.val, val, sizeof(a.val));
+}
 // FORGET IPHONE: the bond goes now (the stack runs), else at the next start ("ios_fg")
 static void forget_now(void)
 {

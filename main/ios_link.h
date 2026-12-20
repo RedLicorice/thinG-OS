@@ -44,7 +44,14 @@ bool ios_link_media(ams_now_t *out);
 void ios_link_media_cmd(int cmd);
 // notify.c: the answer of a button of a notice; true = it was a notice of the iPhone (the action goes to the phone)
 bool ios_link_answer(const char *cb, int button);
+// bt_pad.c (the forget of GAMEPAD): true = this address (6 bytes, NimBLE order) is the bonded iPhone, whose bond stays
+bool ios_link_is_peer(const uint8_t val[6]);
 #else
+static inline bool ios_link_is_peer(const uint8_t val[6])
+{
+    (void)val;
+    return false;
+}
 static inline void ios_link_tick(int64_t now_ms)
 {
     (void)now_ms;
