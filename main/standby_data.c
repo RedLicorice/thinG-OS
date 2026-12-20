@@ -691,10 +691,16 @@ void sb_now(sb_now_t *o)
 int sb_data_log(char *b, int n)
 {
     const int64_t now = (int64_t)time(NULL);
+#if SB_IL
     return snprintf(b, n, "place %s (%.3f, %.3f, %s, candles %d min); weather %s, %.1f C, code %d, %d s old, state %d",
                     s_place.ok ? s_place.name : "none", (double)s_place.lat, (double)s_place.lon,
                     s_place.israel ? "Israel" : "abroad", s_place.cmin, s_wx.at ? "yes" : "none", (double)s_wx.t,
                     s_wx.code, s_wx.at ? (int)(now - s_wx.at) : -1, s_state);
+#else
+    return snprintf(b, n, "place %s (%.3f, %.3f); weather %s, %.1f C, code %d, %d s old, state %d",
+                    s_place.ok ? s_place.name : "none", (double)s_place.lat, (double)s_place.lon,
+                    s_wx.at ? "yes" : "none", (double)s_wx.t, s_wx.code, s_wx.at ? (int)(now - s_wx.at) : -1, s_state);
+#endif
 }
 
 #if SB_IL
