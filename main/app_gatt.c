@@ -10,7 +10,8 @@
 // for a bond (an "open" service needs none; a closed one needs an encrypted link, and the central pairs by itself at
 // the ATT error). Its link gets the speed for a stream of sound (MINERVA: 16 kHz s16, 32 KB/s): the 2M PHY, packets
 // of 251 bytes (data length extension), an ATT MTU of 247 (CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU) and a connection
-// interval of 7.5 ms (a central can send one packet in each event: measured 31-32 KB/s with a PC as the central).
+// interval of 11.25 ms (not 7.5 ms: see tune(); a central that sends one packet in each event gets ~21 KB/s, one
+// that sends two gets the 32 KB/s of the stream).
 #include "sdkconfig.h"
 #if CONFIG_TFN_APP_GATT
 #include <stdio.h>
@@ -185,13 +186,16 @@ static void tune(gapp_t *a, uint16_t conn)
     a->phy_tries = 0;
     a->phy_at = now_ms() + PHY_WAIT_MS;  // (a central often asks for the 2M PHY itself: two requests collide)
     const int r1 = ble_gap_set_data_len(conn, 251, 2120);
-    // (units: 1.25 ms, 10 ms. A central can send one packet in each connection event: 32 KB/s of 244-byte
-    // notifications need 7.5 ms. Latency 4: an idle link wakes the board less often)
-    const struct ble_gap_upd_params p = {.itvl_min = 6, .itvl_max = 6, .latency = 4, .supervision_timeout = 400};
+    // (units: 1.25 ms, 10 ms. 11.25 ms, not 7.5: iOS keeps the iPhone link at a multiple of 15 ms (420 ms), and 7.5
+    // divides it, so once the events of the two links overlap they overlap at each event of the iPhone until the
+    // clocks drift apart: the iPhone link starves to its supervision timeout. 9 units do not divide 12 k: the overlap
+    // moves 3.75 ms at each event of the iPhone. 32 KB/s of 244-byte notifications then need 2 packets in an event.
+    // Latency 4: an idle link wakes the board less often)
+    const struct ble_gap_upd_params p = {.itvl_min = 9, .itvl_max = 9, .latency = 4, .supervision_timeout = 400};
     const int r2 = ble_gap_update_params(conn, &p);
     struct ble_gap_conn_desc d = {0};
     ble_gap_conn_find(conn, &d);
-    ESP_LOGI(TAG, "%s: the central %d (interval %d.%02d ms): asking for 251-byte packets (%d), 7.5 ms (%d)", a->id,
+    ESP_LOGI(TAG, "%s: the central %d (interval %d.%02d ms): asking for 251-byte packets (%d), 11.25 ms (%d)", a->id,
              conn, d.conn_itvl * 5 / 4, d.conn_itvl * 125 % 100, r1, r2);
 }
 
