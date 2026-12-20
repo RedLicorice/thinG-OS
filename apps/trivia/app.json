@@ -12,6 +12,14 @@
   "tv_art.c",
   "tv_sfx.c"
  ],
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "idf": "all",
  "store": {
   "en": "A trivia game in Hebrew: 684 questions, 12 subjects, 3 levels. Each round has 10 questions with a timer; speed and a streak give more points, and no question comes again before you see all of its level. Play alone, with a friend on one board, or on two boards.",

@@ -9,6 +9,14 @@
  "srcs": [
   "app_hebcal.c"
  ],
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "store": {
   "en": "The Hebrew date, the holidays of Israel or the Diaspora, the weekly Torah reading, candle lighting, havdalah, the fasts and the times of the day for 51 cities. No network needed. English and Hebrew.",
   "he": "התאריך העברי, החגים של ישראל או של חוץ לארץ, פרשת השבוע, הדלקת נרות, הבדלה, הצומות וזמני היום ל-51 ערים. בלי רשת. אנגלית ועברית."

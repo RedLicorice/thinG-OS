@@ -15,7 +15,6 @@
  "kinds": [
   "lcd349",
   "cores3",
-  "am175",
   "tab5"
  ],
  "idf": "all",
