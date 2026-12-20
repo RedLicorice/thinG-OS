@@ -167,6 +167,17 @@ menu "TFN OS"
         range 0 1
         default 0
 
+    config TFN_REGION_IL
+        bool "The Israel parts: Hebrew, the Hebrew calendar, the holidays of Israel and the Israel-only store apps"
+        default y
+        help
+            On (the default): SETUP > APP LANGUAGE (English or Hebrew), the Hebrew letters of the system keyboard,
+            the Hebrew date, Shabbat and the holidays of Israel on the STANDBY, the Israel time zone of a board with no
+            zone saved, and all the apps of the store. Off: the board speaks English only (each "*_lang" key of an app
+            reads 0, the LANGUAGE item of an app panel is hidden), the keyboard has no Hebrew set, the STANDBY has no
+            Hebrew date or Jewish holidays, the time zone of a fresh board is UTC, and the store hides the apps made
+            for Israel only (main/tfn_store.c REGION_IL_APPS).
+
     config TFN_SCREEN_KEY_DEFAULT
         bool "SETUP > SCREEN KEY is ON on a board that has no choice saved"
         default n

@@ -13,6 +13,14 @@
   "../cruise/sunset_music.c",
   "../cruise/sv_music.c"
  ],
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "idf": "all",
  "store": {
   "en": "The sunset of the Tel Aviv promenade, as a picture to look at. The sun goes down slowly into the sea, the night comes, and then it starts again. The music of SUNSET plays all the time. Tilt a little to look left or right, slide to move along the promenade, and tap two times to start again.",

@@ -1402,6 +1402,7 @@ static void draw_lists(int64_t t)
         }
     } else {
         list_head(s_add_tab == 2 ? TX(T_SEARCH) : TX(T_ADD));
+#if WX_IL
         tfd_rect(0, LIST_Y, W, 50, bg, 256);
         for (int k = 0; k < 2; k++) {
             int x0 = (k == 0) != (s_he != 0) ? 10 + LI : W / 2 + 2, ww = W / 2 - 12 - LI;
@@ -1411,6 +1412,7 @@ static void draw_lists(int64_t t)
             tfd_text_c(tfd_pick(&WK_TEXT, &WK_LABEL, lab, ww - 10), x0 + ww / 2, LIST_Y + 30, lab, on ? C_TEXT : C_DIM,
                        ww - 8);
         }
+#endif
     }
     draw_toast(H - 100);
     band_end(0, H);

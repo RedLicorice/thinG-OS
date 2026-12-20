@@ -169,18 +169,20 @@ static void open_slot(int i)
     case SL_WEATHER:
         name = "WEATHER";
         break;
+#if SB_IL
     case SL_HEBREW:
         name = "HEBREW CALENDAR";
         break;
+#endif
     case SL_NOTICES:
         standby_hide();
         notify_center_open();
         return;
     case SL_NEXT:
         sb_now(&n);
-        name = n.nx_kind == NX_TIMER || n.nx_kind == NX_ALARM        ? "CLOCK"
-               : n.nx_kind == NX_CANDLES || n.nx_kind == NX_HAVDALAH ? "HEBREW CALENDAR"
-                                                                     : "WEATHER";
+        name = n.nx_kind == NX_TIMER || n.nx_kind == NX_ALARM                   ? "CLOCK"
+               : SB_IL && (n.nx_kind == NX_CANDLES || n.nx_kind == NX_HAVDALAH) ? "HEBREW CALENDAR"
+                                                                                : "WEATHER";
         break;
     case SL_BATTERY:
         name = "SETUP";

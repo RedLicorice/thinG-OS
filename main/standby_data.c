@@ -79,18 +79,14 @@ const char *sb_accent_name(int i)
 }
 const char *sb_slot_name(int kind)
 {
-    static const char *const N[SL_KINDS] = {"WEATHER", "HEBREW DATE", "NOTICES", "NEXT",
-                                            "BATTERY", "STOCKS",      "FRIENDS", "EMPTY"};
+    static const char *const N[SL_KINDS] = {
+            "WEATHER", SB_IL ? "HEBREW DATE" : "", "NOTICES", "NEXT", "BATTERY", "STOCKS", "FRIENDS", "EMPTY"};
     return N[(unsigned)kind % SL_KINDS];
 }
 const char *sb_face_name(int face)
 {
     static const char *const N[SB_FACES] = {"LIVE SKY", "GLANCE", "NIGHT"};
     return N[(unsigned)face % SB_FACES];
-}
-bool sb_he(void)
-{
-    return settings_lang_all() == 1;
 }
 
 // ================================================================ the weather codes (WMO)
@@ -193,6 +189,7 @@ static int city_of_hash(uint32_t h)
     }
     return -1;
 }
+#if SB_IL
 // the Shabbat rules of a place: the nearest city of the list (within about 30 km), else by the place
 static void place_rules(sb_place_t *p)
 {
@@ -213,6 +210,7 @@ static void place_rules(sb_place_t *p)
     p->israel = p->lat > 29.4f && p->lat < 33.4f && p->lon > 34.2f && p->lon < 35.9f;
     p->cmin = p->israel ? 20 : 18;
 }
+#endif
 static bool place_weather(sb_place_t *p)
 {
     FILE *f = fopen("/data/weather/places.txt", "r");
@@ -255,7 +253,7 @@ static void place_update(int64_t now_ms)
     sb_place_t p;
     memset(&p, 0, sizeof p);
     if (!place_weather(&p)) {
-        int c = city_of_hash(store_get("hebcal_city", 0));
+        int c = SB_IL ? city_of_hash(store_get("hebcal_city", 0)) : -1;
         if (c < 0) {
             c = city_of_hash(store_get("ck_home", 0));
         }
@@ -273,6 +271,7 @@ static void place_update(int64_t now_ms)
             p = s_ip;
         }
     }
+#if SB_IL
     if (p.ok) {
         place_rules(&p);
         const int hc = city_of_hash(store_get("hebcal_city", 0));
@@ -281,6 +280,7 @@ static void place_update(int64_t now_ms)
             p.cmin = HC_CITIES[hc].cmin;
         }
     }
+#endif
     s_place = p;
 }
 const sb_place_t *sb_place(void)
@@ -548,7 +548,9 @@ static void day_cache(int64_t f, int64_t utc)
     for (int k = 0; k < 3; k++) {
         const int om = off_at(utc + k * 86400) / 60;
         hc_zmanim(f + k, s_place.lat, s_place.lon, om, &s_dc.z[k]);
+#if SB_IL
         hc_day_times(f + k, s_place.israel, &s_dc.z[k], s_place.cmin, &s_dc.d[k]);
+#endif
     }
 }
 // the unix time of the minute m after the local 00:00 of the day k (0 = today)
@@ -557,6 +559,7 @@ static int64_t at_min(int64_t day0_utc, int k, float m)
     return day0_utc + (int64_t)k * 86400 + (int64_t)lroundf(m * 60.0f);
 }
 
+#if SB_IL
 // the Shabbat / holiday item: CANDLES from the noon of the day before, HAVDALAH in the holy time
 static void next_shabbat(sb_now_t *o, int64_t f, int64_t day0, int mins)
 {
@@ -592,6 +595,7 @@ static void next_shabbat(sb_now_t *o, int64_t f, int64_t day0, int mins)
         o->shab_at = at_min(day0, k, z.t[HZ_SUNSET] - s_place.cmin);
     }
 }
+#endif
 
 // the NEXT item: a running timer > an alarm in the next 12 h > the candles / havdalah (Friday noon to the end of
 // Shabbat, or the eve of a holiday) > the next sunrise or sunset (the item is never empty when the place is known)
@@ -672,6 +676,7 @@ void sb_now(sb_now_t *o)
     } else {
         o->elev = 60.0f * sinf(((float)mins / 1440.0f - 0.25f) * 6.2831853f) - 5.0f;  // (no place: by the clock)
     }
+#if SB_IL
     // the Hebrew day starts at the sunset
     const bool after = s_place.ok && s_dc.z[0].t[HZ_SUNSET] >= 0 && mins >= s_dc.z[0].t[HZ_SUNSET];
     hc_heb(f + (after ? 1 : 0), &o->hy, &o->hm, &o->hd);
@@ -679,18 +684,26 @@ void sb_now(sb_now_t *o)
     if (s_place.ok) {
         next_shabbat(o, f, day0, mins);
     }
+#endif
     next_item(o, f, day0, mins);
 }
 
 int sb_data_log(char *b, int n)
 {
     const int64_t now = (int64_t)time(NULL);
+#if SB_IL
     return snprintf(b, n, "place %s (%.3f, %.3f, %s, candles %d min); weather %s, %.1f C, code %d, %d s old, state %d",
                     s_place.ok ? s_place.name : "none", (double)s_place.lat, (double)s_place.lon,
                     s_place.israel ? "Israel" : "abroad", s_place.cmin, s_wx.at ? "yes" : "none", (double)s_wx.t,
                     s_wx.code, s_wx.at ? (int)(now - s_wx.at) : -1, s_state);
+#else
+    return snprintf(b, n, "place %s (%.3f, %.3f); weather %s, %.1f C, code %d, %d s old, state %d",
+                    s_place.ok ? s_place.name : "none", (double)s_place.lat, (double)s_place.lon,
+                    s_wx.at ? "yes" : "none", (double)s_wx.t, s_wx.code, s_wx.at ? (int)(now - s_wx.at) : -1, s_state);
+#endif
 }
 
+#if SB_IL
 // the Hebrew date as text: "כ״ב בחשוון" (+ the year: "תשפ״ז")
 void sb_hdate(const sb_now_t *n, char *o, int max, bool year)
 {
@@ -706,3 +719,4 @@ void sb_hdate(const sb_now_t *n, char *o, int max, bool year)
         snprintf(o, max, "%s ב%s", d, m);
     }
 }
+#endif

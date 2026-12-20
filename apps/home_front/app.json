@@ -16,6 +16,14 @@
   "sym": "watch_homefront",
   "every": 60
  },
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "store": {
   "en": "The alerts of Pikud HaOref for the places that you choose (1,492 places): a red screen with the time to the protected space and a siren, also in another app or with the screen off. Needs WiFi. A help only: keep the official app. English and Hebrew.",
   "he": "ההתרעות של פיקוד העורף למקומות שתבחרו (1,492 מקומות): מסך אדום עם הזמן למרחב המוגן וצופר, גם באפליקציה אחרת או כשהמסך כבוי. דורש WIFI. עזר בלבד: השאירו את היישומון הרשמי. אנגלית ועברית."

@@ -53,5 +53,9 @@ static const city_t CITIES[] = {
         {{"UTC", "UTC"}, "UTC0"},
         {{"VANCOUVER", "ונקובר"}, "PST8PDT,M3.2.0,M11.1.0"},
 };
-#define NCITY             ((int)(sizeof CITIES / sizeof CITIES[0]))
+#define NCITY ((int)(sizeof CITIES / sizeof CITIES[0]))
+#ifdef CONFIG_TFN_REGION_IL
 #define CITY_HOME_DEFAULT 41  // TEL AVIV
+#else
+#define CITY_HOME_DEFAULT 44  // UTC (a board with no CONFIG_TFN_REGION_IL: the default zone of main/alarm.c)
+#endif

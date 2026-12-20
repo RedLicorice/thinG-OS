@@ -154,7 +154,8 @@ static int icon_of(int code, bool day)
 }
 static const char *next_name(int kind, bool he)
 {
-    static const char *const EN[] = {"", "Timer", "Alarm", "Candles", "Havdalah", "Sunrise", "Sunset"};
+    static const char *const EN[] = {"",        "Timer", "Alarm", SB_IL ? "Candles" : "", SB_IL ? "Havdalah" : "",
+                                     "Sunrise", "Sunset"};
     static const char *const HE[] = {"", "טיימר", "השכמה", "הדלקת נרות", "הבדלה", "זריחה", "שקיעה"};
     return (he ? HE : EN)[(unsigned)kind <= NX_SUNSET ? kind : 0];
 }
@@ -193,7 +194,6 @@ static const char *day_word(const sb_now_t *n, int64_t at, bool he)
 static void texts(const sb_now_t *n, txt_t *t)
 {
     static const char *const DAY[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-    static const char *const DHE[7] = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
     static const char *const MON[12] = {"January", "February", "March",     "April",   "May",      "June",
                                         "July",    "August",   "September", "October", "November", "December"};
     const bool he = sb_he();
@@ -206,7 +206,9 @@ static void texts(const sb_now_t *n, txt_t *t)
         const int wd = (n->tm.wd + 7) % 7;
         snprintf(t->day_en, sizeof t->day_en, "%s", DAY[wd]);
         snprintf(t->dm_en, sizeof t->dm_en, "%d %s", n->tm.d, MON[(n->tm.mo + 11) % 12]);
+#if SB_IL
         if (he) {  // (the Hebrew day and date: only when the language is Hebrew)
+            static const char *const DHE[7] = {"ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"};
             snprintf(t->day_he, sizeof t->day_he, wd == 6 ? "%s" : "יום %s", DHE[wd]);
             sb_hdate(n, t->hd_he, sizeof t->hd_he, false);
             char y[48];
@@ -214,6 +216,7 @@ static void texts(const sb_now_t *n, txt_t *t)
             snprintf(t->hy, sizeof t->hy, "%s", y + strlen(t->hd_he) + (y[strlen(t->hd_he)] ? 1 : 0));
             snprintf(t->hline, sizeof t->hline, "%s, %s", t->day_he, t->hd_he);
         }
+#endif
     } else {
         snprintf(t->hm, sizeof t->hm, "--:--");
         snprintf(t->hh, sizeof t->hh, "--");
@@ -306,6 +309,7 @@ static void tile_weather(const sb_now_t *n, const txt_t *x, tile_t *t, bool he)
         snprintf(t->s2, sizeof t->s2, "Open-Meteo.com");
     }
 }
+#if SB_IL
 static void tile_hebrew(const sb_now_t *n, const txt_t *x, tile_t *t, bool he)
 {
     snprintf(t->label, sizeof t->label, "%s", he ? "תאריך עברי" : "HEBREW DATE");
@@ -319,6 +323,7 @@ static void tile_hebrew(const sb_now_t *n, const txt_t *x, tile_t *t, bool he)
     }
     snprintf(t->s2, sizeof t->s2, "%s", x->hy);
 }
+#endif
 static void tile_notices(tile_t *t, bool he)
 {
     snprintf(t->label, sizeof t->label, "%s", he ? "התראות חדשות" : "NEW NOTICES");
@@ -417,15 +422,17 @@ static void tile_fill(int kind, const sb_now_t *n, const txt_t *x, tile_t *t)
     const bool he = sb_he();
     memset(t, 0, sizeof *t);
     if (kind == SL_HEBREW && !he) {
-        kind = SL_BATTERY;  // (the Hebrew date only in Hebrew)
+        kind = SL_BATTERY;  // (the Hebrew date only in Hebrew; with no SB_IL never)
     }
     switch (kind) {
     case SL_WEATHER:
         tile_weather(n, x, t, he);
         break;
+#if SB_IL
     case SL_HEBREW:
         tile_hebrew(n, x, t, he);
         break;
+#endif
     case SL_NOTICES:
         tile_notices(t, he);
         break;

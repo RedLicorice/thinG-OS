@@ -1954,10 +1954,10 @@ static void draw_info(void)
         char b[64];
         if (C.mode == MODE_CPU) {
             snprintf(b, sizeof b, "%s  -  %s", LV[C.level][s_lang],
-                     ck_israeli ? T("ISRAELI RULES", "חוקי דמקה") : T("ENGLISH RULES", "חוקים אנגליים"));
+                     ck_israeli ? T("FLYING KINGS", "חוקי דמקה") : T("ENGLISH RULES", "חוקים אנגליים"));
         } else {
             snprintf(b, sizeof b, "%s",
-                     ck_israeli ? T("ISRAELI RULES", "חוקי דמקה") : T("ENGLISH RULES", "חוקים אנגליים"));
+                     ck_israeli ? T("FLYING KINGS", "חוקי דמקה") : T("ENGLISH RULES", "חוקים אנגליים"));
         }
         ui_text_c(&KF_LABEL, cx, 200, b, rgb(170, 180, 200));
     }
@@ -2739,7 +2739,7 @@ enum {
     PI_UNDO
 };
 static const char *const LV_V[] = {"EASY", "קל", "MEDIUM", "בינוני", "HARD", "קשה"};
-static const char *const RULES_V[] = {"ISRAELI", "ישראליים", "ENGLISH", "אנגליים"};
+static const char *const RULES_V[] = {"FLYING", "ישראליים", "ENGLISH", "אנגליים"};
 static const char *const SIDE_V[] = {"LIGHT", "לבנים", "RED", "אדומים"};
 static const char *const LANG_V[] = {"ENGLISH", "אנגלית", "HEBREW", "עברית"};
 static const char *const ONOFF_V[] = {"ON", "פועל", "OFF", "כבוי"};

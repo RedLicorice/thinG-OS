@@ -122,7 +122,8 @@ static void list_to_top(void)
     ks_jump(&s_lks, 0);
     s_lscroll = 0;
 }
-static int s_lhot = -1, s_add_tab;  // the add screen: 0 Israel, 1 the world, 2 the search results
+static int s_lhot = -1, s_add_tab;  // the add screen: 0 Israel, 1 the world, 2 the search results (no WX_IL: 1 or 2)
+static void add_open(void);
 static int64_t s_hold_t;
 static int s_hold_row = -1;
 static char s_kbuf[48];
@@ -392,12 +393,19 @@ static void rq_take(void)
                 }
             }
         } else if (!s_npl) {
+#if WX_IL
             // no place and no answer: Tel Aviv, until the next try
             int i = place_add(s_he ? PRESETS[0].he : PRESETS[0].en, s_he ? T_ISRAEL[1] : T_ISRAEL[0], PRESETS[0].lat,
                               PRESETS[0].lon, false);
             if (i >= 0) {
                 go_place(i, 0);
             }
+#else
+            // no place and no answer: the add screen (the search and the WORLD list); a later answer adds MY PLACE
+            if (s_sc == SC_PLACE) {
+                add_open();
+            }
+#endif
         }
     } else if (what == RQ_SEARCH) {
         s_searching = false;
@@ -602,7 +610,7 @@ static int list_row_h(void)
 }
 static int list_top(void)
 {
-    return s_sc == SC_ADD ? LIST_Y + 50 : LIST_Y;
+    return s_sc == SC_ADD && WX_IL ? LIST_Y + 50 : LIST_Y;  // (the add screen: under its tabs)
 }
 static int list_bottom(void)
 {
@@ -631,18 +639,31 @@ static int add_preset(int r)
     return -1;
 }
 
-// the search: the keyboard of the system (it needs the landscape frame)
+// the add screen: the search row and the list of the first tab
+static void add_open(void)
+{
+    s_sc = SC_ADD;
+    s_add_tab = WX_IL ? 0 : 1;
+    list_to_top();
+}
+
+// the search: the keyboard of the system (it needs the landscape frame; a round frame keeps its own: the keyboard has
+// a round form, main/kbd.c)
 static void search_open(void)
 {
     s_sc = SC_KBD;
     s_kbuf[0] = 0;
-    gfx_set_orient(imu_upright(true, ORIENT_LAND_A, 0.5f));
+    if (!s_rnd) {
+        gfx_set_orient(imu_upright(true, ORIENT_LAND_A, 0.5f));
+    }
     kbd_open(TX(T_TYPE), s_kbuf, 40, false);
     kbd_set_ok_question(NULL);
 }
 static void search_done(bool ok)
 {
-    gfx_set_orient(imu_upright(false, ORIENT_PORTRAIT, 0.5f));
+    if (!s_rnd) {
+        gfx_set_orient(imu_upright(false, ORIENT_PORTRAIT, 0.5f));
+    }
     tfd_screen();
     s_sc = SC_ADD;
     if (!ok || !s_kbuf[0]) {
@@ -671,7 +692,9 @@ static void list_tap(int x, int y)
 {
     if (back_hit(x, y)) {
         sfx_play(SFX_BACK);
-        if (s_sc == SC_ADD) {
+        if (!WX_IL && s_sc == SC_ADD && s_add_tab == 2) {
+            s_add_tab = 1;  // (the search results: back to the WORLD list, the screen with no tabs)
+        } else if (s_sc == SC_ADD) {
             s_sc = s_npl ? SC_PLACES : SC_PLACE;
         } else {
             s_sc = SC_PLACE;
@@ -682,12 +705,10 @@ static void list_tap(int x, int y)
     const bool add_y = s_rnd ? y >= list_bottom() && y < H - H * 40 / 466 : y >= H - 62 && y < H - 6;
     if (s_sc == SC_PLACES && add_y) {  // + ADD A PLACE
         sfx_play(SFX_CLICK);
-        s_sc = SC_ADD;
-        s_add_tab = 0;
-        list_to_top();
+        add_open();
         return;
     }
-    if (s_sc == SC_ADD && y >= LIST_Y + 4 && y < LIST_Y + 44) {  // the tabs
+    if (WX_IL && s_sc == SC_ADD && y >= LIST_Y + 4 && y < LIST_Y + 44) {  // the tabs
         int tab = (x < W / 2) != (s_he != 0) ? 0 : 1;
         if (tab != s_add_tab) {
             s_add_tab = tab;
@@ -726,9 +747,12 @@ static void list_tap(int x, int y)
     if (p < 0) {
         return;
     }
-    int i = place_add(s_he ? PRESETS[p].he : PRESETS[p].en,
-                      s_he ? (PRESETS[p].il ? T_ISRAEL[1] : "") : (PRESETS[p].il ? T_ISRAEL[0] : ""), PRESETS[p].lat,
-                      PRESETS[p].lon, false);
+#if WX_IL
+    const char *sub = PRESETS[p].il ? TX(T_ISRAEL) : "";
+#else
+    const char *sub = "";
+#endif
+    int i = place_add(s_he ? PRESETS[p].he : PRESETS[p].en, sub, PRESETS[p].lat, PRESETS[p].lon, false);
     if (i >= 0) {
         go_place(i, 0);
         s_sc = SC_PLACE;

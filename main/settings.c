@@ -190,6 +190,11 @@ static bool lang_key(const char *key)
 }
 uint32_t store_get(const char *key, uint32_t def)
 {
+#ifndef CONFIG_TFN_REGION_IL
+    if (lang_key(key)) {
+        return 0;  // (English only: no app can show its Hebrew text)
+    }
+#endif
     spill_lock();
     spill_load();
     const int si = s_spill ? spill_find(key) : -1;
@@ -224,10 +229,18 @@ bool settings_screen_key(void)
 
 int settings_lang_all(void)
 {
+#ifndef CONFIG_TFN_REGION_IL
+    return 0;
+#else
     return s_lang_all == 0xFF ? -1 : s_lang_all;
+#endif
 }
 void settings_lang_all_set(int lang)
 {
+#ifndef CONFIG_TFN_REGION_IL
+    (void)lang;
+    return;  // (English only)
+#endif
     s_lang_all = (uint8_t)(lang ? 1 : 0);
     store_set("lang_all", s_lang_all);
     // the language keys of the apps go (the names first: an erase while the iterator runs is not safe)

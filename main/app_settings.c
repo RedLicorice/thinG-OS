@@ -131,8 +131,10 @@ static int ctrl_right(int r)
     case R_FROT:
         return CTRL_FROT;
 #endif
+#ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         return CTRL_LANG;
+#endif
 #if CONFIG_TFN_THEMES
     case R_THEME:
         return CTRL_THEME;

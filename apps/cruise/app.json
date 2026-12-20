@@ -12,6 +12,14 @@
   "sunset_music.c",
   "sv_music.c"
  ],
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "idf": "all",
  "store": {
   "en": "A pixel-art bike ride along the Tel Aviv promenade through one sunset. There are no coins, no timer and no score. Turn the board like a steering wheel. Tilt to change speed, and tap to ring the bell. Stop for 11 short missions. With music.",

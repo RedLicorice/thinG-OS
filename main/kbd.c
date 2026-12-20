@@ -165,6 +165,13 @@ static const char *const HEB[4][10] = {
         {",", ".", "-", "\"", "?", "\x04", "\x04", "\x04", "\x04", "\x03"},
 };
 static bool s_heb_ok;  // kbd_set_hebrew(): the Hebrew set is on the SYM key
+// the Hebrew set is in the build (with no CONFIG_TFN_REGION_IL: kbd_set_hebrew() does nothing, and the compiler drops
+// the set)
+#ifdef CONFIG_TFN_REGION_IL
+#define KB_HEB 1
+#else
+#define KB_HEB 0
+#endif
 
 static const char *s_title;
 static char *s_buf;
@@ -202,8 +209,8 @@ void kbd_open(const char *title, char *buf, int max, bool secret)
 
 void kbd_set_hebrew(bool on)
 {
-    s_heb_ok = on;
-    if (on) {
+    s_heb_ok = KB_HEB && on;
+    if (s_heb_ok) {
         s_mode = M_HEB;  // (a Hebrew search starts with the Hebrew letters)
     }
 }
@@ -212,7 +219,7 @@ void kbd_set_hebrew(bool on)
 static const char *key_str(int r, int c)
 {
     static char one[2];
-    if (s_mode == M_HEB) {
+    if (KB_HEB && s_mode == M_HEB) {
         return HEB[r][c];
     }
     one[0] = ROWS[s_mode][r][c];
@@ -649,7 +656,7 @@ static void press_key(int r, int c)
         s_mode = s_mode == M_LOWER ? M_UPPER : (s_mode == M_UPPER ? M_LOWER : (s_mode == M_SYM1 ? M_SYM2 : M_SYM1));
         break;
     case K_SYM:
-        if (s_heb_ok) {
+        if (KB_HEB && s_heb_ok) {
             s_mode = s_mode == M_HEB ? M_SYM1 : (s_mode == M_SYM1 || s_mode == M_SYM2) ? M_LOWER : M_HEB;
         } else {
             s_mode = (s_mode == M_SYM1 || s_mode == M_SYM2) ? M_LOWER : M_SYM1;
@@ -741,7 +748,7 @@ static void key_label(char k, char *lab, int n)
         snprintf(lab, n, "DEL");
         break;
     case K_SYM:
-        if (s_heb_ok) {
+        if (KB_HEB && s_heb_ok) {
             snprintf(lab, n, "%s", s_mode == M_HEB ? "#+=" : s_mode >= M_SYM1 ? "abc" : "עב");
         } else {
             snprintf(lab, n, "%s", s_mode >= M_SYM1 ? "abc" : "#+=");

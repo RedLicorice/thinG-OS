@@ -13,6 +13,14 @@
   "../cruise/sunset_music.c",
   "../cruise/sv_music.c"
  ],
+ "kinds": [
+  "lcd349",
+  "cores3",
+  "am18",
+  "watcher",
+  "tab5",
+  "crow7"
+ ],
  "idf": "all",
  "store": {
   "en": "A time-loop quest on the Tel Aviv promenade. ADAM wants to propose to NOA at the green flash. Each evening something goes wrong, and the sunset starts again. You and your dog PITA remember. Tap to walk, talk and give things. English and Hebrew.",

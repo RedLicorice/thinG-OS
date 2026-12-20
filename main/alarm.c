@@ -34,7 +34,11 @@ static const char *TAG = "alarm";
 static SemaphoreHandle_t s_lock;
 static alarm_t s_al[ALARM_MAX];
 static int s_n;
+#ifdef CONFIG_TFN_REGION_IL
 static char s_tz[64] = "IST-2IDT,M3.4.4/26,M10.5.0";  // (the default zone: Israel)
+#else
+static char s_tz[64] = "UTC0";  // (the default zone of a board with no zone saved)
+#endif
 static tz_rule_t s_z;
 static int64_t s_snooze[ALARM_MAX];  // epoch s of a snooze ring (0 = none)
 static int32_t s_fired[ALARM_MAX];   // the local minute (since 1970) of the last ring: one ring a minute
