@@ -37,6 +37,11 @@ bool tfa_read_entry(const char *dir, int place, tfn_entry_t *e)
     bool unknown = false;
     tfa_mval(t, "perms", pl, sizeof pl);
     e->perms = tfn_perms_parse(pl, &unknown);
+#if CONFIG_TFN_APP_GATT
+    char gv[128];  // (the own Bluetooth service of the app: app_gatt.h)
+    tfa_mval(t, "gatt", gv, sizeof gv);
+    e->gatt = gv[0] ? app_gatt_parse(gv, e->gatt_uuid) : 0;
+#endif
     e->bytes = (uint32_t)tfa_mnum(t, "bytes");
     e->ram = (uint32_t)tfa_mnum(t, "ram");
     e->place = (uint8_t)place;

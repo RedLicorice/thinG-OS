@@ -281,6 +281,7 @@ void tfn_left(const app_t *a)
         audio_tune_stop();  // (a tune or TIA steps of the app point into its data)
         audio_tia_off();
         audio_tick_end(TICK_END_MS);  // (a last tick of the app is in its code: it runs or goes before the unload)
+        app_gatt_left(e->id);         // (the same for a write of its phone: tfn/gatt.h)
         // (a task of the app that still runs needs its code: the app stays in memory, freed at a later load)
         char id[24];
         snprintf(id, sizeof id, "%s", e->id);

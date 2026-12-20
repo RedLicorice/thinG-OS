@@ -26,6 +26,7 @@ runs `python sdk/tools/app_json.py --check`: each `apps/<app>/app.json` must agr
 | `link` | list of text | no | Prebuilt libraries (`.a`) that the app file links, relative to the folder. A library is for one CPU (Xtensa: all kinds but `tab5`; RISC-V: `tab5`). |
 | `watch` | object | no | A background check (`watch.elf`, [notify.md](notify.md)): `srcs` (a list), `sym` (the `watch_t`), `every` (the minutes between two checks, 15 by default). |
 | `new` | true/false | no | The menu puts the app first, with its NEW pill. |
+| `gatt` | object | no | The own Bluetooth LE service of the app, for a phone app ([api.md](api.md), `tfn/gatt.h`; the boards with `CONFIG_TFN_APP_GATT`: `am175`): `{"service": "<uuid128>", "rx": "<uuid128>", "tx": "<uuid128>", "open": true}`. `rx`: the phone writes (write and write without response); `tx`: the board notifies. `open` true: no encryption, and the board never asks the phone for a bond; false: the phone must pair first ("just works"). The tool writes `gatt=` into the manifest and adds the class `ble.gatt`. |
 | `form`, `form_help`, `oauth` | text | no | The account form of the app on the board page (as in `main/apps.json`). |
 | `class` | text | no | `"b"` for a class B game (the manager does not install it by itself). |
 | `kinds` | list of text | no | The board kinds of the app: `lcd349`, `cores3`, `am18`, `watcher`, `tab5`, `am175`. When you do not give it: all kinds of the SDK package. `--kinds` replaces it. |

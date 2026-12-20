@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 37: 1558 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 38: 1565 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -25,6 +25,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Music engine](#music-engine) (`music.h`, `midi_bg.h`, `midifile.h`, `drumkit.h`, `instr.h`)
 - [MIDI ports](#midi-ports) (`usb_midi.h`, `ble_midi.h`)
 - [Bluetooth gamepad](#bluetooth-gamepad) (`bt_pad.h`, `pad_config.h`)
+- [Bluetooth service of an app](#bluetooth-service-of-an-app) (`gatt.h`)
 - [Network and radio](#network-and-radio) (`wifi.h`, `link.h`, `friends.h`, `net2.h`, `duo.h`, `duel.h`, `ha.h`, `lan.h`, `walkie.h`)
 - [Drawing modules](#drawing-modules) (`qr.h`)
 - [Network and data modules](#network-and-data-modules) (`tfnet.h`)
@@ -2089,6 +2090,66 @@ int64_t pad_log_until(void);
 ```
 
 (The comment of the declarations above applies.)
+
+## Bluetooth service of an app
+
+### `gatt.h`
+
+#### `tfn_gatt_on_write` *(only: am175)*
+
+```c
+bool tfn_gatt_on_write(void (*cb)(const uint8_t *d, int n));
+```
+
+The writes of the phone to rx: cb(data, n) runs on the task of the Bluetooth host for each write (n: 1 .. 512). Copy the data and return quickly (no wait, no draw). NULL: no more calls. false: no service for this app.
+
+#### `tfn_gatt_notify` *(only: am175)*
+
+```c
+int tfn_gatt_notify(const uint8_t *d, int n);
+```
+
+Send n bytes to the phone (a notification of tx): 0 = sent to the radio, < 0 = TFN_GATT_E_*.
+
+#### `tfn_gatt_connected` *(only: am175)*
+
+```c
+bool tfn_gatt_connected(void);
+```
+
+A central uses the service (it subscribed to tx, or wrote to rx), and is still connected.
+
+#### `tfn_gatt_mtu` *(only: am175)*
+
+```c
+int tfn_gatt_mtu(void);
+```
+
+The ATT MTU of that link (a notification has at most MTU - 3 bytes); 0 = no central.
+
+#### `tfn_gatt_rssi` *(only: am175)*
+
+```c
+int8_t tfn_gatt_rssi(void);
+```
+
+The signal of that central in dBm; 127 = no central (or not known).
+
+#### `tfn_gatt_adv_data` *(only: am175)*
+
+```c
+void tfn_gatt_adv_data(const uint8_t *d, int n);
+```
+
+The manufacturer data of the advertising (company 0xFFFF): up to 10 bytes (more are cut; n 0 = none). It stays until the next call or the restart of the board, also after the app closes.
+
+#### `tfn_gatt_busy` *(only: am175)*
+
+```c
+const char *tfn_gatt_busy(void);
+```
+
+NULL, or why a central cannot connect now: "max connections" (all the links of the board are in use), "radio busy" (an app has the radio as a gamepad), "bluetooth off" (the stack did not start), "no service" (not the open app).
 
 ## Network and radio
 

@@ -29,6 +29,7 @@ typedef struct {
     char peer[32];        // the name of the iPhone ("" = not known)
     char name[32];        // the name of the board in the list of the iPhone
     bool paired;          // the board keeps a bond with an iPhone
+    bool pairing;         // the pairing window is open: a new iPhone can pair now (ios_link.c THE CENTRALS)
     bool ancs, ams, cts;  // the services that the phone gave
     uint32_t notices;     // the notices that came since the start
 } ios_status_t;

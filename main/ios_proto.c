@@ -330,3 +330,38 @@ bool ancs_date_parse(const char *s, cts_time_t *t)
     }
     return cts_parse(b, sizeof b, t);  // (the same checks of the fields)
 }
+
+// ---------------------------------------------------------------- the pairing
+const char *ble_enc_error_text(int status)
+{
+    // (the values of NimBLE: BLE_HS_ETIMEOUT, BLE_HS_ERR_HCI_BASE, BLE_HS_ERR_SM_US_BASE, BLE_HS_ERR_SM_PEER_BASE)
+    static const char *const SMP[] = {"?",
+                                      "passkey entry failed",
+                                      "OOB not available",
+                                      "authentication requirements",
+                                      "confirm value failed",
+                                      "pairing not supported",
+                                      "encryption key size",
+                                      "command not supported",
+                                      "unspecified reason",
+                                      "repeated attempts",
+                                      "invalid parameters",
+                                      "DHKey check failed",
+                                      "numeric comparison failed"};
+    const int base = status & ~0xFF, code = status & 0xFF;
+    if (status == 13) {
+        return "SMP timeout: no pairing within 30 s";
+    }
+    if (base == 0x200) {
+        return code == 0x06   ? "PIN or key missing: the phone forgot the bond"
+               : code == 0x05 ? "authentication failure"
+               : code == 0x3D ? "MIC failure: the keys do not match"
+               : code == 0x08 ? "the link timed out"
+                              : "HCI error";
+    }
+    if (base == 0x300 || base == 0x400) {
+        // (the reason of the side that stopped the pairing: 0x3.. the board, 0x4.. the phone)
+        return code < (int)(sizeof SMP / sizeof SMP[0]) ? SMP[code] : "an SMP reason";
+    }
+    return "unknown";
+}

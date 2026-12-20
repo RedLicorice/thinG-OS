@@ -1,0 +1,20 @@
+{
+ "tfn_app": 1,
+ "name": "GATT ECHO",
+ "sym": "app_gattecho",
+ "group": "UTIL",
+ "version": "1.0.0",
+ "srcs": [
+  "app_gattecho.c"
+ ],
+ "kinds": [
+  "am175"
+ ],
+ "gatt": {
+  "service": "74666e2d-6761-7474-0000-6563686f0010",
+  "rx": "74666e2d-6761-7474-0000-6563686f0011",
+  "tx": "74666e2d-6761-7474-0000-6563686f0012",
+  "open": true
+ },
+ "about": "The test of the own Bluetooth service of an app (tfn/gatt.h): sdk/examples/gattecho/gatt_test.py is the phone"
+}

@@ -464,7 +464,7 @@ def main():
         rev = tfn_pkg.abi_check(abi, und, kind, disabled, a, pid, req, os.path.relpath(req, ROOT), args.noabi)
         # the permission classes of its names
         need = policy_need(abi, args.policy)
-        perms = sorted(set(need[n] for n in und if n in need) | ({'background'} if wa else set()))
+        perms = tfn_pkg.app_perms(need, und, a)
         # (an app out of main/: its own icon tool, linked with the library of sdk/tools/host/build.sh)
         fl, nfr, ncol = icon_and_flags(kind, a['name'], work, ext_iconshot(kind, a, srcs[0]) if ext else tool)
         ib = open(os.path.join(work, 'icon.bin'), 'rb').read()

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "sdkconfig.h"
 #include "app.h"
 
 // the most installed apps (about 22 bytes of internal RAM for each place: the menu tables)
@@ -62,7 +63,11 @@ typedef struct {
     uint8_t is_new;      // the manifest has new=1 ("new" in main/apps.json): first in the menu, the NEW pill
     uint8_t pub_st;      // the signature that passed: TFN_PUB_OK_BUILTIN .. TFN_PUB_NOT_REVIEWED (tfn_pub.h)
     char pub[16];        // the name of the added key that passed ("" = a built-in key, or none)
-    app_t stub;          // the menu item: the name, the flags, the icon (tfn_resolve gives the real app)
+#if CONFIG_TFN_APP_GATT
+    uint8_t gatt;              // the manifest has gatt= (app_gatt.h): 1 = an encrypted link, 2 = open; 0 = none
+    uint8_t gatt_uuid[3][16];  // its service, rx and tx (NimBLE order)
+#endif
+    app_t stub;  // the menu item: the name, the flags, the icon (tfn_resolve gives the real app)
 } tfn_entry_t;
 
 // main.c, at start: the safe mode (the BOOT key held), the crash guard, the list of the installed apps.

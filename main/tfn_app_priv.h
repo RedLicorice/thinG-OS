@@ -38,6 +38,7 @@
 #include "settings.h"
 #include "storage.h"
 #include "tfn_app.h"
+#include "app_gatt.h"
 #include "evlog.h"
 #include "device_guard.h"
 #include "watch.h"

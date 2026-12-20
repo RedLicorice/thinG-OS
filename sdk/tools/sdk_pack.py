@@ -309,7 +309,8 @@ def private_scan(pkg, roots):
     """Stop when a text file of the package has a path of the build PC, a private address or a private name. The
     private names (tests/secrets/private_names.txt) apply to all lines of a document and to the comments of a C file
     (as tests/style/check_comments.py: a number in the code is not a name)."""
-    pats = [re.compile(re.escape(norm(r)), re.I) for r in roots] + [
+    # (a root is a whole path: the build folder /work of the container is not ".github/workflows")
+    pats = [re.compile(re.escape(norm(r)) + r'(?![\w.-])', re.I) for r in roots] + [
         re.compile(r'[A-Za-z]:[\\/]Users[\\/]', re.I), re.compile(r'Dropbox', re.I),
         re.compile(r'\b(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')]
     names = None
