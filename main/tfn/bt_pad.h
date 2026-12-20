@@ -7,9 +7,10 @@
 // Linux see a standard game controller: 16 buttons, a hat switch (8 directions) and
 // 4 axes (X, Y = the left stick, Z, Rz = the right stick). The same device is also a
 // keyboard (with its LEDs), the media keys and a mouse with a wheel (BT KEYS).
-// The BLE stack starts at bt_pad_start(). It stops about 2 s after the app that started it closes (the
-// stack keeps about 42 KB of internal RAM, and with it on, the SD card reads and the WiFi can fail). A paired computer
-// reconnects when the app opens again. Pairing: "just works", bonds are kept in NVS.
+// The gamepad starts at bt_pad_start() (the BLE stack starts with it, or starts again with the services of the gamepad
+// in its table). It stops about 2 s after the app that started it closes; the stack stops too when nothing else uses
+// it (it keeps about 35-42 KB of internal RAM, and with it on, the SD card reads and the WiFi can fail). A paired
+// computer reconnects when the app opens again. Pairing: "just works", bonds are kept in NVS.
 
 typedef enum {
     PAD_OFF,          // not started

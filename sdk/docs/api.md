@@ -3155,7 +3155,7 @@ int clock_source(void);
 bool ble_scan_start(const char *name_prefix);
 ```
 
-Start the scan. name_prefix: keep only the devices with a name that starts with it (NULL or "": all). The list starts empty. false = no Bluetooth on this board, the radio is busy (the gamepad) or too little internal RAM.
+Start the scan. name_prefix: keep only the devices with a name that starts with it (NULL or "": all). The list starts empty. false = no Bluetooth on this board, or too little internal RAM for the start of the stack.
 
 #### `ble_scan_stop`
 
@@ -3163,7 +3163,7 @@ Start the scan. name_prefix: keep only the devices with a name that starts with 
 void ble_scan_stop(void);
 ```
 
-Stop the scan and the BLE stack (its internal RAM comes back).
+Stop the scan (and the BLE stack when nothing else uses it: its internal RAM comes back).
 
 #### `ble_scan_on`
 

@@ -1,6 +1,6 @@
 // The board as a Bluetooth LE gamepad, keyboard, media keys and mouse (see bt_pad.h). The HID part comes from the
-// ESP-IDF esp_hid component (NimBLE host); this file starts the stack, advertises,
-// keeps the connection state and sends the reports. The same stack also holds the
+// ESP-IDF esp_hid component (NimBLE host); this file adds its services to the stack (a user of ble_core.c),
+// advertises, keeps the connection state and sends the reports. The same table also holds the
 // BLE-MIDI service (ble_midi.c): the MIDI app switches the advertising to MIDI.
 
 #include "sdkconfig.h"
@@ -93,12 +93,8 @@ const char *bt_pad_midi_name(void)
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "esp_bt.h"
-#include "esp_heap_caps.h"
 #include "esp_hidd.h"
 #include "esp_hid_common.h"
-#include "nimble/nimble_port.h"
-#include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
 #include "host/ble_gap.h"
 #include "host/ble_store.h"
@@ -111,17 +107,17 @@ const char *bt_pad_midi_name(void)
 #include "ble_midi.h"
 #include "app.h"         // (app_current: the app that owns the stack)
 #include "pad_config.h"  // (pad_config_keep_bt_name: the saved name)
-#include "ble_scan.h"    // (ble_scan_on: the scan has the radio)
+#include "ble_core.h"    // (the stack: the gamepad is one of its users)
 
 static const char *TAG = "pad";
 
-#define PAD_NAME      "TFN PAD"
-#define REPORT_ID     1  // the gamepad
-#define REPORT_KBD    2  // the keyboard (BT KEYS)
-#define REPORT_MEDIA  3  // the media keys
-#define REPORT_MOUSE  4  // the mouse
-#define REPORT_LEN    7
-#define REPEAT_US     200000  // send the state again after this time with no change
+#define PAD_NAME     "TFN PAD"
+#define REPORT_ID    1  // the gamepad
+#define REPORT_KBD   2  // the keyboard (BT KEYS)
+#define REPORT_MEDIA 3  // the media keys
+#define REPORT_MOUSE 4  // the mouse
+#define REPORT_LEN   7
+#define REPEAT_US    200000  // send the state again after this time with no change
 
 // A game pad: 16 buttons, a hat switch (4 bits + 4 bits padding), X, Y, Z, Rz (8 bits each).
 static const uint8_t REPORT_MAP[] = {
@@ -355,7 +351,7 @@ static const uint8_t REPORT_MAP[] = {
         0xC0,
 };
 // (a change of the map above: a new number here; the hosts that know the old map get a "service changed" indication)
-#define MAP_VERSION   3       // (3: the physical range ends after the hat)
+#define MAP_VERSION  3       // (3: the physical range ends after the hat)
 
 static esp_hid_raw_report_map_t s_maps[] = {
         {.data = REPORT_MAP, .len = sizeof(REPORT_MAP)},
@@ -378,9 +374,8 @@ static esp_hid_device_config_t s_cfg = {
 
 static esp_hidd_dev_t *s_dev;
 static volatile pad_state_t s_state = PAD_OFF;
-static const app_t *s_owner;  // the app that started the stack (bt_pad_tick stops it after that app)
+static const app_t *s_owner;  // the app that started the gamepad (bt_pad_tick stops it after that app)
 static int64_t s_gone_at;     // the time when the owning app closed (0: it is open)
-static bool s_ram_fail;       // PAD_FAILED came from the check of the RAM: the next start tries again
 static struct ble_hs_adv_fields s_fields;
 static struct ble_hs_adv_fields s_mfields, s_mrsp, s_norsp;  // MIDI: the UUID; its scan response: the name
 static ble_uuid128_t s_midi_uuid = {.u = {.type = BLE_UUID_TYPE_128}};
@@ -393,7 +388,7 @@ static uint32_t s_sent;
 // (with an empty msys pool, esp_hidd asserts: a restart). The gamepad and the mouse are states: only the newest one
 // waits (the motion of the mouse adds up). In the boot protocol (a BIOS, some TVs) only the keyboard (8 bytes) and the
 // mouse (3 bytes) go: the other reports have no boot form, and esp_hidd asserts on them.
-#define TXQ           128
+#define TXQ          128
 typedef struct {
     uint8_t id, len, d[8];
 } txr_t;
@@ -666,66 +661,44 @@ static void hidd_event(void *handler_args, esp_event_base_t base, int32_t id, vo
     }
 }
 
-static void host_task(void *param)
+// the services of the gamepad in the GATT table of the stack (ble_core.h): the HID device (with the battery and the
+// device info) and BLE-MIDI
+static bool pad_gatt(void)
 {
-    nimble_port_run();  // returns only after nimble_port_stop()
-    nimble_port_freertos_deinit();
+    esp_err_t err = esp_hidd_dev_init(&s_cfg, ESP_HID_TRANSPORT_BLE, hidd_event, &s_dev);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "HID start failed: %s", esp_err_to_name(err));
+        s_dev = NULL;
+        return false;
+    }
+    esp_hidd_dev_battery_set(s_dev, 100);
+    ble_midi_register();  // the MIDI service: before the host starts
+    return true;
 }
-
-void ble_store_config_init(void);
-int ble_gatts_conn_can_alloc(void);  // (NimBLE, not in a public header: see bt_pad_stop)
-#define BLE_NEED_FREE 40000  // the internal RAM that the BLE start needs (measured: see bt_pad_start)
-#define BLE_NEED_BLOCK                                                                                                 \
-    16000   // (a start with a block of 21504 bytes works on ESP-IDF 6.1. After a stop
-            // the largest block can be only 17-19 KB, so a limit of 21000 or more refuses
-            // the second start. 4 starts with a block of 17408 bytes worked on a 3.49
-            // board, with no failed memory request in the log (main.c alloc_failed))
+// the host task ended (a stop of the stack, or a new table): the HID device goes
+static void pad_gatt_stop(void)
+{
+    if (s_dev) {
+        esp_hidd_dev_deinit(s_dev);
+        s_dev = NULL;
+    }
+    s_boot = false;
+    s_leds = 0;
+}
+static const ble_user_ops_t PAD_OPS = {.gatt = pad_gatt, .stop = pad_gatt_stop};
 
 bool bt_pad_start(void)
 {
-    if (ble_scan_on()) {
-        ESP_LOGW(TAG, "the radio is busy: a BLE scan runs");
-        return false;
-    }
     s_owner = app_current();
     s_gone_at = 0;
-    // (a start that stopped for lack of RAM tries again: the stack stops, and the RAM comes back)
-    if (s_state == PAD_FAILED && s_ram_fail) {
+    // (a start that failed tries again: the RAM can come back)
+    if (s_state == PAD_FAILED) {
         s_state = PAD_OFF;
     }
     if (s_state != PAD_OFF) {
-        return s_state != PAD_FAILED;
+        return true;
     }
-    // The BLE controller needs internal RAM (blocks up to 30 KB). With too little, its start ends in an assert and
-    // the board restarts (seen with the WiFi, the VPN and the web server on): then BT ERROR, no start.
-    size_t ifree = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    size_t iblock = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    ESP_LOGI(TAG, "BLE start: internal RAM %u free, %u in the largest block", (unsigned)ifree, (unsigned)iblock);
-    if (ifree < BLE_NEED_FREE || iblock < BLE_NEED_BLOCK) {
-        ESP_LOGE(TAG, "BLE start stopped: not enough internal RAM (need %u free and a block of %u)", BLE_NEED_FREE,
-                 BLE_NEED_BLOCK);
-        s_ram_fail = true;
-        s_state = PAD_FAILED;
-        return false;
-    }
-    s_ram_fail = false;
     s_state = PAD_STARTING;
-    esp_err_t err = esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
-    esp_bt_controller_config_t cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
-    if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
-        err = esp_bt_controller_init(&cfg);
-    }
-    if (err == ESP_OK) {
-        err = esp_bt_controller_enable(ESP_BT_MODE_BLE);
-    }
-    if (err == ESP_OK) {
-        err = esp_nimble_init();
-    }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "BLE start failed: %s", esp_err_to_name(err));
-        s_state = PAD_FAILED;
-        return false;
-    }
 
     memset(&s_fields, 0, sizeof(s_fields));
     s_fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
@@ -750,30 +723,14 @@ bool bt_pad_start(void)
     s_mrsp.name_is_complete = 1;
     memset(&s_norsp, 0, sizeof(s_norsp));
 
-    // "just works" pairing with a bond: the board has no way to show or type a code
-    ble_hs_cfg.sm_io_cap = BLE_SM_IO_CAP_NO_IO;
-    ble_hs_cfg.sm_bonding = 1;
-    ble_hs_cfg.sm_mitm = 0;
-    ble_hs_cfg.sm_sc = 1;
-    ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ID | BLE_SM_PAIR_KEY_DIST_ENC;
-    ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ID | BLE_SM_PAIR_KEY_DIST_ENC;
-
-    err = esp_hidd_dev_init(&s_cfg, ESP_HID_TRANSPORT_BLE, hidd_event, &s_dev);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "HID start failed: %s", esp_err_to_name(err));
+    // the stack (ble_core.c): it starts, or starts again with the services of the gamepad in its table
+    if (!ble_core_acquire(BLE_USER_PAD, &PAD_OPS) || !s_dev) {
+        ble_core_release(BLE_USER_PAD);
         s_state = PAD_FAILED;
         return false;
     }
-    esp_hidd_dev_battery_set(s_dev, 100);
-    ble_midi_register();  // the MIDI service: before the host starts
-    ble_store_config_init();
-    ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
-    nimble_port_freertos_init(host_task);
     s_tx_quit = false;
     xTaskCreatePinnedToCore(tx_task, "hid_tx", 2560, NULL, 5, &s_txtask, tskNO_AFFINITY);
-    ESP_LOGI(TAG, "BLE started: internal RAM %u free, %u in the largest block",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     ESP_LOGI(TAG, "started");
     return true;
 }
@@ -783,8 +740,6 @@ void bt_pad_stop(void)
     if (s_state == PAD_OFF || s_state == PAD_STARTING || s_state == PAD_FAILED) {
         return;
     }
-    int64_t t0 = esp_timer_get_time();
-    size_t in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     s_state = PAD_STARTING;  // (tx_one sends nothing; bt_pad_set_name and the MIDI switch wait)
     taskENTER_CRITICAL(&s_txlock);
     s_tr = s_tw;  // (the reports that wait go away)
@@ -799,26 +754,8 @@ void bt_pad_stop(void)
     for (int i = 0; i < 20 && s_txtask; i++) {
         vTaskDelay(pdMS_TO_TICKS(5));
     }
-    if (ble_gap_adv_active()) {
-        ble_gap_adv_stop();
-    }
-    // 1. the host: it ends the links and its task (the GATT data is still good for the events of the links)
-    int e2 = nimble_port_stop();
-    // 2. the HID device. (ESP-IDF 6.1 bug: its deinit calls ble_gatts_stop(), which frees the GATT block of
-    // BLE_STATIC_TO_DYNAMIC and sets it to NULL; nimble_port_deinit() calls ble_gatts_stop() again and reads through the
-    // NULL pointer: a LoadProhibited panic. ble_gatts_conn_can_alloc() makes a new empty block for that second stop.)
-    esp_err_t e1 = (e2 == 0 && s_dev) ? esp_hidd_dev_deinit(s_dev) : ESP_OK;
-    if (e2 == 0) {
-        s_dev = NULL;
-    }
-    ble_gatts_conn_can_alloc();
-    // 3. the host memory and the controller
-    esp_err_t e3 = e2 == 0 ? nimble_port_deinit() : ESP_FAIL;
-    s_boot = false;
-    s_leds = 0;
-    if (e2 != 0 || e3 != ESP_OK) {
+    if (!ble_core_release(BLE_USER_PAD)) {
         // (the stack did not stop: it stays on; a start does nothing then)
-        ESP_LOGE(TAG, "BLE stop failed: hid %d, host %d, deinit %d", (int)e1, e2, (int)e3);
         s_state = PAD_ADVERTISING;
         s_tx_quit = false;
         if (!s_txtask) {
@@ -827,10 +764,6 @@ void bt_pad_stop(void)
         return;
     }
     s_state = PAD_OFF;
-    ESP_LOGI(TAG, "BLE stopped in %d ms: internal RAM %u -> %u free, %u in the largest block",
-             (int)((esp_timer_get_time() - t0) / 1000), (unsigned)in0,
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 }
 
 void bt_pad_tick(int64_t now_ms)
@@ -1069,4 +1002,4 @@ void bt_pad_forget(void)
     }
     ble_store_clear();
 }
-#endif      // CONFIG_BT_ENABLED
+#endif  // CONFIG_BT_ENABLED
