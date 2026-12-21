@@ -519,6 +519,10 @@ static void render(int64_t now)
         face_draw();
         return;
     }
+    if (s_scr == SC_RING) {
+        render_page(now);  // (the ring fills the circle: drawn at the size of the panel, not as a page)
+        return;
+    }
     // the page: g_fb, gfx_w and gfx_h point to the buffer while the page draws (all drawing of the page is through them)
     uint16_t *keep = g_fb;
     const int kw = gfx_w, kh = gfx_h;
@@ -538,8 +542,8 @@ static void render(int64_t now)
 // its own 320 x 240 frame
 static void input(const input_event_t *ev)
 {
-    if (!s_page || !s_dial) {
-        input_page(ev);
+    if (!s_page || !s_dial || s_scr == SC_RING) {
+        input_page(ev);  // (the ring is drawn at the size of the panel: the point as it is)
         return;
     }
     if (face_on()) {

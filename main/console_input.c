@@ -401,13 +401,16 @@ void con_touches(char *cmd)
     ESP_LOGI(TAG, "touches: %d points at most", most);
 }
 
-// "tap", "ltap"; "ldown" / "lup": only the finger down / up at logical x y (a hold of a button: a test of a
-// hold-to-talk key with a voice from a speaker)
+// "tap", "ltap"; "ldown" / "lmove" / "lup": only the finger down / moved / up at logical x y (a hold of a button: a
+// test of a hold-to-talk key with a voice from a speaker; a drag: a test of SLIDE TO STOP)
 void con_tap(char *cmd)
 {
     // a tap at physical x y, or (ltap) at logical x y in the orientation now (tests from the PC)
     bool logical = cmd[0] == 'l';
-    const int only = !strcmp(cmd, "ldown") ? IN_DOWN : !strcmp(cmd, "lup") ? IN_UP : -1;
+    const int only = !strcmp(cmd, "ldown")   ? IN_DOWN
+                     : !strcmp(cmd, "lmove") ? IN_MOVE
+                     : !strcmp(cmd, "lup")   ? IN_UP
+                                             : -1;
     char *a = strtok(NULL, " \t\r\n"), *b = strtok(NULL, " \t\r\n");
     static char pa[12], pb[12];
     if (a && b && logical) {
