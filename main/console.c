@@ -79,6 +79,7 @@ static const con_cmd_t CON_CMDS[] = {
         {"sleepnow", con_sleepnow},
         {"hotspot", con_hotspot},
         {"imu", con_imu},
+        {"ble", con_ble},
         {"imuraw", con_imuraw},
 #if BOARD_BOOT_MENU && CONFIG_BOOTLOADER_CUSTOM_RESERVE_RTC
         {"bootslot", con_bootslot},

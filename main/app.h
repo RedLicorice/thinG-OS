@@ -42,7 +42,8 @@
 #undef ARCADE_APP
 
 // The app task runs fn at its next pass of the main loop (any task, not an ISR): the inbox of main.c (16 calls).
-void app_task_call(void (*fn)(void));
+// false = the inbox is full: the call is lost.
+bool app_task_call(void (*fn)(void));
 
 // A match with another board now (main.c: a game of 2 BOARDS, a turn game, the own link of an app with a board that
 // answers): the screen stays on, the app runs under the panel and the notices, and a TALKIE call gets BUSY.

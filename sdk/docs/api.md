@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 38: 1565 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 39: 1566 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -3241,6 +3241,14 @@ int ble_scan_get(ble_seen_t *out, int max);
 ```
 
 Copy the list (at most max devices) into out: returns the number of devices.
+
+#### `ble_scan_on_adv`
+
+```c
+bool ble_scan_on_adv(void (*cb)(const ble_adv_t *a));
+```
+
+Set the callback of the raw reports (NULL: off; the queue is emptied). false = no Bluetooth on this board, or no memory for the queue (PSRAM).
 
 ## Other: companion.h
 
