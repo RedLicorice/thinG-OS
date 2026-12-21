@@ -185,6 +185,16 @@ menu "TFN OS"
             main/main_keys.c screen_key: a short press of PWR at the top level of the menu turns the screen off (and
             a short press of BOOT on the 3.49). The user can still switch it in SETUP (store "scr_key").
 
+    config TFN_CHARGE_LIMIT_DEFAULT
+        int "SETUP > CHARGE LIMIT of a board that has no choice saved (80, 90 or 100 %)"
+        range 80 100
+        default 100
+        help
+            main/power.c: the charger stops near this charge (board_charge_limit(); the AXP2101 boards set the target
+            voltage of the charger: 80 = 4.0 V, 90 = 4.1 V, 100 = 4.2 V). Less charge each time gives the battery a
+            longer life. A board with no such charger has no SETUP row. The user can still switch it (store
+            "chg_lim").
+
     config TFN_DIAL
         bool "Dial gestures: twist the board to turn, knock on it to push (a virtual wheel from the IMU)"
         default n

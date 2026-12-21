@@ -16,6 +16,7 @@
 #define AXP_IRQ_ST0   0x48  // IRQ status 0..2. Write 1 to clear a bit.
 #define AXP_IRQ_ST1   0x49
 #define AXP_IRQ_ST2   0x4A
+#define AXP_CV_CHG    0x64  // bits 2..0: the charge target voltage (1 = 4.0 V, 2 = 4.1 V, 3 = 4.2 V; 4, 5: 4.35, 4.4 V)
 #define AXP_CHGLED    0x69
 #define AXP_LDO_EN    0x90  // bit 0..3 = ALDO1..4, bit 4..5 = BLDO1..2, bit 7 = DLDO1
 #define AXP_ALDO1_V   0x92  // ALDO1..4 = 0x92..0x95, DLDO1 = 0x99: (mV - 500) / 100
@@ -38,6 +39,12 @@ void axp2101_init_basic(i2c_master_dev_handle_t axp, uint8_t *pmu_on, uint8_t *p
 int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv);
 // board_ext_power() of these boards: 1 = VBUS good (a charger or a PC), 0 = no VBUS, -1 = no read yet.
 int axp2101_vbus(i2c_master_dev_handle_t axp);
+
+// board_charge_limit() of these boards: the charger stops at the target voltage of pct (80 and less: 4.0 V, 90 and
+// less: 4.1 V, else 4.2 V, the default of the chip). Only bits 2..0 of 0x64 change. True: written.
+bool axp2101_charge_limit(i2c_master_dev_handle_t axp, int pct);
+// The charge target voltage now in mV (0x64 bits 2..0; the console "pmu"), -1 when the read fails.
+int axp2101_charge_cv_mv(i2c_master_dev_handle_t axp);
 
 // A 14-bit ADC value (the register and the next one), in mV for the voltages. -1 when the read fails.
 int axp2101_adc14(i2c_master_dev_handle_t axp, uint8_t reg);

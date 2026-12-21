@@ -247,7 +247,8 @@ enum {
 #endif
     R_SLEEP,
     R_POWER,
-    R_DEEP,  // DEEP IDLE: OFF / 10 S / 30 S / 60 S (power.h)
+    R_DEEP,    // DEEP IDLE: OFF / 10 S / 30 S / 60 S (power.h)
+    R_CHGLIM,  // CHARGE LIMIT: 80 % / 90 % / 100 % (power.h; only a board whose charger can stop early)
     R_MOVE,
     R_SKEY,
     R_WIFI,
@@ -335,6 +336,7 @@ enum {
     CTRL_MOVE,
     CTRL_WEBPASS,
     CTRL_SKEY,
+    CTRL_CHGLIM,
     CTRL_UISND,
     CTRL_PUB,
     CTRL_POOL,

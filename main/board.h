@@ -99,6 +99,10 @@ int board_battery(bool *charging, int *mv);
 // The external power (a charger or a PC on the USB-C): 1 = there, 0 = not there, -1 = the board cannot tell (the 3.49:
 // power.c then uses the trend of the battery voltage). A weak version in board_common.c gives -1.
 int board_ext_power(void);
+// The charge limit (SETUP > CHARGE LIMIT, power.c): the charger stops near pct % (80, 90 or 100) of the battery. One
+// write to the charger (the AXP2101 boards: its target voltage). False: the board has no such charger (a weak version
+// in board_common.c).
+bool board_charge_limit(int pct);
 // The shunt voltage of a battery current monitor in uV (the Tab5 INA226; the "shunt" field of /api/power), or
 // INT32_MIN when the board has no such chip.
 int board_bat_shunt_uv(void);

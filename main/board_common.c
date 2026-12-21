@@ -25,6 +25,13 @@ __attribute__((weak)) int board_ext_power(void)
     return -1;
 }
 
+// The charge limit: no charger that can set it (SETUP hides CHARGE LIMIT).
+__attribute__((weak)) bool board_charge_limit(int pct)
+{
+    (void)pct;
+    return false;
+}
+
 // The shunt voltage of a battery current monitor in uV (the Tab5 INA226), or INT32_MIN: no such chip.
 __attribute__((weak)) int board_bat_shunt_uv(void)
 {

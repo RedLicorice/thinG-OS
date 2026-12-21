@@ -70,6 +70,24 @@ int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv)
     return s_pct;
 }
 
+bool axp2101_charge_limit(i2c_master_dev_handle_t axp, int pct)
+{
+    const uint8_t code = pct <= 80 ? 1 : pct <= 90 ? 2 : 3;  // (never 4 or 5: 4.35 V, 4.4 V are for other cells)
+    uint8_t v;
+    if (reg_read(axp, AXP_CV_CHG, &v, 1) != ESP_OK) {
+        return false;
+    }
+    v = (uint8_t)((v & ~0x07) | code);
+    return reg_write(axp, AXP_CV_CHG, v) == ESP_OK;
+}
+
+int axp2101_charge_cv_mv(i2c_master_dev_handle_t axp)
+{
+    static const int16_t MV[8] = {-1, 4000, 4100, 4200, 4350, 4400, -1, -1};
+    uint8_t v;
+    return reg_read(axp, AXP_CV_CHG, &v, 1) == ESP_OK ? MV[v & 0x07] : -1;
+}
+
 int axp2101_adc14(i2c_master_dev_handle_t axp, uint8_t reg)
 {
     uint8_t b[2] = {0, 0};
