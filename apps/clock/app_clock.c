@@ -243,7 +243,7 @@ static void edit_open(int i)
         s_ed.on = 1;
         s_ed.hour = 7;
         s_ed.min = 0;
-        s_ed.days = 0x1F;  // (SUN-THU: the work week of the home city)
+        s_ed.days = ALARM_DAYS_DEFAULT;  // (the work week of the region, ck_cities.inc)
         s_ed.vol = 70;
         s_ed.snooze = 9;
     }

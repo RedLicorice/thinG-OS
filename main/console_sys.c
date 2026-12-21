@@ -559,10 +559,34 @@ void con_snd(char *cmd)
     ESP_LOGI(TAG, "snd: peak %d %%, limiter %d %%, notes %d %%, volume %d", pk, lim, ov, g_settings.volume);
 }
 
-// "clock"
+// "clock": the clock of the board and its chip (alarm.c); "clock alarms": the list; "clock alarm del N": delete alarm N
 void con_clock(char *cmd)
 {
-    clock_log();  // the clock of the board and its chip (alarm.c)
+    const char *a = strtok(NULL, " \t\r\n"), *b = strtok(NULL, " \t\r\n"), *c = strtok(NULL, " \t\r\n");
+    alarm_t al[ALARM_MAX];
+    int n = alarm_get(al, ALARM_MAX);
+    if (a && !strcmp(a, "alarm") && b && !strcmp(b, "del") && c) {
+        const int k = atoi(c);
+        if (k < 0 || k >= n) {
+            ESP_LOGW(TAG, "clock: no alarm %d (%d alarms)", k, n);
+            return;
+        }
+        memmove(&al[k], &al[k + 1], sizeof(alarm_t) * (size_t)(n - k - 1));
+        n--;
+        ESP_LOGI(TAG, "clock: alarm %d deleted: %s", k, alarm_set(al, n) ? "saved" : "FAILED");
+    }
+    if (a && !strcmp(a, "alarm")) {
+        a = "alarms";
+    }
+    if (a && !strcmp(a, "alarms")) {
+        for (int i = 0; i < n; i++) {
+            ESP_LOGI(TAG, "clock: alarm %d: %02d:%02d %s days 0x%02x \"%s\"", i, al[i].hour, al[i].min,
+                     al[i].on ? "on" : "off", al[i].days, al[i].label);
+        }
+        ESP_LOGI(TAG, "clock: %d alarms", n);
+        return;
+    }
+    clock_log();
 }
 
 // "standby": the state of STANDBY; "standby show|hide|fetch", "standby face|on|night <n>" (standby.h)
