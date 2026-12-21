@@ -3,7 +3,7 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#define TFN_ABI_REV 39
+#define TFN_ABI_REV 40
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1462,6 +1462,7 @@ ELFSYM(wifi_capture_deauth, 0x2c0704b7, 0xe3b0e498)
 ELFSYM(wifi_capture_end, 0x6315d157, 0xe2348cf6)
 ELFSYM(wifi_hotspot_ssid, 0xd8c2ef8a, 0x44b2c177)
 ELFSYM(wifi_ip, 0xd3fc32ac, 0x0b15bc9c)
+ELFSYM(wifi_scan_aps, 0xd99c6125, 0x34ef782e)
 ELFSYM(wifi_state, 0xe6bb4166, 0x26fb4ad7)
 ELFSYM(wifi_web_ip, 0x4bd2765b, 0xd4d0d4be)
 ELFSYM(xEventGroupClearBits, 0x553d910d, 0x78b25555)
@@ -1945,4 +1946,5 @@ ELFNEED(watch_service, 0x0a6b2bb4, 0x4868673b, 18)
 ELFNEED(wifi_capture_begin, 0x7b649bdf, 0x903180ba, 1)
 ELFNEED(wifi_capture_deauth, 0x2c0704b7, 0xe3b0e498, 1)
 ELFNEED(wifi_capture_end, 0x6315d157, 0xe2348cf6, 1)
+ELFNEED(wifi_scan_aps, 0xd99c6125, 0x34ef782e, 0)
 #endif

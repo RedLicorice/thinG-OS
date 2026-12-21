@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 39: 1566 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 40: 1567 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -2186,6 +2186,14 @@ const char *wifi_web_ip(void);
 ```
 
 The address of the web page for the screens: the WiFi address, else the hotspot address, else NULL (no web page now).
+
+#### `wifi_scan_aps`
+
+```c
+bool wifi_scan_aps(void (*cb)(const wifi_ap_seen_t *ap, int n), int after_ms);
+```
+
+THE ACCESS POINT SCAN OF AN APP (ABI rev 40, the permission wifi.scan), as an event: no task and no poll in the app. The firmware starts one short scan of the 2.4 GHz channels after_ms ms from now (a one-shot timer): active, at most 120 ms on each channel, back on the channel of the router between two channels, so the connection of the board and its web server keep working (about 2.3 s for the 13 channels). At the end of the scan the firmware calls cb on the app task (before update()) with each access point heard (one record for each BSSID, the hidden ones too), at most WIFI_APS_MAX, in the order of the driver. n = -1: no scan was possible now (the WiFi is off or connects, the board scans for itself, a capture runs): call again later. The records are valid until cb returns. To scan again, call wifi_scan_aps() again (also from cb). A new call replaces the call that waits; cb NULL stops (a scan that runs ends unseen). The callback goes when the app closes. false = no WiFi in this firmware (cb is never called).
 
 ### `link.h`
 

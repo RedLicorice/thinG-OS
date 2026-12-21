@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 39,
+"rev": 40,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -391,7 +391,8 @@
 "watch_service": "service",
 "wifi_capture_begin": "wifi.radio",
 "wifi_capture_deauth": "wifi.radio",
-"wifi_capture_end": "wifi.radio"
+"wifi_capture_end": "wifi.radio",
+"wifi_scan_aps": "wifi.scan"
 },
 "revs": {
 "__ledf2": 11,
@@ -1511,6 +1512,7 @@
 "wifi_capture_begin": 3,
 "wifi_capture_deauth": 3,
 "wifi_capture_end": 3,
+"wifi_scan_aps": 40,
 "xEventGroupClearBits": 2,
 "xEventGroupCreate": 2,
 "xEventGroupSetBits": 2,
@@ -14972,6 +14974,15 @@
 "watcher"
 ],
 "wifi_ip": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"lcd349",
+"tab5",
+"watcher"
+],
+"wifi_scan_aps": [
 "am175",
 "am18",
 "cores3",

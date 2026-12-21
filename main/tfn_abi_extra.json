@@ -128,6 +128,7 @@
 {"name": "ble_scan_on", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
 {"name": "ble_scan_get", "why": "ORB RADAR: the scan of the Bluetooth LE devices nearby (main/tfn/ble_scan.h)", "by": "TFN OS"},
 {"name": "ble_scan_on_adv", "perm": "ble.scan", "why": "ORB RADAR TRACKERS: the raw advertising reports of the scan, as events on the app task (main/tfn/ble_scan.h)", "by": "TFN OS"},
+{"name": "wifi_scan_aps", "perm": "wifi.scan", "why": "ORB RADAR WIFI: one short scan of the access points as an event on the app task (main/tfn/wifi.h); the firmware starts it and keeps its own connection working", "by": "TFN OS"},
 {"name": "bt_pad_start", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},
 {"name": "bt_kbd_report", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},
 {"name": "bt_kbd_tap", "perm": "hid", "why": "BT KEYS: the board as a Bluetooth keyboard, mouse and media keys (main/bt_pad.h)", "by": "TFN OS"},
