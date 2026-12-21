@@ -55,7 +55,9 @@ static const city_t CITIES[] = {
 };
 #define NCITY ((int)(sizeof CITIES / sizeof CITIES[0]))
 #ifdef CONFIG_TFN_REGION_IL
-#define CITY_HOME_DEFAULT 41  // TEL AVIV
+#define CITY_HOME_DEFAULT  41    // TEL AVIV
+#define ALARM_DAYS_DEFAULT 0x1F  // SUN-THU: the work week of Israel
 #else
-#define CITY_HOME_DEFAULT 44  // UTC (a board with no CONFIG_TFN_REGION_IL: the default zone of main/alarm.c)
+#define CITY_HOME_DEFAULT  44    // UTC (a board with no CONFIG_TFN_REGION_IL: the default zone of main/alarm.c)
+#define ALARM_DAYS_DEFAULT 0x3E  // MON-FRI
 #endif
