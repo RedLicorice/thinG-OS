@@ -29,3 +29,26 @@ void ble_scan_stop(void);
 bool ble_scan_on(void);
 // Copy the list (at most max devices) into out: returns the number of devices.
 int ble_scan_get(ble_seen_t *out, int max);
+
+// THE RAW REPORTS (ABI rev 39): each advertising packet and scan response that the scan hears, with no name filter and
+// no merge of the packets of one device (a tracker radar reads the bytes of each packet). The stack puts each report
+// into a queue (128 reports; when it is full, the oldest report goes and the drop counts); the app task takes the
+// queue at its next frame and calls the callback of the app before its update(), one call for each report. The app
+// never runs in the task of the stack. While a callback is set the scan is passive (no scan request: the air stays
+// free for the links of the board, and a tracker does not see the board); the list of ble_scan_get() works as before.
+// The callback goes at ble_scan_on_adv(NULL) and when the app closes. Start the scan with ble_scan_start() as before.
+#define BLE_ADV_DATA 31  // the bytes of a legacy advertising packet
+
+typedef struct {
+    uint8_t addr[6];             // the address of the device (the order of the packet: addr[5] is the first byte)
+    uint8_t addr_type;           // 0 = public, 1 = random (a tracker: random, it changes over time)
+    int8_t rssi;                 // the signal of this packet in dBm
+    uint8_t scan_rsp;            // 1 = a scan response, 0 = an advertising packet
+    uint8_t len;                 // the bytes of data
+    uint8_t data[BLE_ADV_DATA];  // the advertising data (AD structures: length, type, value)
+    int64_t t_ms;                // the time of the packet (esp_timer, ms)
+} ble_adv_t;
+
+// Set the callback of the raw reports (NULL: off; the queue is emptied). false = no Bluetooth on this board, or no
+// memory for the queue (PSRAM).
+bool ble_scan_on_adv(void (*cb)(const ble_adv_t *a));

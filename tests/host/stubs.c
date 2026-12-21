@@ -798,6 +798,7 @@ bool ble_scan_start(const char *name_prefix) { (void)name_prefix; sim_ble_scan =
 void ble_scan_stop(void) { sim_ble_scan = false; }
 bool ble_scan_on(void) { return sim_ble_scan; }
 int ble_scan_get(ble_seen_t *out, int max) { (void)out; (void)max; return 0; }
+bool ble_scan_on_adv(void (*cb)(const ble_adv_t *a)) { (void)cb; return false; }
 #include "ble_core.h"
 void ble_core_app_changed(void) {}
 // BT KEYS: the keyboard, the media keys, the mouse (the host tests count them)

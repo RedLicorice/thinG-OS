@@ -195,6 +195,21 @@ void con_imu(char *cmd)
     }
 }
 
+// "ble adv [s]": the item trackers heard in s seconds (default 10, at most 120): a test aid of the tracker radar
+void con_ble(char *cmd)
+{
+    (void)cmd;
+    char *a = strtok(NULL, " \t\r\n");
+    if (!a || strcmp(a, "adv")) {
+        ESP_LOGI(TAG, "ble: ble adv [seconds]");
+        return;
+    }
+    char *b = strtok(NULL, " \t\r\n");
+    int secs = b ? atoi(b) : 10;
+    secs = secs < 1 ? 1 : secs > 120 ? 120 : secs;
+    ble_scan_trackers(secs);
+}
+
 // "imuraw"
 void con_imuraw(char *cmd)
 {

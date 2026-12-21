@@ -360,11 +360,13 @@ static void alloc_failed(size_t size, uint32_t caps, const char *fn)
 // THE INBOX OF THE APP TASK: other tasks and one-shot timers post a function that must run here (a start or a stop
 // of the BLE stack: ble_later_t of ble_core.h). Each pass of the main loop takes what waits; nothing else is checked.
 static QueueHandle_t s_calls;
-void app_task_call(void (*fn)(void))
+bool app_task_call(void (*fn)(void))
 {
     if (!s_calls || xQueueSend(s_calls, &fn, 0) != pdTRUE) {
         ESP_LOGE(TAG, "the inbox of the app task is full: a call is lost");
+        return false;
     }
+    return true;
 }
 static void app_task_calls(void)
 {

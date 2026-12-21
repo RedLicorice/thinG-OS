@@ -21,6 +21,7 @@
 #include "tfn_app.h"
 #include "tfn_store.h"
 #include "bt_pad.h"
+#include "ble_scan.h"
 #include "imu.h"
 #include "board.h"
 #include "app.h"
@@ -103,6 +104,7 @@ void con_evlog(char *cmd);
 void con_sleepnow(char *cmd);
 void con_hotspot(char *cmd);
 void con_imu(char *cmd);
+void con_ble(char *cmd);
 void con_imuraw(char *cmd);
 void con_bootslot(char *cmd);
 void con_orient(char *cmd);

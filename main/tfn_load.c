@@ -264,6 +264,7 @@ bool tfn_same_app(const app_t *item, const app_t *running)
 
 void tfn_left(const app_t *a)
 {
+    ble_scan_left(a);  // (the callback of its raw Bluetooth reports goes: tfn/ble_scan.h)
     for (int j = 0; j < 2; j++) {
         if (tfa_ld[j].idx < 0 || &tfa_ld[j].real != a) {
             continue;
