@@ -64,6 +64,14 @@ extern const char *const POWER_DEEP_NAMES[POWER_DEEP_CHOICES];
 int power_deep_choice(void);
 void power_set_deep_choice(int i);
 bool power_deep_now(void);  // DEEP IDLE acts now (the radio is off, or on for a check)
+// CHARGE LIMIT (store "chg_lim"): the charger stops near 80, 90 or 100 % (board_charge_limit()); with no choice saved
+// CONFIG_TFN_CHARGE_LIMIT_DEFAULT. power_init() sets it at the start; power_set_charge_limit() saves it and sets it at
+// once. power_charge_limit_ok(): the board has such a charger (SETUP shows the row).
+#define POWER_CHG_CHOICES 3
+extern const uint8_t POWER_CHG_PCT[POWER_CHG_CHOICES];
+int power_charge_limit(void);  // the index in POWER_CHG_PCT
+void power_set_charge_limit(int i);
+bool power_charge_limit_ok(void);
 // The light sleep in STANDBY (on by default; the console and /api/power can turn it off).
 bool power_light_sleep(void);
 void power_set_light_sleep(bool on);

@@ -155,6 +155,8 @@ static int ctrl_right(int r)
         return CTRL_MOVE;
     case R_SKEY:
         return CTRL_SKEY;
+    case R_CHGLIM:
+        return CTRL_CHGLIM;
     case R_WIFI:
         return CTRL_WIFI;
     case R_WEB:
@@ -613,6 +615,10 @@ static void do_ctrl(int c)
         store_set("scr_key", settings_screen_key() ? 0 : 1);
         sfx_ui(SFX_CLICK);
         break;
+    case CTRL_CHGLIM:  // CHARGE LIMIT: the next of 80 / 90 / 100 %, on the charger at once
+        power_set_charge_limit((power_charge_limit() + 1) % POWER_CHG_CHOICES);
+        sfx_ui(SFX_CLICK);
+        break;
     case CTRL_DEV:  // TFN OS: app files with no signature can run
         do_ctrl_dev();
         break;
@@ -869,6 +875,9 @@ static void set_init(void)
         }
         if (!BOARD_HAPTIC && (r == R_HAPTIC || r == R_HAPUI)) {
             continue;  // (no motor)
+        }
+        if (r == R_CHGLIM && !power_charge_limit_ok()) {
+            continue;  // (no charger that can stop early)
         }
         if (BOARD_WHEEL && (r == R_USBSND || r == R_SKEY)) {
             continue;  // (the Watcher: its USB-C goes to a USB-UART
