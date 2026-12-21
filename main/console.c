@@ -106,6 +106,7 @@ static const con_cmd_t CON_CMDS[] = {
         {"tap", con_tap},
         {"ltap", con_tap},
         {"ldown", con_tap},
+        {"lmove", con_tap},
         {"lup", con_tap},
         {"clock", con_clock},
         {"standby", con_standby},

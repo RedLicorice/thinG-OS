@@ -490,7 +490,7 @@ static bool con_say_more(char *a)
         ctimer_t t[TIMER_MAX];
         const int n = timer_get(t, TIMER_MAX);
         int k = 0, len = 0, at = 0;
-        while (k < n && t[k].state != TIMER_FREE) {
+        while (k < n && t[k].state != TIMER_FREE && t[k].state != TIMER_DONE) {  // (a test reuses a finished one)
             k++;
         }
         if (k < n && sscanf(a + 6, "%d %n", &len, &at) >= 1 && len > 0) {

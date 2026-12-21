@@ -106,7 +106,7 @@ static int hit_at(int x, int y)
     return -1;
 }
 
-// EDIT: the boxes of the hour and the minute (a drag changes them); RING: the box of STOP
+// EDIT: the boxes of the hour and the minute (a drag changes them); RING: the track of SLIDE TO STOP
 static int s_dig_x[2], s_dig_y, s_dig_w, s_dig_h;
 static int s_stop_x, s_stop_y, s_stop_w, s_stop_h;
 static int digit_at(int x, int y)
@@ -118,9 +118,14 @@ static int digit_at(int x, int y)
     }
     return -1;
 }
-static bool hold_at(int x, int y)
+static bool slide_at(int x, int y)
 {
-    return x >= s_stop_x - 6 && x < s_stop_x + s_stop_w + 6 && y >= s_stop_y - 6 && y < s_stop_y + s_stop_h + 6;
+    return x >= s_stop_x - 10 && x < s_stop_x + s_stop_w + 10 && y >= s_stop_y - 10 && y < s_stop_y + s_stop_h + 10;
+}
+// the way of the knob: the track less the knob (the knob is as wide as the track is high)
+static int slide_travel(void)
+{
+    return s_stop_w - s_stop_h;
 }
 
 // the touch targets of TIMER, NEW TIMER and STOPWATCH (false: not one of them)
@@ -1028,40 +1033,50 @@ static void draw_ring(void)
     const alarm_t *a = r >= 0 && r < s_nal ? &s_al[r] : NULL;
     const ctimer_t *tmr = r >= ALARM_MAX && r < ALARM_MAX + TIMER_MAX ? &s_tm[r - ALARM_MAX] : NULL;
     const float ph = (float)(s_now % 1200) / 1200.0f;
-    tfd_rect(0, 0, s_W, s_H, nc(rgb(40 + (int)(30 * sinf(ph * 6.283f)), 18, 12)), 256);
+    // (a still background: the panel sends only the bands that change, so the knob of the slide moves smoothly)
+    tfd_rect(0, 0, s_W, s_H, nc(rgb(48, 16, 12)), 256);
     int off;
     const int64_t lt = city_local(s_home, &off, NULL);
     char hm[16];
     const char *ap;
     hm_text(hm, sizeof hm, (int)(lt % 86400 / 3600), (int)(lt % 3600 / 60), &ap);
-    const mfont_t *big = s_narrow ? &CK_L : &CK_XL;
+    // (a round panel draws this screen at its own size, the whole circle: s_W == s_H)
+    const bool rd = BOARD_ROUND && s_W == s_H;
+    const mfont_t *big = s_narrow && !rd ? &CK_L : &CK_XL;
     const int area = s_W;
-    const int by = s_narrow ? 90 : 86;
+    const int by = rd ? s_H * 38 / 100 : s_narrow ? 90 : 86;
     mf_text(big, (area - tw(big, hm)) / 2, by, hm, C_TEXT, 255, 0);
     // the bell shakes
     const float sh = sinf(ph * 6.283f * 3) * 3;
     bell((int)(area / 2 - tw(big, hm) / 2 - 30 + sh), by - big->asc / 2, 2.0f, C_ACC);
     const char *what = tmr ? (tmr->label[0] ? tmr->label : TX(T_TIMER)) : a && a->label[0] ? a->label : TX(T_ALARM);
-    tfd_text_c(&KF_NAME, area / 2, by + 26, what, C_TEXT, area - 20);
-    // SNOOZE (a tap) and STOP (a hold of 1 s)
-    const int bh = s_narrow ? 52 : 44, y = s_H - bh - 8, w = (s_W - 30) / 2;
+    tfd_text_c(&KF_NAME, area / 2, by + (rd ? 38 : 26), what, C_TEXT, rd ? area / 2 : area - 20);
+    // SLIDE TO STOP: a wide track in the middle (inside the circle of a round panel), the knob goes to its end; SNOOZE
+    // (a tap) under it. A stray touch or a tap does not stop the alarm.
+    const int th = s_narrow ? 64 : 52, tw_ = s_W * 7 / 10;
+    s_stop_x = (s_W - tw_) / 2;
+    s_stop_y = s_H * (rd ? 54 : 58) / 100;
+    s_stop_w = tw_;
+    s_stop_h = th;
+    tfd_rrect(s_stop_x, s_stop_y, tw_, th, th / 2, C_BTN, 256);
+    if (s_slide > 0) {
+        tfd_rrect(s_stop_x, s_stop_y, th + s_slide, th, th / 2, C_ON, 256);
+    }
+    if (s_slide < slide_travel() / 3) {
+        tfd_text_c(&KF_NAME, s_stop_x + th + (tw_ - th) / 2, s_stop_y + th / 2 + 6, TX(T_SLIDE_STOP), C_TEXT,
+                   tw_ - th - 10);
+    }
+    const float kx = (float)(s_stop_x + th / 2 + s_slide), ky = (float)(s_stop_y + th / 2);
+    tfd_disc(kx, ky, (float)(th / 2 - 5), C_TEXT, 256);
+    tfd_text_c(&KF_NAME, (int)kx, (int)ky + 6, ">", C_BTN, th);
+    const int bh = s_narrow ? 52 : 44, bw = s_W * 55 / 100;
     char sb[48];
     if (tmr) {
         snprintf(sb, sizeof sb, "%s", TX(T_PLUSMIN));
     } else {
         snprintf(sb, sizeof sb, TX(T_SNOOZE_BTN), a ? a->snooze : 9);
     }
-    button(10, y, w, bh, sb, true, H_SNOOZE, 0);
-    s_stop_x = 20 + w;
-    s_stop_y = y;
-    s_stop_w = w;
-    s_stop_h = bh;
-    tfd_rrect(s_stop_x, y, w, bh, 8, C_BTN, 256);
-    if (s_hold_t) {
-        const int fw = (int)((int64_t)w * (s_now - s_hold_t) / 1000);
-        tfd_rrect(s_stop_x, y, fw < w ? fw : w, bh, 8, C_ON, 256);
-    }
-    tfd_text_c(&KF_NAME, s_stop_x + w / 2, y + bh / 2 + 6, TX(T_HOLD_STOP), C_TEXT, w - 10);
+    button((s_W - bw) / 2, s_stop_y + th + 18, bw, bh, sb, true, H_SNOOZE, 0);
 }
 
 // ---------------------------------------------------------------- render

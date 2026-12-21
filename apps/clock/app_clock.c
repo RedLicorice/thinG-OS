@@ -225,7 +225,8 @@ static float s_scroll;
 static int64_t s_toast_t, s_del_t;
 static char s_toast[96];
 static char s_kbuf[32];
-static int64_t s_hold_t;       // RING: the hold of STOP started (0 = no finger)
+static bool s_sliding;         // RING: the finger holds the knob of SLIDE TO STOP
+static int s_slide;            // RING: how far the knob is from the start of its track (px)
 static int s_drag_digit = -1;  // EDIT: a drag on the hour (0) or the minute (1)
 static void toast(const char *s)
 {
@@ -559,6 +560,16 @@ static void panel_opened(void)
 static const pitems_t PANEL = {s_items, NITEMS, item_shown, item_get, item_set, panel_opened, panel_opened};
 
 #include "ck_draw.inc"
+
+// RING: STOP (the end of a slide of the knob)
+static void ring_stop(void)
+{
+    const bool was_timer = alarm_ringing() >= ALARM_MAX;
+    alarm_stop();
+    al_load();
+    s_scr = was_timer ? SC_TIMER : SC_CLOCK;
+    sfx_ui(SFX_CLICK);
+}
 #include "ck_round.inc"
 
 // ================================================================ the touches
@@ -591,8 +602,9 @@ static void input(const input_event_t *ev)
         s_scroll0 = s_scroll;
         s_drag_digit = s_scr == SC_EDIT ? digit_at(x, y) : -1;
         s_drag_base = s_drag_digit == 0 ? s_ed.hour : s_ed.min;
-        if (s_scr == SC_RING && hold_at(x, y)) {
-            s_hold_t = s_now;
+        if (s_scr == SC_RING && slide_at(x, y)) {
+            s_sliding = true;
+            s_slide = 0;
         }
         break;
     case IN_MOVE:
@@ -613,14 +625,19 @@ static void input(const input_event_t *ev)
                 s_scroll = 0;
             }
         }
-        if (s_scr == SC_RING && s_hold_t && !hold_at(x, y)) {
-            s_hold_t = 0;
+        if (s_sliding) {  // (the knob follows the finger along its track; no tap of SNOOZE after a slide)
+            s_slide = x - s_dx0 < 0 ? 0 : x - s_dx0 > slide_travel() ? slide_travel() : x - s_dx0;
+            input_tap_cancel();
         }
         break;
     case IN_UP:
         s_down = s_drag = false;
         s_drag_digit = -1;
-        s_hold_t = 0;
+        if (s_sliding && s_slide >= slide_travel() * 85 / 100) {
+            ring_stop();  // (the knob reached the end: STOP)
+        }
+        s_sliding = false;
+        s_slide = 0;  // (else the knob goes back to the start)
         break;
     case IN_TAP: {
         const int h = hit_at(x, y);
@@ -654,7 +671,8 @@ static void enter(int64_t now)
     s_scroll = 0;
     s_toast[0] = 0;
     s_down = s_drag = false;
-    s_hold_t = 0;
+    s_sliding = false;
+    s_slide = 0;
     s_utc = time(NULL);
     s_time_ok = clock_time_ok();
     sysui_panel_items(&PANEL);
@@ -686,14 +704,6 @@ static void update(int64_t now)
     }
     if (r < 0 && s_scr == SC_RING) {
         s_scr = SC_CLOCK;  // (the ring stopped: by itself too)
-    }
-    if (s_scr == SC_RING && s_hold_t && s_now - s_hold_t >= 1000) {  // STOP: a hold of 1 s
-        s_hold_t = 0;
-        const bool was_timer = alarm_ringing() >= ALARM_MAX;
-        alarm_stop();
-        al_load();
-        s_scr = was_timer ? SC_TIMER : SC_CLOCK;
-        sfx_ui(SFX_CLICK);
     }
 }
 
