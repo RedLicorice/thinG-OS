@@ -63,13 +63,8 @@ class Console:
 
     def __init__(self, port):
         import serial
-        self.s = serial.Serial()
-        self.s.port = port
-        self.s.baudrate = 115200
-        self.s.dtr = False
-        self.s.rts = False
-        self.s.timeout = 0.05
-        self.s.open()
+        # (a plain open: DTR and RTS set before the open reset the ESP32-S3 through its USB serial)
+        self.s = serial.Serial(port, 115200, timeout=0.05)
         self.lines = []
         self.lock = threading.Lock()
         self.run = True
