@@ -81,6 +81,7 @@ TESTS = [
     ('test_watch_svc.c', ['main/watch_svc.c'], []),
     ('test_ios_proto.c', ['main/ios_proto.c', 'main/tz.c'], []),
     ('test_ble_adv.c', [], []),
+    ('test_ble_net_wire.c', ['main/ble_net_wire.c'], []),
     # the tracker radar of ORB RADAR: the classifier of the trackers (libs/trktag) and the walk and the fit
     ('test_trktag.c', [], [], ['libs']),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),
