@@ -57,27 +57,33 @@ static bool pwr_key_now(void)
 #if CONFIG_TFN_BOOT_HOLD_OFF
 // THE POWER-OFF KEY (CONFIG_TFN_BOOT_HOLD_OFF, the AMOLED-1.75C): BOOT is not the talk key, CHAT or the screen key
 // here. A push shorter than OFF_SHOW_MS is the short press of PWR (back, the screen key). A longer hold shows POWER
-// OFF with a countdown (mai_off_overlay) and powers off at PWR_HOLD_MS; a release before that cancels it. A push with
-// the screen off only wakes it. An app with app_t.key gets each BOOT press instead (mai_boot_key_poll): no power off.
+// OFF with a countdown (mai_off_overlay); after PWR_HOLD_MS the release powers off, a release before that cancels it.
+// The power off waits for the release: BOOT is GPIO0, the wake key of the deep sleep that board_power_off() falls
+// back to on USB power (a held key wakes the board at once) and a strap pin at a reset. A push with the screen off
+// only wakes it. An app with app_t.key gets each BOOT press instead (mai_boot_key_poll): no power off.
 #define OFF_SHOW_MS 400
-static int64_t s_off_at;   // the key is down since this time (0: up)
-static bool s_off_armed;   // this push may power off: the screen was on at the push
-static int s_off_left_ms;  // the countdown of the overlay (0: no overlay)
+static int64_t s_off_at;  // the key is down since this time (0: up)
+static bool s_off_armed;  // this push may power off: the screen was on at the push
+static int s_off_held;    // the overlay: the ms of the hold (0: no overlay)
 static void pwr_short(int64_t t, const char *why);
 
 static void off_key_poll(int64_t t, bool down)
 {
     if (!down) {
         const int64_t held = s_off_at ? t - s_off_at : 0;
-        if (s_off_armed && held >= PWR_SHORT_MS && held < OFF_SHOW_MS) {
+        if (s_off_armed && held >= PWR_HOLD_MS) {
+            ESP_LOGI(TAG, "power off: the BOOT key");
+            settings_save();
+            board_power_off();
+        } else if (s_off_armed && held >= PWR_SHORT_MS && held < OFF_SHOW_MS) {
             pwr_short(t, "the BOOT key");
-        } else if (s_off_left_ms) {
+        } else if (s_off_held) {
             ESP_LOGI(TAG, "power off: cancelled");
             menu_redraw_all();  // (the menu draws only what changes: all of it after the overlay)
         }
         s_off_at = 0;
         s_off_armed = false;
-        s_off_left_ms = 0;
+        s_off_held = 0;
         return;
     }
     mai_touch_at = mai_hand_at = t;
@@ -89,42 +95,42 @@ static void off_key_poll(int64_t t, bool down)
         }
         return;
     }
-    if (!s_off_armed) {
-        return;
-    }
-    mai_active_at = t;  // (the screen stays on while the countdown shows)
-    const int64_t held = t - s_off_at;
-    s_off_left_ms = held >= OFF_SHOW_MS ? (int)(PWR_HOLD_MS - held) : 0;
-    if (held >= PWR_HOLD_MS) {
-        ESP_LOGI(TAG, "power off: the BOOT key");
-        settings_save();
-        board_power_off();
+    if (s_off_armed) {
+        mai_active_at = t;  // (the screen stays on while the countdown shows)
+        const int64_t held = t - s_off_at;
+        s_off_held = held >= OFF_SHOW_MS ? (int)held : 0;
     }
 }
 
 bool mai_off_shows(void)
 {
-    return s_off_left_ms > 0;
+    return s_off_held > 0;
 }
 
-// POWER OFF, the seconds left and a bar that runs out, in the middle of the screen (over all the layers)
+// POWER OFF: the seconds left and a bar that runs out, then RELEASE NOW, in the middle of the screen (over all the
+// layers)
 void mai_off_overlay(void)
 {
-    if (s_off_left_ms <= 0) {
+    if (!s_off_held) {
         return;
     }
+    const int left = s_off_held < PWR_HOLD_MS ? PWR_HOLD_MS - s_off_held : 0;
     const int u = gfx_native() ? 2 : 1;
     const int w = gfx_w * 3 / 4, h = 84 * u, x = (gfx_w - w) / 2, y = (gfx_h - h) / 2;
     gfx_fill_rect(x, y, w, h, THEME_OTA_BG);
     gfx_frame_rect(x, y, w, h, 2, THEME_OTA_FAULT);
     char s[32];
-    snprintf(s, sizeof s, "POWER OFF IN %d.%d S", s_off_left_ms / 1000, s_off_left_ms % 1000 / 100);
+    if (left) {
+        snprintf(s, sizeof s, "POWER OFF IN %d.%d S", left / 1000, left % 1000 / 100);
+    } else {
+        snprintf(s, sizeof s, "POWER OFF");
+    }
     const int sc = gfx_text_width(s, 2 * u) <= w - 12 * u ? 2 * u : u;
     gfx_text_center_in(x, w, y + 10 * u, s, sc, THEME_OTA_TEXT);
     const int bw = w - 32 * u, bx = x + 16 * u, by = y + 36 * u;
     gfx_fill_rect(bx, by, bw, 12 * u, THEME_OTA_TRACK);
-    gfx_fill_rect(bx, by, bw * s_off_left_ms / (PWR_HOLD_MS - OFF_SHOW_MS), 12 * u, THEME_OTA_FAULT);
-    gfx_text_center_in(x, w, y + 58 * u, "RELEASE TO CANCEL", u, THEME_OTA_TEXT_DIM);
+    gfx_fill_rect(bx, by, bw * left / (PWR_HOLD_MS - OFF_SHOW_MS), 12 * u, THEME_OTA_FAULT);
+    gfx_text_center_in(x, w, y + 58 * u, left ? "RELEASE TO CANCEL" : "RELEASE NOW", u, THEME_OTA_TEXT_DIM);
 }
 #endif
 

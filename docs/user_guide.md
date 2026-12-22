@@ -21,8 +21,8 @@ The keys:
   power key, a hold of 2 s turns the board off. On the AMOLED-1.75C a hold of PWR does nothing (only after 10 s the
   power chip stops the board: the last escape when the board does not answer).
 - **BOOT** (the 3.49): some games use it. In the settings panel, a push of BOOT is RESUME.
-- **BOOT** (the AMOLED-1.75C): a short push is the same as PWR. A hold shows POWER OFF with a countdown, and after 2 s
-  the board turns off; let go before that to cancel. In an app that uses BOOT as its key, BOOT is the key of the app.
+- **BOOT** (the AMOLED-1.75C): a short push is the same as PWR. A hold shows POWER OFF with a countdown; let go after 2 s
+  (the screen says RELEASE NOW) and the board turns off; let go before that to cancel. In an app that uses BOOT as its key, BOOT is the key of the app.
 - **The wheel** (the SenseCAP Watcher): a turn moves, a push selects, a hold opens the settings panel.
 
 The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it

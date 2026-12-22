@@ -194,8 +194,9 @@ menu "TFN OS"
         help
             Off (the default): a long press of PWR powers the board off. On: a long press of PWR does nothing (a
             short press keeps its roles), and the AXP2101 forced power off of PWR comes only after 10 s (the last
-            escape of a hung firmware). A hold of BOOT (GPIO0) for 2 s shows POWER OFF with a countdown and then
-            powers off; a release before that cancels it. Not while an app that owns the BOOT key is open
+            escape of a hung firmware). A hold of BOOT (GPIO0) shows POWER OFF with a countdown; a release after 2
+            s powers off (not at once: a held GPIO0 would wake the deep sleep of a board on USB power), a release before
+            that cancels it. Not while an app that owns the BOOT key is open
             (app_t.key). main/main_keys.c, main/board_am175.c, main/pmic_axp2101.c.
 
     config TFN_SCREEN_KEY_DEFAULT
