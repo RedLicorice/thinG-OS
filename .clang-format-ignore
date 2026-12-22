@@ -27,7 +27,7 @@ apps/checkers/ck_sfx.c
 apps/checkers/ck_sfx.h
 apps/chess/chess_art.c
 apps/chess/chess_pieces.inc
-apps/claude/cl_font.inc
+libs/talklink/cl_font.inc
 apps/coil/cr_levels.c
 apps/coil/cr_levels.h
 apps/coil/cr_music.c

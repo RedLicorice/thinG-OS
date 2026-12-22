@@ -30,11 +30,11 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 
 ## The fonts of CLAUDE
 
-- **File:** `apps/claude/cl_font.inc` (the glyph bitmaps with the Latin-1 letters, made by `apps/claude/tools/mk_font.py`
+- **File:** `libs/talklink/cl_font.inc` (the glyph bitmaps with the Latin-1 letters, made by `libs/talklink/mk_font.py`
   from the font file Inter).
 - **Source:** [Inter](https://github.com/rsms/inter), Copyright 2020 The Inter Project Authors.
 - **Licence:** the [SIL Open Font License 1.1](docs/licenses/Inter-OFL.txt). The glyph data in
-  `apps/claude/cl_font.inc` is under the same licence.
+  `libs/talklink/cl_font.inc` is under the same licence.
 
 ## The fonts of LINEAR ALGEBRA
 
