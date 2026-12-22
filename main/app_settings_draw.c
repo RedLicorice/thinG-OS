@@ -1305,6 +1305,41 @@ static void draw_row_ios(int i, int64_t now)
 #define DRAW_ROW draw_row_ios
 #endif
 
+// THE ROWS OF CLOCK (their texts: set_clock_row() of app_settings_clock.c): the name, the value now and a note, a
+// switch or a button; the other rows: DRAW_ROW
+static void draw_row_clock(int i, int64_t now)
+{
+    const int y = set_row_y(i), cy = y + CTL_Y, r = set_rows[i];
+    const char *name, *btn;
+    char l1[40], l2[40];
+    bool on;
+    if (r >= R_CAT0 || !set_clock_row(r, &name, l1, l2, (int)sizeof l1, &btn, &on)) {
+        DRAW_ROW(i, now);
+        return;
+    }
+    if (y + ROW_H < 0 || y >= SCR_H) {
+        return;
+    }
+    ROW_CARD(i, y);
+#if SET_WIDE
+    char sub[84];
+    snprintf(sub, sizeof sub, "%s  %s", l1, l2);
+    row_text(y, name, sub, set_c_dim, SUB_R);
+#else
+    gfx_text(TEXT_X, y + 6, name, 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, l1, 1, set_c_text);
+    gfx_text(TEXT_X, cy + 22, l2, 1, set_c_dim);
+#endif
+    const bool hot = set_active == CTRL_CTIME + (r - R_CTIME);
+    if (btn) {
+        button(RIGHT_X, cy, RIGHT_W, CTL_H, btn, 1, hot, false);
+    } else {
+        toggle(cy, on, hot);
+    }
+}
+#undef DRAW_ROW
+#define DRAW_ROW draw_row_clock
+
 // THE CATEGORY ROWS (the first level of a board with no round panel: the icon, the name, what is in it) and DIAL
 // GESTURES (CONFIG_TFN_DIAL); the other rows: DRAW_ROW
 static int s_room;  // (row_cat: the width of a line of text)

@@ -977,6 +977,7 @@ __attribute__((weak)) int timer_get(ctimer_t *o, int m) { memset(o, 0, sizeof(ct
 __attribute__((weak)) bool timer_set(const ctimer_t *t, int n) { (void)t; (void)n; return true; }
 __attribute__((weak)) bool clock_time_ok(void) { return true; }
 __attribute__((weak)) void clock_sync(void) {}
+__attribute__((weak)) void clock_set_time(int64_t u) { (void)u; }
 __attribute__((weak)) int clock_source(void) { return 2; }
 __attribute__((weak)) void alarm_init(void) {}
 __attribute__((weak)) bool alarm_voice_on(void) { return false; }

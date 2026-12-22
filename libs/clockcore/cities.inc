@@ -1,6 +1,7 @@
-// CLOCK: the cities of the world clock with the POSIX TZ text of their zone (the rules of 2026). tz.c (tfn/tz.h)
-// reads these texts (the "Mm.w.d/time" rules, <+0330> names, h:mm offsets). In the order of the names (English).
-// The task: the app task reads them (a part of app_clock.c). The memory: a constant table in the app file.
+// clockcore: the cities of the world clock with the POSIX TZ text of their zone (the rules of 2026). tz.c (tfn/tz.h)
+// reads these texts (the "Mm.w.d/time" rules, <+0330> names, h:mm offsets). In the order of the names (English). The
+// zones of SETUP > CLOCK > TIME ZONE and of the CLOCK app (clockcore.h includes this file).
+// The memory: a constant table in each program that includes it (the firmware, the app file of CLOCK).
 typedef struct {
     const char *name[2];  // English, Hebrew
     const char *tz;

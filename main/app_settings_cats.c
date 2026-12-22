@@ -37,6 +37,13 @@ static const uint8_t ORDER[] = {
 #endif
         R_FRIENDS,
         R_POOL,
+        CAT_MARK + SC_CLOCK,
+        R_CTIME,
+        R_CDATE,
+        R_CZONE,
+        R_CDST,
+        R_CH24,
+        R_CFACE,
         CAT_MARK + SC_NOTIFY,
         R_NOTIFY,
         CAT_MARK + SC_POWER,
@@ -65,8 +72,8 @@ static const uint8_t ORDER[] = {
         R_ABOUT,
 };
 
-static const char *const NAMES[SC_N] = {"DISPLAY",      "SOUND",   "CONNECT", "NOTIFICATIONS",
-                                        "POWER & KEYS", "SENSORS", "SYSTEM"};
+static const char *const NAMES[SC_N] = {"DISPLAY",       "SOUND",        "CONNECT", "CLOCK",
+                                        "NOTIFICATIONS", "POWER & KEYS", "SENSORS", "SYSTEM"};
 bool set_have[N_ROWS];   // the rows that this board shows (set_init)
 int set_cat = -1;        // the category open now (-1: the first level)
 uint8_t set_cats[SC_N];  // the categories with rows on this board
@@ -187,6 +194,17 @@ static const char *row_word(int r)
         return "MEMORY";
     case R_ABOUT:
         return "ABOUT";
+    case R_CTIME:
+    case R_CDATE:
+        return "TIME, DATE";
+    case R_CZONE:
+        return "TIME ZONE";
+    case R_CDST:
+        return "DST";
+    case R_CH24:
+        return "24-HOUR";
+    case R_CFACE:
+        return "WATCH FACE";
 #if CONFIG_TFN_THEMES
     case R_THEME:
         return "THEME";

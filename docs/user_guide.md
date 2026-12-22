@@ -30,8 +30,8 @@ when an installed app stops the board at each start.
 
 ## 2. SETUP
 
-SETUP (in the group SETTINGS) opens on its categories: DISPLAY, SOUND, CONNECT, NOTIFICATIONS, POWER & KEYS, SENSORS
-and SYSTEM. On a round board they are a carousel, as the round menu: swipe to move, tap the middle tile (or push the
+SETUP (in the group SETTINGS) opens on its categories: DISPLAY, SOUND, CONNECT, CLOCK, NOTIFICATIONS, POWER & KEYS,
+SENSORS and SYSTEM. On a round board they are a carousel, as the round menu: swipe to move, tap the middle tile (or push the
 wheel) to open. On the other boards they are rows of a list. A category opens the list of its rows (NOTIFICATIONS
 opens its page at once). Drag the list up or down to scroll. A short drag moves one row. On a round board the list
 uses the whole circle and the row in the middle is the focus of the wheel.
@@ -45,6 +45,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, SCREEN SLEEP, STANDBY |
 | SOUND | VOLUME, SOUND, UI SOUNDS, VIBRATION, TOUCH VIBRATION, SOUND TO USB |
 | CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, FORGET IPHONE, FRIENDS, POOL |
+| CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | NOTIFICATIONS | the page of the notices (section 4) |
 | POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
 | SENSORS | DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |
@@ -60,6 +61,11 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |
 | THEME | The look of the system screens: CLASSIC, or AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) |
 | SCREEN SLEEP | The time before the screen goes off |
+| TIME, DATE | The time and the date now, and where they come from. SET: keys up and down, then SET (a long press on a key: 10 steps). Use it with no network: the time of the network replaces it when the board is online |
+| TIME ZONE | The city of the board (the cities of the world clock of CLOCK). It is the one zone of the board: CLOCK, the alarms, the menus and STANDBY use it, and the home city of CLOCK is the same city |
+| AUTO DST | ON (the default): the summer time by the rules of the zone. OFF: the standard time of the zone all year |
+| 24-HOUR | 14:05 or 2:05 PM in CLOCK and STANDBY |
+| WATCH FACE | The face of CLOCK on a round board: RETRO LCD, CHRONOGRAPH or DIGITAL (only a round board) |
 | POWER OFF | The time in standby on the battery before the board turns off |
 | WAKE ON MOVE | A move of the board lights the screen, or only a touch or a key |
 | SCREEN KEY | ON: BOOT turns the screen off and on, and PWR at the top of the menu turns the screen off (ON by default on the AMOLED-1.75C) |

@@ -179,6 +179,13 @@ static int ctrl_right(int r)
         return CTRL_TCAL;
     case R_TOUCH:
         return CTRL_TOUCH;
+    case R_CTIME:
+    case R_CDATE:
+    case R_CZONE:
+    case R_CDST:
+    case R_CH24:
+    case R_CFACE:
+        return CTRL_CTIME + (r - R_CTIME);  // (the rows of CLOCK and their controls are in the same order)
     default:
         return CTRL_NONE;
     }
@@ -536,6 +543,10 @@ static bool do_ctrl_power(int c)
 
 static void do_ctrl(int c)
 {
+    if (c >= CTRL_CTIME && c <= CTRL_CFACE) {
+        set_clock_ctrl(c);  // (CLOCK: the rows of app_settings_clock.c)
+        return;
+    }
     if (do_ctrl_page(c) || do_ctrl_power(c) || do_ctrl_ios(c)) {
         settings_save();
         return;
@@ -882,6 +893,9 @@ static void set_init(void)
         if (BOARD_WHEEL && (r == R_USBSND || r == R_SKEY)) {
             continue;  // (the Watcher: its USB-C goes to a USB-UART
         }
+        if (r == R_CFACE && !BOARD_ROUND) {
+            continue;  // (the watch faces of CLOCK: a round panel only)
+        }
         // converter, not to the chip; the wheel is no screen key)
         set_have[r] = true;
     }
@@ -1091,6 +1105,11 @@ static void wheel_step(int st, int pr)
             sfx_play(SFX_TICK);
         }
         break;
+    case PAGE_CZONE:
+        if (set_czone_wheel(st, pr)) {
+            page_done();
+        }
+        break;
     case PAGE_ASK:
         if (st) {
             set_ask_focus = set_ask_focus < 0 ? 0 : (set_ask_focus + (st < 0 ? -st : st)) % 2;
@@ -1152,6 +1171,16 @@ static void set_input(const input_event_t *ev)
         return;
     case PAGE_CALIB:
         if (calib_input(ev, ev->t_ms)) {
+            page_done();
+        }
+        return;
+    case PAGE_CZONE:
+        if (set_czone_input(ev)) {
+            page_done();
+        }
+        return;
+    case PAGE_CSET:
+        if (set_cset_input(ev)) {
             page_done();
         }
         return;
@@ -1230,6 +1259,9 @@ static void set_update(int64_t now)
     if (set_page == PAGE_CALIB) {
         calib_update(now);
     }
+    if (set_page == PAGE_CZONE) {
+        set_czone_update(now);
+    }
     if (set_page == PAGE_WIFI && !wifi_scanning()) {
         wifi_ap_t tmp[16];
         int n = wifi_scan_results(tmp, 16);
@@ -1282,6 +1314,12 @@ static void set_render(int64_t now)
         break;
     case PAGE_CALIB:
         calib_render(now);
+        break;
+    case PAGE_CZONE:
+        set_czone_render();
+        break;
+    case PAGE_CSET:
+        set_cset_render();
         break;
 #if BOARD_ROUND
     case PAGE_CATS:

@@ -273,6 +273,12 @@ enum {
     R_STORE,  // STORE SOURCE: AUTO, MANAGER or STATIC (tfn_sstore.h)
     R_PUB,    // TRUSTED PUBLISHERS: the keys that can sign an app (tfn_pub.h)
     R_POOL,   // POOL: the pool of this board, its members, LEAVE, JOIN (pool_page.h)
+    R_CTIME,  // CLOCK: TIME (now; SET), DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE (app_settings_clock.c)
+    R_CDATE,
+    R_CZONE,
+    R_CDST,
+    R_CH24,
+    R_CFACE,  // (a round panel only: the face of the CLOCK app)
     R_TEMP,   // the temperature of the chip, an info line before ABOUT
     R_MEM,    // the free memory: internal RAM and PSRAM
     R_ABOUT,
@@ -284,6 +290,7 @@ enum {
     SC_DISPLAY,
     SC_SOUND,
     SC_CONNECT,
+    SC_CLOCK,
     SC_NOTIFY,
     SC_POWER,
     SC_SENSORS,
@@ -357,6 +364,12 @@ enum {
 #if CONFIG_TFN_DIAL
     CTRL_DIAL,
 #endif
+    CTRL_CTIME,  // the rows of CLOCK (app_settings_clock.c)
+    CTRL_CDATE,
+    CTRL_CZONE,
+    CTRL_CDST,
+    CTRL_CH24,
+    CTRL_CFACE,
     CTRL_CAT,  // a category row (the first level of a board with no round panel)
 };
 
@@ -374,7 +387,9 @@ enum {
     PAGE_PUB,
     PAGE_POOL,
     PAGE_STANDBY,
-    PAGE_CATS  // the first level: the categories
+    PAGE_CATS,   // the first level: the categories
+    PAGE_CZONE,  // CLOCK > TIME ZONE: the cities (app_settings_clock.c)
+    PAGE_CSET    // CLOCK > TIME or DATE: SET
 };
 
 // the WiFi page and its keyboard. THE THUMB: the rows are 43 px (3.49, 5.7 mm) and 58 px (the 320 x 240
@@ -502,6 +517,19 @@ const char *set_cat_name(int c);
 void set_cat_about(int c, char *buf, int n);
 // s ends at the last ", " where fits(s) is true; returns the rest after it (NULL: all of s fits, or not one word)
 char *set_words_fit(char *s, bool (*fits)(const char *s));
+// app_settings_clock.c (SETUP > CLOCK)
+// the texts of a row of CLOCK: its name, two short lines (l1, l2: n bytes each), the label of its button (*btn) or a
+// switch (*btn NULL, *on); false = not a row of CLOCK
+bool set_clock_row(int r, const char **name, char *l1, char *l2, int n, const char **btn, bool *on);
+void set_clock_ctrl(int c);  // a control of a row of CLOCK (CTRL_CTIME .. CTRL_CFACE)
+void set_czone_open(void);
+bool set_czone_input(const input_event_t *ev);  // true = the page is done (a city, or BACK)
+bool set_czone_wheel(int steps, int pushes);    // true = the page is done
+void set_czone_update(int64_t now);
+void set_czone_render(void);
+void set_cset_open(bool date);
+bool set_cset_input(const input_event_t *ev);  // true = the page is done (SET, or BACK)
+void set_cset_render(void);
 // app_settings_tiles.c (the round carousel of the categories, the icons)
 void set_cats_focus(int c);
 void set_cat_icon(int c, int x, int y, int s);
