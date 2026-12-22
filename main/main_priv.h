@@ -107,6 +107,19 @@ void mai_pwr_key_poll(int64_t t);
 bool mai_go_back(void);
 void mai_boot_key_poll(int64_t t);
 void mai_keys_two_poll(int64_t t);  // KEY B of an app with APP_KEY_TWO
+#if CONFIG_TFN_BOOT_HOLD_OFF
+// a hold of BOOT powers off (CONFIG_TFN_BOOT_HOLD_OFF): the countdown shows now; its overlay (over all the layers)
+bool mai_off_shows(void);
+void mai_off_overlay(void);
+#else
+static inline bool mai_off_shows(void)
+{
+    return false;
+}
+static inline void mai_off_overlay(void)
+{
+}
+#endif
 void mai_calm_wait(int ms);
 bool mai_pull_allow(void);
 bool tennis_two_players(void);

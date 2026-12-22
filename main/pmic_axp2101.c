@@ -6,8 +6,17 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 
 static const char *TAG = "board";
+
+// 0x27 (XPowersLib IRQ_OFF_ON_LEVEL_CTRL): bits 5..4 the long press IRQ time (1, 1.5, 2, 2.5 s), bits 3..2 the forced
+// power off time of PWR (4, 6, 8, 10 s), bits 1..0 the power on time (128 ms, 512 ms, 1 s, 2 s).
+#if CONFIG_TFN_BOOT_HOLD_OFF
+#define PKEY_TIME 0x0C  // long press IRQ after 1 s, power off after 10 s (BOOT powers off: PWR is the last escape)
+#else
+#define PKEY_TIME 0x00  // long press IRQ after 1 s, power off after 4 s
+#endif
 
 bool axp2101_wait_id(i2c_master_dev_handle_t axp)
 {
@@ -30,9 +39,9 @@ void axp2101_init_basic(i2c_master_dev_handle_t axp, uint8_t *pmu_on, uint8_t *p
     // (the sources of the last turn-on and turn-off, before any change: the console "pmu" shows them again)
     reg_read(axp, 0x20, pmu_on, 1);
     reg_read(axp, 0x21, pmu_off, 1);
-    reg_write(axp, AXP_PKEY_TIME, 0x00);  // long press IRQ after 1 s, power off after 4 s
-    reg_write(axp, AXP_ADC_EN, 0x1F);     // the battery, TS, VBUS, VSYS voltages and the die temperature
-    reg_write(axp, AXP_IRQ_ST1, 0xFF);    // remove old key events
+    reg_write(axp, AXP_PKEY_TIME, PKEY_TIME);
+    reg_write(axp, AXP_ADC_EN, 0x1F);   // the battery, TS, VBUS, VSYS voltages and the die temperature
+    reg_write(axp, AXP_IRQ_ST1, 0xFF);  // remove old key events
 }
 
 static int s_vbus = -1;  // 0x00 bit 5: VBUS good (a charger or a PC); -1 before the first read

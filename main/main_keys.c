@@ -1,8 +1,10 @@
-// The keys of the board: the BOOT key (CHAT, the key of an app, the screen key), the PWR key (back to the menu,
-// the power off; the wheel of the Watcher), and the rule that lets a pull from the top open the settings panel.
+// The keys of the board: the BOOT key (CHAT, the key of an app, the screen key; the power off with
+// CONFIG_TFN_BOOT_HOLD_OFF), the PWR key (back to the menu, the power off; the wheel of the Watcher), and the rule that
+// lets a pull from the top open the settings panel.
 #include "main_priv.h"
 #include "tfn_listen.h"
 #include "standby.h"
+#include "tfn/theme.h"
 
 static const char *TAG = "main";
 
@@ -52,8 +54,83 @@ static bool pwr_key_now(void)
     s_pwr_seen = false;
     return d;
 }
+#if CONFIG_TFN_BOOT_HOLD_OFF
+// THE POWER-OFF KEY (CONFIG_TFN_BOOT_HOLD_OFF, the AMOLED-1.75C): BOOT is not the talk key, CHAT or the screen key
+// here. A push shorter than OFF_SHOW_MS is the short press of PWR (back, the screen key). A longer hold shows POWER
+// OFF with a countdown (mai_off_overlay) and powers off at PWR_HOLD_MS; a release before that cancels it. A push with
+// the screen off only wakes it. An app with app_t.key gets each BOOT press instead (mai_boot_key_poll): no power off.
+#define OFF_SHOW_MS 400
+static int64_t s_off_at;   // the key is down since this time (0: up)
+static bool s_off_armed;   // this push may power off: the screen was on at the push
+static int s_off_left_ms;  // the countdown of the overlay (0: no overlay)
+static void pwr_short(int64_t t, const char *why);
+
+static void off_key_poll(int64_t t, bool down)
+{
+    if (!down) {
+        const int64_t held = s_off_at ? t - s_off_at : 0;
+        if (s_off_armed && held >= PWR_SHORT_MS && held < OFF_SHOW_MS) {
+            pwr_short(t, "the BOOT key");
+        } else if (s_off_left_ms) {
+            ESP_LOGI(TAG, "power off: cancelled");
+            menu_redraw_all();  // (the menu draws only what changes: all of it after the overlay)
+        }
+        s_off_at = 0;
+        s_off_armed = false;
+        s_off_left_ms = 0;
+        return;
+    }
+    mai_touch_at = mai_hand_at = t;
+    if (!s_off_at) {
+        s_off_at = t;
+        s_off_armed = mai_saver == SAVER_ON;
+        if (!s_off_armed) {
+            mai_wake(t, "the BOOT key");  // this push only wakes the screen
+        }
+        return;
+    }
+    if (!s_off_armed) {
+        return;
+    }
+    mai_active_at = t;  // (the screen stays on while the countdown shows)
+    const int64_t held = t - s_off_at;
+    s_off_left_ms = held >= OFF_SHOW_MS ? (int)(PWR_HOLD_MS - held) : 0;
+    if (held >= PWR_HOLD_MS) {
+        ESP_LOGI(TAG, "power off: the BOOT key");
+        settings_save();
+        board_power_off();
+    }
+}
+
+bool mai_off_shows(void)
+{
+    return s_off_left_ms > 0;
+}
+
+// POWER OFF, the seconds left and a bar that runs out, in the middle of the screen (over all the layers)
+void mai_off_overlay(void)
+{
+    if (s_off_left_ms <= 0) {
+        return;
+    }
+    const int u = gfx_native() ? 2 : 1;
+    const int w = gfx_w * 3 / 4, h = 84 * u, x = (gfx_w - w) / 2, y = (gfx_h - h) / 2;
+    gfx_fill_rect(x, y, w, h, THEME_OTA_BG);
+    gfx_frame_rect(x, y, w, h, 2, THEME_OTA_FAULT);
+    char s[32];
+    snprintf(s, sizeof s, "POWER OFF IN %d.%d S", s_off_left_ms / 1000, s_off_left_ms % 1000 / 100);
+    const int sc = gfx_text_width(s, 2 * u) <= w - 12 * u ? 2 * u : u;
+    gfx_text_center_in(x, w, y + 10 * u, s, sc, THEME_OTA_TEXT);
+    const int bw = w - 32 * u, bx = x + 16 * u, by = y + 36 * u;
+    gfx_fill_rect(bx, by, bw, 12 * u, THEME_OTA_TRACK);
+    gfx_fill_rect(bx, by, bw * s_off_left_ms / (PWR_HOLD_MS - OFF_SHOW_MS), 12 * u, THEME_OTA_FAULT);
+    gfx_text_center_in(x, w, y + 58 * u, "RELEASE TO CANCEL", u, THEME_OTA_TEXT_DIM);
+}
+#endif
+
 // The BOOT key of the 3.49: a long press (0.7 s) opens CHAT and listens (in CHAT: the same as a tap). In an app with
-// app_t.key (WRONG ROOM: a jump) each press goes to the app, and the key opens no CHAT.
+// app_t.key (WRONG ROOM: a jump) each press goes to the app, and the key opens no CHAT. With CONFIG_TFN_BOOT_HOLD_OFF
+// the key is the power-off key (off_key_poll) unless such an app is open.
 void mai_boot_key_poll(int64_t t)
 {
     static int64_t down_at, up_at;
@@ -61,6 +138,15 @@ void mai_boot_key_poll(int64_t t)
     bool own = mai_app && mai_app->key;
     const bool seen = s_boot_seen;  // (a push in the calm wait: down for this read)
     s_boot_seen = false;
+#if CONFIG_TFN_BOOT_HOLD_OFF
+    off_key_poll(t, !own && (boot_key_now() || seen));
+    if (!own) {
+        down_at = 0;
+        talk = false;
+        s_key_eaten = false;
+        return;
+    }
+#endif
     if (!boot_key_now() && !seen) {
         // a short press that nothing else took (not the panel, not an app with the key, not the long press of CHAT)
         if (down_at && !done && !own && t - down_at >= PWR_SHORT_MS && settings_screen_key()) {
@@ -286,6 +372,19 @@ void mai_pwr_key_poll(int64_t t)
     down_at = 0;
 }
 #else
+// the short press of PWR: back (mai_go_back), at the top level of the menu the screen key
+static void pwr_short(int64_t t, const char *why)
+{
+    if (!mai_go_back() && settings_screen_key()) {
+        screen_key(t, why);
+    }
+}
+
+#if CONFIG_TFN_BOOT_HOLD_OFF
+#define PWR_HOLD_OFF 0  // (BOOT powers off: a long press of PWR does nothing)
+#else
+#define PWR_HOLD_OFF 1
+#endif
 void mai_pwr_key_poll(int64_t t)
 {
     // The key can still be down from the power-on push. Use it after the first release.
@@ -306,16 +405,14 @@ void mai_pwr_key_poll(int64_t t)
         mai_active_at = t;
         if (down_at == 0) {
             down_at = t;
-        } else if (t - down_at >= PWR_HOLD_MS) {
+        } else if (PWR_HOLD_OFF && t - down_at >= PWR_HOLD_MS) {
             settings_save();
             board_power_off();
         }
         return;
     }
-    if (armed && down_at && t - down_at >= PWR_SHORT_MS) {
-        if (!mai_go_back() && settings_screen_key()) {
-            screen_key(t, "the PWR key");  // at the top level of the menu: the screen off
-        }
+    if (armed && down_at && t - down_at >= PWR_SHORT_MS && (PWR_HOLD_OFF || t - down_at < PWR_HOLD_MS)) {
+        pwr_short(t, "the PWR key");
     }
     armed = true;
     down_at = 0;
