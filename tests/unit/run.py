@@ -17,8 +17,8 @@ test_trktag.c runs the tracker classifier (libs/trktag/trktag.h) on advertising 
 test_orb_trk.c the walk, the place fit and the layers of the radar of ORB RADAR (apps/orbradar/orb_trk.c);
 test_orb_ble.c the names and the type guesses of its BLE layer (apps/orbradar/orb_ble.c); test_orb_lbl.c the
 places of the labels on its radar (apps/orbradar/orb_lbl.c).
-test_cl_proto.c runs the frames of the link of CLAUDE to its PC bridge (apps/claude/cl_proto.c); test_cl_text.c its
-Latin-1 text and the lines of its screen (apps/claude/cl_text.c).
+test_cl_proto.c runs the frames of the link of CLAUDE and OPENCODE to tfn-talk (libs/talklink/cl_proto.c); test_cl_text.c
+their Latin-1 text and the lines of the screen (libs/talklink/cl_text.c).
 test_dial.c runs the dial gestures (main/dial_core.c) on made traces and on the traces of a board
 (tests/unit/vectors/dial_*.csv). test_input_gate.c runs the real touch task of main/input.c (the fakes of tests/unit/fake_input/): the rule of a
 consent. test_pub_web.c compiles main/tfn_pub.c (the fakes of tests/unit/fake_pub/): the answer of GET /api/pub and
@@ -97,8 +97,8 @@ TESTS = [
     ('test_orb_ble.c', ['apps/orbradar/orb_ble.c'], []),
     ('test_orb_lbl.c', ['apps/orbradar/orb_lbl.c'], []),
     # CLAUDE: the frames of the link to the PC bridge, the Latin-1 text and the lines of the screen
-    ('test_cl_proto.c', ['apps/claude/cl_proto.c'], []),
-    ('test_cl_text.c', ['apps/claude/cl_text.c'], []),
+    ('test_cl_proto.c', ['libs/talklink/cl_proto.c'], []),
+    ('test_cl_text.c', ['libs/talklink/cl_text.c'], []),
     ('test_ota_sig.c', ['main/ota_sig.c', 'tests/unit/host_crypto.c'], [VEC]),
     ('test_ota_flow.c', ['main/ota_flow.c', 'main/ota_sig.c', 'tests/unit/host_crypto.c'], [VEC]),
     ('test_tfn_id.c', [], []),
