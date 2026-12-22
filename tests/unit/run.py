@@ -89,6 +89,8 @@ TESTS = [
     ('test_ble_net_wire.c', ['main/ble_net_wire.c'], []),
     # the radar of ORB RADAR: the classifier of the trackers (libs/trktag), the walk and the fit, the BLE labels
     ('test_trktag.c', [], [], ['libs']),
+    # the clock model of SETUP > CLOCK and the CLOCK app (libs/clockcore): the zone, DST, the faces, the stopwatch
+    ('test_clockcore.c', ['main/tz.c'], [], ['libs']),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),
     ('test_orb_ble.c', ['apps/orbradar/orb_ble.c'], []),
     ('test_orb_lbl.c', ['apps/orbradar/orb_lbl.c'], []),
