@@ -538,3 +538,53 @@ void haptic_play(haptic_t p)
 {
     (void)p;
 }
+
+// ---------------------------------------------------------------- SETUP > CLOCK (app_settings_clock.c)
+bool set_clock_row(int r, const char **name, char *l1, char *l2, int n, const char **btn, bool *on)
+{
+    (void)r;
+    (void)name;
+    (void)l1;
+    (void)l2;
+    (void)n;
+    (void)btn;
+    (void)on;
+    return false;
+}
+
+void set_clock_ctrl(int c)
+{
+    (void)c;
+}
+
+bool set_czone_input(const input_event_t *ev)
+{
+    (void)ev;
+    return true;
+}
+
+bool set_czone_wheel(int steps, int pushes)
+{
+    (void)steps;
+    (void)pushes;
+    return false;
+}
+
+void set_czone_update(int64_t now)
+{
+    (void)now;
+}
+
+void set_czone_render(void)
+{
+}
+
+bool set_cset_input(const input_event_t *ev)
+{
+    (void)ev;
+    return true;
+}
+
+void set_cset_render(void)
+{
+}

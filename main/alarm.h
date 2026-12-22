@@ -9,8 +9,9 @@
 
 void alarm_init(void);  // main.c: load, read the clock chip, start the task
 void clock_log(void);   // the console "clock": the source, the time, the time of the chip
-// Set the time (UTC seconds) from a source with no network, as the time of an iPhone (ios_link.c): the system clock and
-// the clock chip; clock_source() says 1 then (not the network). Only in a build with CONFIG_TFN_IOS_LINK.
+// Set the time (UTC seconds) from a source with no network, as the time of an iPhone (ios_link.c) or SETUP > CLOCK > SET
+// TIME: the system clock and the clock chip; clock_source() says 1 then (not the network, which replaces it when the
+// board is online).
 void clock_set_time(int64_t utc);
 // SPEAK AT AN ALARM (SETUP > NOTIFICATIONS, store key sp_alarm, default off): a board with the voice (the app VOICE)
 // says the time, the label and the weather at an alarm, and the length of a timer at its end

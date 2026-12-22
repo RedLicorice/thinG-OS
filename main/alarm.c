@@ -166,15 +166,14 @@ int clock_source(void)
     return clock_time_ok() ? (s_src ? s_src : 2) : 0;
 }
 
-#if CONFIG_TFN_IOS_LINK
 void clock_set_time(int64_t utc)
 {
     struct timeval tv = {.tv_sec = (time_t)utc, .tv_usec = 0};
     settimeofday(&tv, NULL);
     s_src = 1;
     rtc_write(utc);
+    s_wake = true;  // (the alarms: the new time at once)
 }
-#endif
 
 void clock_sync(void)
 {
