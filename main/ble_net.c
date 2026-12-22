@@ -37,6 +37,7 @@
 #include "esp_heap_caps.h"
 #include "esp_event.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_wifi.h"
 #include "esp_http_client.h"
 #include "host/ble_hs.h"
@@ -93,11 +94,11 @@ static volatile bool s_sub;                   // it subscribed to tx (or NimBLE 
 static volatile bool s_run;                   // the stream of the board runs (HELLO went; no BYE yet)
 static volatile bool s_up;                    // the HELLO of the phone came: the network interface is up
 static volatile bool s_busy;                  // the short connection interval (IP frames flow)
-static volatile bool s_ip_out;                // the tcpip task queued an IP frame (the pump asks for the speed)
+static uint32_t s_ip_out;                     // the tcpip task queued an IP frame (the pump asks for the speed)
 static volatile bool s_state_due;             // STATE changed (WiFi, the open app): the pump sends it
-static volatile bool s_blocked;               // the pump waits for a buffer of the pool
-static volatile bool s_kicked;                // the pump is on the queue of the host task
-static bool s_sent_wifi;                      // the last STATE that went
+static uint32_t s_blocked;                    // the pump waits for a buffer of the pool
+static uint32_t s_kicked;  // the pump is on the queue of the host task (32 bits: native atomics, no libatomic)
+static bool s_sent_wifi;   // the last STATE that went
 static char s_sent_app[32];
 static uint32_t s_n_rx_ip, s_n_tx_ip, s_n_rx_drop, s_n_tx_drop, s_n_notes;
 
@@ -123,12 +124,13 @@ static bool s_events;
 
 static void pump(void);
 static void idle_end(void);
-static ble_timer_t s_pump_t = BLE_TIMER(pump);  // (armed at 0: the pump on the host task, from the other tasks)
-static ble_timer_t s_idle_t = BLE_TIMER(idle_end);
+// (armed at 0: the pump on the host task, from the other tasks. Their functions are set in ble_net_gatt: the timers
+// stay in the .bss in PSRAM)
+static ble_timer_t s_pump_t, s_idle_t;
 
 static void kick(void)
 {
-    if (!__atomic_exchange_n(&s_kicked, true, __ATOMIC_ACQ_REL)) {
+    if (!__atomic_exchange_n(&s_kicked, 1, __ATOMIC_ACQ_REL)) {
         ble_timer_arm(&s_pump_t, 0);
     }
 }
@@ -239,7 +241,7 @@ static err_t nif_output(struct netif *n, struct pbuf *p, const ip4_addr_t *to)
         return ERR_OK;  // (a dropped packet: TCP sends it again)
     }
     s_n_tx_ip++;
-    s_ip_out = true;
+    __atomic_store_n(&s_ip_out, 1, __ATOMIC_RELEASE);
     kick();
     return ERR_OK;
 }
@@ -438,7 +440,7 @@ static void sess_end(const char *why)
     xSemaphoreGive(s_qlock);
     s_sub = false;
     s_conn = CONN_NONE;
-    s_blocked = false;
+    __atomic_store_n(&s_blocked, 0, __ATOMIC_RELEASE);
 }
 
 static bool peer_ok(uint16_t conn)
@@ -543,7 +545,7 @@ static os_error_t pool_put(struct os_mempool_ext *mpe, void *data, void *arg)
 {
     (void)arg;
     const os_error_t rc = os_memblock_put_from_cb(&mpe->mpe_mp, data);
-    if (__atomic_exchange_n(&s_blocked, false, __ATOMIC_ACQ_REL) && s_sub) {
+    if (__atomic_exchange_n(&s_blocked, 0, __ATOMIC_ACQ_REL) && s_sub) {
         kick();
     }
     return rc;
@@ -551,10 +553,10 @@ static os_error_t pool_put(struct os_mempool_ext *mpe, void *data, void *arg)
 
 static struct os_mbuf *note_get(void)
 {
-    s_blocked = true;  // (first: a buffer that comes back during the request wakes the pump)
+    __atomic_store_n(&s_blocked, 1, __ATOMIC_RELEASE);  // (first: a buffer that comes back meanwhile wakes the pump)
     struct os_mbuf *om = os_mbuf_get_pkthdr(&s_omp, 0);
     if (om) {
-        s_blocked = false;
+        __atomic_store_n(&s_blocked, 0, __ATOMIC_RELEASE);
         om->om_data += LEAD;
     }
     return om;
@@ -582,8 +584,8 @@ static void state_put(void)
 
 static void pump(void)
 {
-    __atomic_store_n(&s_kicked, false, __ATOMIC_RELEASE);
-    if (__atomic_exchange_n(&s_ip_out, false, __ATOMIC_ACQ_REL)) {
+    __atomic_store_n(&s_kicked, 0, __ATOMIC_RELEASE);
+    if (__atomic_exchange_n(&s_ip_out, 0, __ATOMIC_ACQ_REL)) {
         ip_frame();
     }
     const uint16_t c = s_conn;
@@ -633,6 +635,8 @@ static void pump(void)
 // ---------------------------------------------------------------- the user of the stack (ble_core.c)
 bool ble_net_gatt(void)
 {
+    s_pump_t.fn = pump;
+    s_idle_t.fn = idle_end;
     ble_uuid_from_str(&s_uuid[0], SVC_UUID);
     ble_uuid_from_str(&s_uuid[1], RX_UUID);
     ble_uuid_from_str(&s_uuid[2], TX_UUID);
