@@ -188,8 +188,8 @@ void men_round_render(int64_t now)
     car_rim(ta);
 
     // the top, like a watch face: the battery and the WiFi, the time (big), the title (the level; in a group in a group,
-    // the path of its parents before it)
-    const char *title = men_level < 0 ? "TFN OS" : men_gname(men_level);
+    // the path of its parents before it; the top level has no title, the time says enough)
+    const char *title = men_level < 0 ? "" : men_gname(men_level);
     char up[96], line[160];
     men_level_path(men_level, true, up, sizeof up, r_up_fits);
     snprintf(line, sizeof line, "%s%s%s", up, up[0] ? "  >  " : "", title);
