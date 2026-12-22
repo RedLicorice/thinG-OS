@@ -176,7 +176,16 @@ menu "TFN OS"
             zone saved, and all the apps of the store. Off: the board speaks English only (each "*_lang" key of an app
             reads 0, the LANGUAGE item of an app panel is hidden), the keyboard has no Hebrew set, the STANDBY has no
             Hebrew date or Jewish holidays, the time zone of a fresh board is UTC, and the store hides the apps made
-            for Israel only (main/tfn_store.c REGION_IL_APPS).
+            for Israel only (main/tfn_store.c REGION_HIDE).
+
+    config TFN_STORE_HIDE
+        string "The store apps that this build hides (store ids, spaces between)"
+        default ""
+        help
+            main/tfn_store.c: the store does not show or install these apps (as the Israel-only apps with no
+            TFN_REGION_IL). Empty (the default): the store shows all its apps. The AMOLED-1.75C hides "ai_limits" (AI
+            LIMITS signs in to the Claude and ChatGPT accounts of the owner). The console "apps rm <id>" removes an
+            app that is already there, with its data (main/tfn_install.c APP_DATA).
 
     config TFN_SCREEN_KEY_DEFAULT
         bool "SETUP > SCREEN KEY is ON on a board that has no choice saved"

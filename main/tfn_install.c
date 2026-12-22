@@ -425,13 +425,52 @@ bool tfn_move(const char *id, int place, char *msg, int len)
     return ok;
 }
 
-// a remove with the mark of id: the folders of the id in both places (the list can be a step behind the folders)
+// THE DATA OF A STORE APP OUTSIDE ITS FOLDER: the files in /data and the saved keys that the app keeps by itself. A
+// remove deletes them too (also when the folder went before), so no login or token of the app stays on the board.
+// AI LIMITS: its OAuth logins (ai_limits.key; on a protected board the account vault), its last values, its keys.
+static const struct {
+    const char *id;
+    const char *files[4];
+    const char *keys[5];
+    bool vault;  // the account vault of device protection (tfn/device_guard.h) is the app's
+} APP_DATA[] = {
+        {"ai_limits",
+         {STORAGE_ROOT "/ai_limits.key", STORAGE_ROOT "/ai_limits.kew", STORAGE_ROOT "/ai_limits.txt"},
+         {"ai_limits_scr", "ai_limits_ivl", "ai_limits_alm", "ai_limits_avol"},
+         true},
+};
+
+// the data of id outside its folder: returns how many files and keys went
+static int remove_app_data(const char *id)
+{
+    int n = 0;
+    for (size_t i = 0; i < sizeof APP_DATA / sizeof APP_DATA[0]; i++) {
+        if (strcmp(id, APP_DATA[i].id)) {
+            continue;
+        }
+        for (int f = 0; f < 4 && APP_DATA[i].files[f]; f++) {
+            n += remove(APP_DATA[i].files[f]) == 0;
+        }
+        for (int k = 0; k < 5 && APP_DATA[i].keys[k]; k++) {
+            n += store_del(APP_DATA[i].keys[k]);
+        }
+        if (APP_DATA[i].vault && device_guard_accounts_write("", 0) == 1) {
+            n++;  // (an empty vault: the logins went; an ordinary build has no vault)
+        }
+        ESP_LOGI(TAG, "remove %s: %d files and keys of its data went", id, n);
+    }
+    return n;
+}
+
+// a remove with the mark of id: the folders of the id in both places (the list can be a step behind the folders), and
+// the data of the app outside them
 static bool remove_marked(const char *id, char *msg, int len)
 {
     if (open_now(id)) {
         snprintf(msg, len, "%s is open: close it first", id);
         return false;
     }
+    const int data = remove_app_data(id);
     char dir[40];
     struct stat st;
     int found = 0, gone = 0;
@@ -444,7 +483,10 @@ static bool remove_marked(const char *id, char *msg, int len)
         gone += tfa_rm_tree(dir);
     }
     tfn_rescan();
-    if (!found) {
+    if (!found && data) {
+        snprintf(msg, len, "removed the data of %s", id);  // (the folder went before: only its data was left)
+        return true;
+    } else if (!found) {
         snprintf(msg, len, "no installed app %s", id);
     } else {
         snprintf(msg, len, gone == found ? "removed %s" : "%s: not all files went", id);

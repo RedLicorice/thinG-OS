@@ -168,6 +168,20 @@ bool store_spill_del(const char *key)
     return i >= 0;
 }
 
+bool store_del(const char *key)
+{
+    bool gone = store_spill_del(key);
+    nvs_handle_t h;
+    if (strlen(key) <= 15 && nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_erase_key(h, key) == ESP_OK) {
+            nvs_commit(h);
+            gone = true;
+        }
+        nvs_close(h);
+    }
+    return gone;
+}
+
 settings_t g_settings = {
         .volume = CONFIG_TFN_VOLUME,
         .brightness = CONFIG_TFN_BRIGHTNESS,

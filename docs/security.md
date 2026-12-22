@@ -45,7 +45,11 @@ makes room one time and writes the key again; if that fails, the key holds until
 The web routes do not read or write the files and the folders of the system in `/data` (`web_data_sys_path()` in
 `main/web_util.c`): the spill store, the signature cache, the permission policy, the pool record, the account vault
 (`ai_accounts.enc`, `ai_accounts.tmp`), the old key files of the vault (`ai_limits.key`, `ai_limits.kew`: the board
-reads them into a new vault), the installed apps and the `.part` name of each. The check ignores the case of a name
+reads them into a new vault), the installed apps and the `.part` name of each. A remove of AI LIMITS (the menu, the
+store, `/api/apps` or the console `apps rm ai_limits`) also deletes its logins (`ai_limits.key`, `ai_limits.kew`, an
+empty account vault), its last values and its saved keys, also when its folder went before (`main/tfn_install.c`
+`APP_DATA`). A build can hide store apps with `CONFIG_TFN_STORE_HIDE` (the AMOLED-1.75C hides AI LIMITS: the board
+does not list or install it). The check ignores the case of a name
 and the dots and spaces at its end, as FAT does, and refuses a short FAT name (a first name with `~`). These are the
 web routes that touch `/data` (the handlers of the firmware; an app with a web page adds its own):
 
