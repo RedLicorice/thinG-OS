@@ -903,6 +903,11 @@ const char *const POWER_DEEP_NAMES[POWER_DEEP_CHOICES] = {"OFF", "10 S", "30 S",
 static int s_pwdeep = 3;
 int power_deep_choice(void) { return s_pwdeep; }
 void power_set_deep_choice(int i) { if (i >= 0 && i < POWER_DEEP_CHOICES) s_pwdeep = i; }
+// (SETUP: CHARGE LIMIT; the host has no charger: the row is hidden)
+const uint8_t POWER_CHG_PCT[POWER_CHG_CHOICES] = {80, 90, 100};
+int power_charge_limit(void) { return 2; }
+void power_set_charge_limit(int i) { (void)i; }
+bool power_charge_limit_ok(void) { return false; }
 __attribute__((weak)) bool power_deep_now(void) { return false; }
 __attribute__((weak)) int power_x(void) { return 0; }
 void link_stats(uint32_t *sent, uint32_t *failed) { *sent = 0; *failed = 0; }

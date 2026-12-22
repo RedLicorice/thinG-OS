@@ -146,6 +146,30 @@ void power_set_deep_choice(int i)
     ESP_LOGI(TAG, "deep idle on the battery: %s", POWER_DEEP_NAMES[i]);
 }
 
+const uint8_t POWER_CHG_PCT[POWER_CHG_CHOICES] = {80, 90, 100};
+static bool s_chg_ok;  // board_charge_limit() worked at the start
+
+int power_charge_limit(void)
+{
+    const uint32_t pct = store_get("chg_lim", CONFIG_TFN_CHARGE_LIMIT_DEFAULT);
+    return pct <= 80 ? 0 : pct <= 90 ? 1 : 2;
+}
+
+void power_set_charge_limit(int i)
+{
+    if (i < 0 || i >= POWER_CHG_CHOICES) {
+        return;
+    }
+    store_set("chg_lim", POWER_CHG_PCT[i]);
+    board_charge_limit(POWER_CHG_PCT[i]);
+    ESP_LOGI(TAG, "charge limit: %d %%", POWER_CHG_PCT[i]);
+}
+
+bool power_charge_limit_ok(void)
+{
+    return s_chg_ok;
+}
+
 bool power_light_sleep(void)
 {
     return store_get("pw_ls", 1) != 0;
@@ -465,6 +489,7 @@ void power_init(void)
 #endif
     s_mode_at = tfn_now_ms();
     src_restore();
+    s_chg_ok = board_charge_limit(POWER_CHG_PCT[power_charge_limit()]);  // (after board_init: the charger is up)
 #if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
     for (int c = 0; c < 2; c++) {
         s_idle_last[c] = ulTaskGetIdleRunTimeCounterForCore(c);
@@ -552,8 +577,9 @@ bool power_tick(int64_t now)
     bool chg = false;
     int pct = board_battery(&chg, NULL);
     // on USB power (or no battery): no power off; the time starts again. The 3.49 sees USB power only above a full
-    // cell (chg); a full battery on USB reads about 4.15 V, so a PC on the USB port (s_usb) counts too.
-    if (pct < 0 || chg || s_usb) {
+    // cell (chg); a full battery on USB reads about 4.15 V, so a PC on the USB port (s_usb) counts too. VBUS good
+    // (s_src_hw) counts on the AXP2101 boards: a charger that stopped at the CHARGE LIMIT gives no chg.
+    if (pct < 0 || chg || s_usb || s_src_hw == 1) {
         s_off_at = now;
         return false;
     }

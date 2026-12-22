@@ -320,6 +320,15 @@ static void about_id(int y, int left, char *buf, size_t bsz)
     }
 }
 
+// CHARGE LIMIT (power.h): the button with the limit now (a tap: the next one); returns the index in POWER_CHG_PCT
+static int chglim_ctl(int cy)
+{
+    static const char *const L[POWER_CHG_CHOICES] = {"80%", "90%", "100%"};
+    const int i = power_charge_limit();
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, L[i], 1, set_active == CTRL_CHGLIM, i < POWER_CHG_CHOICES - 1);
+    return i;
+}
+
 #if SET_WIDE
 #define SUB_R (RIGHT_X - 8)  // the end of the line under the name in a row with a control at RIGHT_X
 // THE TWO TEXTS OF A ROW: the name (scale 2) and the line under it (scale 1, colour c), from TEXT_X. The line must end
@@ -563,11 +572,27 @@ static void row_haptic(int r, int y, int cy)
     }
 }
 
+// CHARGE LIMIT: the limit now and what it gives
+static void row_chglim(int y, int cy, char *buf, size_t bsz)
+{
+    const int c = chglim_ctl(cy);
+    if (c < POWER_CHG_CHOICES - 1) {
+        snprintf(buf, bsz, "STOPS NEAR %d%%: A LONGER BATTERY LIFE", POWER_CHG_PCT[c]);
+    } else {
+        snprintf(buf, bsz, "FULL CHARGE: THE MOST TIME ON BATTERY");
+    }
+    row_text(y, "CHARGE LIMIT", buf, set_c_dim, SUB_R);
+}
+
 // the rows with a button at the right that opens a page or changes one setting
 static void row_open(int r, int y, int cy, char *buf, size_t bsz)
 {
     if (r == R_HAPTIC || r == R_HAPUI) {
         row_haptic(r, y, cy);
+        return;
+    }
+    if (r == R_CHGLIM) {
+        row_chglim(y, cy, buf, bsz);
         return;
     }
     if (r == R_DEV) {
@@ -684,6 +709,7 @@ static void draw_row(int i, int64_t now)
         break;
     case R_HAPTIC:
     case R_HAPUI:
+    case R_CHGLIM:
     case R_DEV:
     case R_NOTIFY:
     case R_STANDBY:
@@ -988,11 +1014,36 @@ static void row_frot(int y, int cy)
 #define ROW_DEFAULT(r, y, cy, buf, n) row_about((y), (buf), (n))
 #endif
 
+// the SCREEN KEY row: the state and ON / OFF
+static void row_skey(int y, int cy)
+{
+    bool on = settings_screen_key();
+    gfx_text(TEXT_X, y + 6, "SCREEN KEY", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, on ? "PWR IN THE MENU" : "OFF: THE KEYS", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, on ? "TURNS IT OFF" : "ACT AS BEFORE", 1, set_c_dim);
+    toggle(cy, on, set_active == CTRL_SKEY);
+}
+
+// CHARGE LIMIT: the limit now and what it gives, in two short lines
+static void row_chglim(int y, int cy, char *buf, size_t bsz)
+{
+    const int c = chglim_ctl(cy);
+    const bool full = c == POWER_CHG_CHOICES - 1;
+    snprintf(buf, bsz, "STOPS NEAR %d%%:", POWER_CHG_PCT[c]);
+    gfx_text(TEXT_X, y + 6, "CHARGE LIMIT", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, full ? "FULL CHARGE:" : buf, 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, full ? "MOST TIME ON BATTERY" : "LONGER BATTERY LIFE", 1, set_c_dim);
+}
+
 // the rows with a button at the right that opens a page or changes one setting
 static void row_open(int r, int y, int cy, char *buf, size_t bsz)
 {
     if (r == R_HAPTIC || r == R_HAPUI) {
         row_haptic(r, y, cy);
+        return;
+    }
+    if (r == R_CHGLIM) {
+        row_chglim(y, cy, buf, bsz);
         return;
     }
     if (r == R_TEMP || r == R_MEM) {
@@ -1096,14 +1147,9 @@ static void draw_row(int i, int64_t now)
         toggle(cy, on, set_active == CTRL_MOVE);
         break;
     }
-    case R_SKEY: {
-        bool on = settings_screen_key();
-        gfx_text(TEXT_X, y + 6, "SCREEN KEY", 2, set_c_text);
-        gfx_text(TEXT_X, cy + 10, on ? "PWR IN THE MENU" : "OFF: THE KEYS", 1, set_c_dim);
-        gfx_text(TEXT_X, cy + 22, on ? "TURNS IT OFF" : "ACT AS BEFORE", 1, set_c_dim);
-        toggle(cy, on, set_active == CTRL_SKEY);
+    case R_SKEY:
+        row_skey(y, cy);
         break;
-    }
     case R_WIFI:
         row_wifi(y, cy, buf, b2, sizeof(b2));
         break;
@@ -1121,6 +1167,7 @@ static void draw_row(int i, int64_t now)
         break;
     case R_HAPTIC:
     case R_HAPUI:
+    case R_CHGLIM:
     case R_TEMP:
     case R_MEM:
     case R_NOTIFY:

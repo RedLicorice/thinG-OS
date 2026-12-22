@@ -496,6 +496,23 @@ void power_set_deep_choice(int i)
     (void)i;
 }
 
+// CHARGE LIMIT (power.h): no such charger here (SETUP hides the row)
+const uint8_t POWER_CHG_PCT[POWER_CHG_CHOICES] = {80, 90, 100};
+int power_charge_limit(void)
+{
+    return 2;
+}
+
+void power_set_charge_limit(int i)
+{
+    (void)i;
+}
+
+bool power_charge_limit_ok(void)
+{
+    return false;
+}
+
 // the vibration (haptic.h): the rows of SETUP
 int haptic_level(void)
 {

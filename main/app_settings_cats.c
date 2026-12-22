@@ -42,6 +42,7 @@ static const uint8_t ORDER[] = {
         CAT_MARK + SC_POWER,
         R_POWER,
         R_DEEP,
+        R_CHGLIM,
         R_MOVE,
         R_SKEY,
         CAT_MARK + SC_SENSORS,
@@ -147,6 +148,8 @@ static const char *row_word(int r)
         return "POWER OFF";
     case R_DEEP:
         return "IDLE";
+    case R_CHGLIM:
+        return "CHARGE LIMIT";
     case R_MOVE:
         return "WAKE";
     case R_SKEY:
