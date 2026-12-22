@@ -2,6 +2,7 @@
 #include "console_priv.h"
 #include "pad_config.h"
 #include "rotate.h"
+#include "ble_net.h"
 
 static const char *TAG = "console";
 
@@ -200,8 +201,15 @@ void con_ble(char *cmd)
 {
     (void)cmd;
     char *a = strtok(NULL, " \t\r\n");
+#if CONFIG_TFN_BLE_NET
+    if (a && !strcmp(a, "net")) {
+        char *x = strtok(NULL, " \t\r\n");
+        ble_net_console(x, x ? strtok(NULL, " \t\r\n") : NULL);  // ("ble net", "ble net get <url>")
+        return;
+    }
+#endif
     if (!a || strcmp(a, "adv")) {
-        ESP_LOGI(TAG, "ble: ble adv [seconds]");
+        ESP_LOGI(TAG, "ble: ble adv [seconds]" BLE_NET_USAGE);
         return;
     }
     char *b = strtok(NULL, " \t\r\n");

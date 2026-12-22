@@ -66,6 +66,7 @@
 #include "tz.h"
 #include "friends.h"
 #include "app.h"
+#include "ble_net.h"
 
 static const char *TAG = "ios";
 
@@ -181,8 +182,9 @@ static volatile int s_phase = P_IDLE;
 static int s_step, s_prev_chr = -1;
 static bool s_tz_known;
 static int s_tz_off;
-static uint32_t s_seen_ref;       // the time of the last link before this connection (UTC s; 0 = not known)
-static volatile int s_fast = -1;  // the connection interval that the board asked for: 1 short, 0 long, -1 none
+static uint32_t s_seen_ref;  // the time of the last link before this connection (UTC s; 0 = not known)
+static volatile int s_fast =
+        -1;  // the connection interval that the board asked for: 1 short, 0 long, -1 none (2: BLE NET)
 
 static job_t s_jobs[NJOB];
 static int s_jn;
@@ -1120,14 +1122,48 @@ static void conn_params(bool fast)
              p.itvl_min * 5 / 4, p.itvl_max * 5 / 4, p.latency, rc);
 }
 
+#if CONFIG_TFN_BLE_NET
+// BLE NET (ble_net.c) carries IP frames: 15 ms (min = max: the one interval that the Apple guidelines allow with no
+// 15 ms between min and max), over the choice of want_fast()
+#define SPEED_NET 2
+static int want_speed(void)
+{
+    return ble_net_busy() ? SPEED_NET : want_fast();
+}
+static void speed_set(int speed)
+{
+    if (speed != SPEED_NET) {
+        conn_params(speed);
+        return;
+    }
+    const struct ble_gap_upd_params p = {.itvl_min = 12, .itvl_max = 12, .latency = 0, .supervision_timeout = 600};
+    s_fast = SPEED_NET;
+    ESP_LOGI(TAG, "asking for the connection interval of BLE NET (15 ms): %d", ble_gap_update_params(s_conn, &p));
+}
+
+bool ios_link_speed_update(uint16_t conn)
+{
+    if (conn == CONN_NONE || conn != s_conn) {
+        return false;
+    }
+    if (s_state == IOS_READY && want_speed() != s_fast) {
+        speed_set(want_speed());  // (before READY: ready() asks for it)
+    }
+    return true;
+}
+#else
+#define want_speed() want_fast()
+#define speed_set(s) conn_params(s)
+#endif
+
 static void ready(void)
 {
     s_phase = P_READY;
     s_state = IOS_READY;
     seen_save();
     ble_timer_arm(&s_seen_t, SEEN_MS);
-    if (want_fast() != s_fast) {
-        conn_params(want_fast());  // (not again after a new read of the services)
+    if (want_speed() != s_fast) {
+        speed_set(want_speed());  // (not again after a new read of the services)
     }
     struct ble_gap_conn_desc d;
     if ((s_has[SV_ANCS] || s_has[SV_AMS]) && ble_gap_conn_find(s_conn, &d) == 0 && d.sec_state.bonded) {
@@ -1361,8 +1397,8 @@ static void ios_app(void)
 }
 static void app_check(void)
 {
-    if (s_state == IOS_READY && s_conn != CONN_NONE && want_fast() != s_fast) {
-        conn_params(want_fast());
+    if (s_state == IOS_READY && s_conn != CONN_NONE && want_speed() != s_fast) {
+        speed_set(want_speed());
     }
 }
 

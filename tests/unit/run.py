@@ -86,6 +86,7 @@ TESTS = [
     ('test_ios_proto.c', ['main/ios_proto.c', 'main/tz.c'], []),
     ('test_ble_adv.c', [], []),
     ('test_notify_filter.c', [], []),
+    ('test_ble_net_wire.c', ['main/ble_net_wire.c'], []),
     # the radar of ORB RADAR: the classifier of the trackers (libs/trktag), the walk and the fit, the BLE labels
     ('test_trktag.c', [], [], ['libs']),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),

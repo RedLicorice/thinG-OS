@@ -56,6 +56,7 @@ void ble_core_app_changed(void)
 #include "app.h"  // (app_task_call: ble_later_t)
 #include "ble_adv.h"
 #include "app_gatt.h"
+#include "ble_net.h"
 
 static const char *TAG = "ble";
 
@@ -100,6 +101,7 @@ static void on_sync(void)
     ble_adv_host_sync();  // (the advertising of the parts that the users set)
 #endif
     app_gatt_host_ready();  // (the bonded centrals learn that the last services of the apps went)
+    ble_net_sync();
 }
 
 static void on_reset(int reason)
@@ -144,6 +146,9 @@ static void add_services(void)
         if (pass == 0 && !s_gap_own) {
             ble_svc_gap_init();
             ble_svc_gatt_init();
+        }
+        if (pass == 0) {
+            ble_net_gatt();  // (BLE NET: a system service, in each table; its handles do not move with the apps)
         }
     }
 }
@@ -321,6 +326,7 @@ static bool stack_stop(void)
             s_ops[i]->stop();  // (esp_hidd_dev_deinit: it stops the GATT server and its services)
         }
     }
+    ble_net_stop();
     if (!s_gap_own) {
         ble_gatts_stop();
         ble_svc_gatt_deinit();
@@ -432,6 +438,7 @@ int ble_core_boot_wait_ms(void)
 
 void ble_core_app_changed(void)
 {
+    ble_net_app_changed();
     for (int i = 0; i < N_USERS; i++) {
         if ((s_users & (1 << i)) && s_ops[i] && s_ops[i]->app) {
             s_ops[i]->app();
