@@ -60,6 +60,7 @@ __attribute__((weak)) void ble_scan_stop(void) {}
 __attribute__((weak)) bool ble_scan_on(void) { return false; }
 __attribute__((weak)) int ble_scan_get(void *out, int max) { (void)out; (void)max; return 0; }
 __attribute__((weak)) bool ble_scan_on_adv(void (*cb)(const void *a)) { (void)cb; return false; }
+__attribute__((weak)) bool wifi_scan_aps(void (*cb)(const void *ap, int n), int after_ms) { (void)cb; (void)after_ms; return false; }
 
 // The own Bluetooth service of an app (main/tfn/gatt.h): on the PC no Bluetooth, no central.
 __attribute__((weak)) bool tfn_gatt_on_write(void (*cb)(const uint8_t *d, int n)) { (void)cb; return false; }

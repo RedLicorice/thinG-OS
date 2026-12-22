@@ -208,6 +208,8 @@ bool tfn_secret_set(const char *key, const char *value)
 const char *wifi_ssid(void) { return "TEST"; }
 void wifi_scan(void) {}
 bool wifi_scanning(void) { return false; }
+bool wifi_scan_aps(void (*cb)(const wifi_ap_seen_t *ap, int n), int after_ms) { (void)cb; (void)after_ms; return false; }
+void wifi_scan_aps_left(const struct app *a) { (void)a; }
 int wifi_scan_results(wifi_ap_t *out, int max)
 {
     int n = max < 6 ? max : 6;

@@ -1,7 +1,8 @@
-// The unit test of the tracker radar of ORB RADAR (apps/orbradar/orb_trk.c): the walk (steps, turns, the yaw of the
-// gyro on a tilted board, the bias of the yaw), the path points, the fit of the place of a tracker from a walk with
-// noisy signals (whole, and as a job of a few rows in each frame), the ring while the walk is a straight line, the end
-// of a tracker that is not heard.
+// The unit test of the world of ORB RADAR (apps/orbradar/orb_trk.c): the walk (steps, turns, the yaw of the gyro on a
+// tilted board, the bias of the yaw), the path points, the fit of the place of a tracker from a walk with noisy
+// signals (whole, and as a job of a few rows in each frame), the ring while the walk is a straight line, the end of a
+// tracker that is not heard, the layers (their models, their ranks in a full world, the forget of a layer) and the
+// order of the sources on the screen (the rank, the distance, the cap, the sources that must show).
 // THE BOUND: a walk round a square of 4.2 m (6 steps, a turn right, 6, a turn right, 6, a turn right, 5), signals
 // with 4 dB of Gaussian noise (5 packets at each step), the true P0 (-55 .. -67 dBm) unknown to the fit, 100 trackers
 // 1-7 m from the middle of the square, all sides: at least 75 get a place (the rest stay rings: the fit says it does
@@ -45,7 +46,7 @@ static void hear(float tx, float ty, float p0, float n, float noise, int packets
         const float d = fmaxf(hypotf(tx - s_w.x, ty - s_w.y), 0.3f);
         float r = p0 - 10 * n * log10f(d) + noise * gauss();
         r = fminf(fmaxf(r, -105), -25);
-        ot_heard(&s_w, ADDR, 1, false, true, (int8_t)lrintf(r), *t);
+        ot_heard(&s_w, 0, ADDR, (int8_t)lrintf(r), *t);
         *t += 400;
     }
 }
@@ -89,7 +90,7 @@ static void test_walk(void)
     CHECK(fabsf(ot_yaw(roll, g)) < 1e-4f);
     const float none[3] = {0, 0, 0};
     CHECK(ot_yaw(dg, none) == 0);
-    CHECK(fabsf(ot_dist(-60 - 22, -60) - 10) < 0.01f);
+    CHECK(fabsf(ot_dist(-60 - 22, -60, 2.2f) - 10) < 0.01f);
     // the bias of the yaw: 0.04 rad/s while still for 6 s (40 ms frames) is learned; then a real turn of 90 degrees
     // in 1 s (not still) comes whole, and the still time after it does not turn the heading
     ot_bias_t b = {0};
@@ -207,17 +208,71 @@ static void test_job(void)
 
 static void test_many(void)
 {
-    // a rotating address is a new tracker; when the list is full the one heard the longest ago goes
+    // a rotating address is a new source; when the world is full the one heard the longest ago goes
     ot_reset(&s_w, 0.7f);
     uint8_t a[6] = {9, 9, 9, 9, 9, 0};
     for (int k = 0; k < OT_MAX + 3; k++) {
         a[5] = (uint8_t)k;
-        CHECK(ot_heard(&s_w, a, 2, true, false, -70, 1000 + k) >= 0);
+        CHECK(ot_heard(&s_w, 0, a, -70, 1000 + k) >= 0);
     }
     CHECK(s_w.n == OT_MAX);
     for (int i = 0; i < s_w.n; i++) {
         CHECK(s_w.t[i].addr[5] >= 3);
     }
+}
+
+static void test_layers(void)
+{
+    // the layers: one address in two layers is two sources; each layer has its own path loss; a full world of a high
+    // rank refuses a source of a lower rank, and a source of a higher rank takes the place of the oldest lower one
+    ot_reset(&s_w, 0.7f);
+    s_w.m[1] = (ot_model_t){-40.0f, -55.0f, -25.0f, 2.7f, 1};  // (a WiFi access point: louder, a higher rank)
+    const uint8_t a[6] = {7, 7, 7, 7, 7, 7};
+    const int i0 = ot_heard(&s_w, 0, a, -62, 1000), i1 = ot_heard(&s_w, 1, a, -62, 1000);
+    CHECK(i0 == 0 && i1 == 1 && s_w.n == 2 && ot_find(&s_w, 1, a) == 1 && ot_find(&s_w, 2, a) < 0);
+    CHECK(ot_heard(&s_w, OT_LAYERS, a, -62, 1000) < 0);
+    ot_tick(&s_w, 1000);
+    CHECK(fabsf(s_w.t[0].dist - ot_dist(-62, -60, 2.2f)) < 1e-3f && s_w.t[1].dist > s_w.t[0].dist * 4);
+    ot_forget(&s_w, 0);
+    CHECK(s_w.n == 1 && s_w.t[0].layer == 1);
+    uint8_t b[6] = {5, 5, 5, 5, 5, 0};
+    for (int k = 1; s_w.n < OT_MAX; k++) {
+        b[5] = (uint8_t)k;
+        ot_heard(&s_w, 1, b, -50, 2000 + k);
+    }
+    CHECK(ot_heard(&s_w, 0, a, -50, 9000) < 0);  // (all of rank 1: no place for rank 0)
+    s_w.m[2] = (ot_model_t){-60.0f, -78.0f, -45.0f, 2.2f, 3};
+    CHECK(ot_heard(&s_w, 2, a, -50, 9000) == 0);  // (the oldest of rank 1 goes: the one heard at 1000)
+    CHECK(s_w.n == OT_MAX && s_w.t[0].layer == 2);
+}
+
+static void test_order(void)
+{
+    // the order: by rank, then the nearest; the cap; a tracker away from its owner and the chosen one always show
+    ot_reset(&s_w, 0.7f);
+    s_w.m[0].rank = 3;  // (trackers)
+    s_w.m[3].rank = 0;  // (BLE)
+    uint8_t a[6] = {1, 1, 1, 1, 1, 0};
+    for (int k = 0; k < 10; k++) {
+        a[5] = (uint8_t)k;
+        ot_heard(&s_w, 3, a, (int8_t)(-50 - k), 1000);  // (BLE: k = 0 is the nearest)
+    }
+    a[5] = 100;
+    ot_heard(&s_w, 0, a, -80, 1000);  // (a far tracker)
+    a[5] = 101;
+    s_w.t[ot_heard(&s_w, 0, a, -90, 1000)].away = true;  // (a farther one, away from its owner)
+    ot_tick(&s_w, 1000);
+    int out[OT_MAX], rest;
+    int n = ot_order(&s_w, 0xF, true, 4, -1, out, &rest);
+    CHECK(n == 4 && rest == 8);
+    CHECK(s_w.t[out[0]].addr[5] == 100 && s_w.t[out[1]].addr[5] == 101);  // (trackers first, the nearest first)
+    CHECK(s_w.t[out[2]].addr[5] == 0 && s_w.t[out[3]].addr[5] == 1);
+    n = ot_order(&s_w, 0xF, true, 1, 9, out, &rest);  // (cap 1: the away tracker and the chosen BLE source show too)
+    CHECK(n == 3 && rest == 9 && out[1] == 11 && out[2] == 9);
+    n = ot_order(&s_w, 1u << 3, false, OT_MAX, -1, out, &rest);  // (one layer, the nearest first, no cap)
+    CHECK(n == 10 && rest == 0 && s_w.t[out[0]].addr[5] == 0 && s_w.t[out[9]].addr[5] == 9);
+    n = ot_order(&s_w, 0x1, false, OT_MAX, -1, out, &rest);
+    CHECK(n == 2 && s_w.t[out[0]].addr[5] == 100);
 }
 
 int main(void)
@@ -227,6 +282,8 @@ int main(void)
     test_ring();
     test_job();
     test_many();
+    test_layers();
+    test_order();
     if (s_fail) {
         printf("test_orb_trk: %d FAILED\n", s_fail);
         return 1;

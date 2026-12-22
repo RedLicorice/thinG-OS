@@ -277,7 +277,171 @@ static void http_start(void)
     web_watch_on();
 }
 
+// ---------------------------------------------------------------- the access point scans of an app (tfn/wifi.h)
+// wifi_scan_aps arms a one-shot timer; the timer posts the start to the app task (the context of wifi_scan); the
+// SCAN_DONE event copies the records into s_aps and posts the delivery to the app task. Nothing is polled.
+#define APS_HOME_MS 60  // the time on the channel of the router between two channels (ms)
+static void (*s_aps_cb)(const wifi_ap_seen_t *ap, int n);
+static const app_t *s_aps_owner;
+static esp_timer_handle_t s_aps_timer;
+static void (*s_aps_next)(void);  // what the timer posts to the app task: aps_begin, or aps_deliver again
+static volatile bool s_aps_scan;  // the scan that runs is the one of the app
+static wifi_ap_seen_t *s_aps;     // the records of the last scan (PSRAM, made at the first use)
+static volatile int s_aps_n;
+
+static void aps_timer_cb(void *arg);
+static void aps_arm(void (*next)(void), int ms)
+{
+    if (!s_aps_timer) {
+        const esp_timer_create_args_t a = {.callback = aps_timer_cb, .name = "wifi_aps"};
+        if (esp_timer_create(&a, &s_aps_timer) != ESP_OK) {
+            return;
+        }
+    }
+    s_aps_next = next;
+    esp_timer_stop(s_aps_timer);
+    esp_timer_start_once(s_aps_timer, (uint64_t)(ms < 1 ? 1 : ms) * 1000);
+}
+
+// the app task: the result to the callback of the app that asked for it
+static void aps_deliver(void)
+{
+    if (s_aps_cb && s_aps_owner == app_current()) {
+        s_aps_cb(s_aps, s_aps_n);
+    }
+}
+
+// the result (n records in s_aps, or -1) to the app task. The inbox of the app task gives no event when it has room
+// again, so a full inbox posts again after 50 ms (one timer, only in that rare case)
+static void aps_post(int n)
+{
+    s_aps_n = n;
+    if (!app_task_call(aps_deliver)) {
+        aps_arm(aps_deliver, 50);
+    }
+}
+
+// the app task: the start of the scan
+static void aps_begin(void)
+{
+    if (!s_aps_cb) {
+        return;
+    }
+    if (!s_aps) {
+        s_aps = heap_caps_calloc(WIFI_APS_MAX, sizeof(wifi_ap_seen_t), MALLOC_CAP_SPIRAM);
+    }
+    if (!s_aps || s_capture_active || s_scanning || s_state == WIFI_OFF || s_state == WIFI_CONNECTING) {
+        aps_post(-1);
+        return;
+    }
+    const wifi_scan_config_t c = {
+            .show_hidden = true,
+            .scan_type = WIFI_SCAN_TYPE_ACTIVE,
+            // (the default time on each channel, at most 120 ms: the driver refuses another one while the Bluetooth
+            // runs)
+            .home_chan_dwell_time = APS_HOME_MS,
+            .coex_background_scan = true,  // (with the Bluetooth on too: back to the channel of the router)
+    };
+    s_scanning = true;
+    s_aps_scan = true;
+    if (esp_wifi_scan_start(&c, false) != ESP_OK) {
+        s_scanning = false;
+        s_aps_scan = false;
+        aps_post(-1);
+    }
+}
+
+static void aps_timer_cb(void *arg)
+{
+    (void)arg;
+    if (!app_task_call(s_aps_next)) {
+        aps_arm(s_aps_next, 50);  // (see aps_post)
+    }
+}
+
+bool wifi_scan_aps(void (*cb)(const wifi_ap_seen_t *ap, int n), int after_ms)
+{
+    s_aps_cb = cb;
+    s_aps_owner = cb ? app_current() : NULL;
+    if (!cb) {
+        if (s_aps_timer) {
+            esp_timer_stop(s_aps_timer);
+        }
+        return true;
+    }
+    aps_arm(aps_begin, after_ms);
+    return true;
+}
+
+void wifi_scan_aps_left(const app_t *a)
+{
+    if (s_aps_cb && s_aps_owner == a) {
+        wifi_scan_aps(NULL, 0);
+    }
+}
+
+// the records of the scan of an app into s_aps (the event task), then the delivery
+static void aps_done(const wifi_ap_record_t *rec, int n)
+{
+    wifi_ap_record_t me;
+    const bool conn = s_state == WIFI_CONNECTED && esp_wifi_sta_get_ap_info(&me) == ESP_OK;
+    n = n < WIFI_APS_MAX ? n : WIFI_APS_MAX;
+    for (int i = 0; i < n; i++) {
+        wifi_ap_seen_t *a = &s_aps[i];
+        memcpy(a->bssid, rec[i].bssid, 6);
+        snprintf(a->ssid, sizeof a->ssid, "%s", (const char *)rec[i].ssid);
+        a->rssi = rec[i].rssi;
+        a->ch = rec[i].primary;
+        a->auth = (uint8_t)rec[i].authmode;
+        a->mine = conn && !memcmp(me.bssid, rec[i].bssid, 6);
+    }
+    aps_post(n);
+}
+
 // ---------------------------------------------------------------- events
+
+// SCAN_DONE: the result of a scan of the firmware (SETUP, the pick of a saved network) or of wifi_scan_aps. A scan
+// that an installed app started itself (esp_wifi_scan_start, the permission wifi.scan) is not read: its result stays in
+// the driver for the app (esp_wifi_scan_get_ap_records frees it; a read here would take it from the app).
+static void scan_done(void)
+{
+    if (!s_scanning) {
+        return;
+    }
+    const bool app = s_aps_scan;
+    s_aps_scan = false;
+    uint16_t n = WIFI_APS_MAX;
+    wifi_ap_record_t *rec = heap_caps_calloc(WIFI_APS_MAX, sizeof(wifi_ap_record_t), MALLOC_CAP_SPIRAM);
+    wif_nap = 0;
+    if (!rec || esp_wifi_scan_get_ap_records(&n, rec) != ESP_OK) {
+        n = 0;
+    }
+    for (int i = 0; i < n && wif_nap < MAX_AP; i++) {
+        if (!rec[i].ssid[0]) {
+            continue;
+        }
+        bool dup = false;
+        for (int k = 0; k < wif_nap; k++) {
+            dup |= !strcmp(wif_aps[k].ssid, (const char *)rec[i].ssid);
+        }
+        if (dup) {
+            continue;
+        }
+        snprintf(wif_aps[wif_nap].ssid, sizeof(wif_aps[wif_nap].ssid), "%s", (const char *)rec[i].ssid);
+        wif_aps[wif_nap].rssi = rec[i].rssi;
+        wif_aps[wif_nap].secure = rec[i].authmode != WIFI_AUTH_OPEN;
+        wif_nap++;
+    }
+    s_scanning = false;
+    if (app && s_aps) {
+        aps_done(rec, rec ? n : 0);
+    }
+    free(rec);
+    if (s_auto) {
+        s_auto = false;
+        wif_auto_pick();
+    }
+}
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -290,38 +454,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     }
 
     if (base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE) {
-        // a scan that an installed app started (esp_wifi_scan_start, the permission wifi.scan): its result stays in
-        // the driver for the app (esp_wifi_scan_get_ap_records frees it; a read here would take it from the app)
-        if (!s_scanning) {
-            return;
-        }
-        uint16_t n = MAX_AP;
-        wifi_ap_record_t *rec = heap_caps_calloc(MAX_AP, sizeof(wifi_ap_record_t), MALLOC_CAP_SPIRAM);
-        wif_nap = 0;
-        if (rec && esp_wifi_scan_get_ap_records(&n, rec) == ESP_OK) {
-            for (int i = 0; i < n; i++) {
-                if (!rec[i].ssid[0]) {
-                    continue;
-                }
-                bool dup = false;
-                for (int k = 0; k < wif_nap; k++) {
-                    dup |= !strcmp(wif_aps[k].ssid, (const char *)rec[i].ssid);
-                }
-                if (dup) {
-                    continue;
-                }
-                snprintf(wif_aps[wif_nap].ssid, sizeof(wif_aps[wif_nap].ssid), "%s", (const char *)rec[i].ssid);
-                wif_aps[wif_nap].rssi = rec[i].rssi;
-                wif_aps[wif_nap].secure = rec[i].authmode != WIFI_AUTH_OPEN;
-                wif_nap++;
-            }
-        }
-        free(rec);
-        s_scanning = false;
-        if (s_auto) {
-            s_auto = false;
-            wif_auto_pick();
-        }
+        scan_done();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_ip[0] = 0;
         // (the stop of wifi_radio_restart: it connects again; a later fault of that connect gets the normal tries)

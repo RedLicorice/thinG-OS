@@ -28,6 +28,9 @@ const char *wifi_ssid(void);  // the network in use or the saved one
 void wifi_scan(void);
 bool wifi_scanning(void);
 int wifi_scan_results(wifi_ap_t *out, int max);
+// the app a closes: the callback of its access point scans (tfn/wifi.h wifi_scan_aps) goes
+struct app;  // (tfn/app.h: app_t)
+void wifi_scan_aps_left(const struct app *a);
 
 // Connect; save = keep the name and password in NVS for the next start.
 void wifi_connect(const char *ssid, const char *pass, bool save);
