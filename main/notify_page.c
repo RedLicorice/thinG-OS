@@ -29,6 +29,10 @@
 enum {
     RW_ALL,
     RW_DND,
+#if CONFIG_TFN_NOTIFY_FILTER
+    RW_FROM,  // the DO NOT DISTURB window: its start, then its end (the time, -15 MIN, +15 MIN)
+    RW_TO,
+#endif
     RW_GAME,
     RW_BG,
 #if BOARD_TTS
@@ -105,13 +109,24 @@ void notify_page_open(void)
     s_drag = s_back = false;
 }
 
+// a row of the DO NOT DISTURB window (three pills, as the row of an app)
+static bool win_row(int r)
+{
+#if CONFIG_TFN_NOTIFY_FILTER
+    return r == RW_FROM || r == RW_TO;
+#else
+    (void)r;
+    return false;
+#endif
+}
+
 // the pills of a row: k = 0 .. 2; x, w of the pill; the row top y (on the screen)
 static int pills(int r, int k, int *x, int *w)
 {
 #if BOARD_ROUND
     if (NP_RND) {
         // (the round frame: one pill at the right, or three across the middle box)
-        if (r < APP0) {
+        if (r < APP0 && !win_row(r)) {
             *w = k ? 0 : RS(180);
             *x = RB_X + RB_W - RS(180);
             return 1;
@@ -127,7 +142,7 @@ static int pills(int r, int k, int *x, int *w)
     }
 #endif
     const int x0 = BACK_W + 8, x1 = gfx_w - 8;
-    if (r < APP0) {
+    if (r < APP0 && !win_row(r)) {
         if (k) {
             return 0;
         }
@@ -170,6 +185,23 @@ static void value(int r, int k, char *b, int n, bool *on)
         snprintf(b, n, "%s", *on ? "ON" : "OFF");
         return;
     }
+#if CONFIG_TFN_NOTIFY_FILTER
+    if (r == RW_DND || win_row(r)) {
+        nf_dnd_t w;
+        notify_dnd_get(&w);
+        *on = w.on;
+        const int m = r == RW_FROM ? w.from : w.to;
+        if (r == RW_DND) {
+            snprintf(b, n, "%s", w.on ? "ON" : "OFF");
+        } else if (k == 0) {
+            snprintf(b, n, "%02d:%02d", m / 60, m % 60);
+        } else {
+            *on = false;
+            snprintf(b, n, "%s", k == 1 ? "-15 MIN" : "+15 MIN");
+        }
+        return;
+    }
+#else
     if (r == RW_DND) {
         static const char *const D[3] = {"23:00 - 07:00", "22:00 - 08:00", "OFF"};
         int d = notify_dnd();
@@ -177,6 +209,7 @@ static void value(int r, int k, char *b, int n, bool *on)
         snprintf(b, n, "%s", D[d]);
         return;
     }
+#endif
     if (r == RW_GAME) {
         *on = notify_in_games();
         snprintf(b, n, "%s", *on ? "A BANNER" : "NO BANNER");
@@ -229,8 +262,22 @@ static void toggle(int r, int k)
 {
     if (r == RW_ALL) {
         notify_set_all(!notify_all_on());
+#if CONFIG_TFN_NOTIFY_FILTER
+    } else if (r == RW_DND || win_row(r)) {
+        // ON / OFF; the time: + 1 hour; -15 MIN, +15 MIN (around midnight)
+        nf_dnd_t w;
+        notify_dnd_get(&w);
+        int *m = r == RW_FROM ? &w.from : &w.to;
+        if (r == RW_DND) {
+            w.on = !w.on;
+        } else {
+            *m = (*m + (k == 0 ? 60 : k == 1 ? -15 : 15) + NF_DAY) % NF_DAY;
+        }
+        notify_dnd_set(&w);
+#else
     } else if (r == RW_DND) {
         notify_set_dnd((notify_dnd() + 1) % 3);
+#endif
     } else if (r == RW_GAME) {
         notify_set_in_games(!notify_in_games());
 #if BOARD_TTS
@@ -351,8 +398,12 @@ static void render_round(void)
         if (top + rh < y0 || top > y1) {
             continue;
         }
-        const char *name = r == RW_ALL    ? "ALL NOTIFICATIONS"
-                           : r == RW_DND  ? "DO NOT DISTURB"
+        const char *name = r == RW_ALL   ? "ALL NOTIFICATIONS"
+                           : r == RW_DND ? "DO NOT DISTURB"
+#if CONFIG_TFN_NOTIFY_FILTER
+                           : r == RW_FROM ? "QUIET FROM"
+                           : r == RW_TO   ? "QUIET UNTIL"
+#endif
                            : r == RW_GAME ? "IN GAMES"
                            : r == RW_BG   ? "BACKGROUND CHECKS"
 #if BOARD_TTS
@@ -411,8 +462,12 @@ void notify_page_render(int64_t now)
         if (r == APP0) {
             gfx_fill_rect(BACK_W + 8, top - 1, gfx_w - BACK_W - 16, 1, THEME_NOTE_PAGE_LINE);
         }
-        const char *name = r == RW_ALL    ? "ALL NOTIFICATIONS"
-                           : r == RW_DND  ? "DO NOT DISTURB"
+        const char *name = r == RW_ALL   ? "ALL NOTIFICATIONS"
+                           : r == RW_DND ? "DO NOT DISTURB"
+#if CONFIG_TFN_NOTIFY_FILTER
+                           : r == RW_FROM ? "QUIET FROM"
+                           : r == RW_TO   ? "QUIET UNTIL"
+#endif
                            : r == RW_GAME ? "IN GAMES"
                            : r == RW_BG   ? "BACKGROUND CHECKS"
 #if BOARD_TTS
@@ -422,7 +477,7 @@ void notify_page_render(int64_t now)
                            : r < APP0                             ? s_svcn[r - RW_APP]
                            : !strcmp(s_apps[r - APP0], NT_SYSTEM) ? "SYSTEM (UPDATES)"
                                                                   : s_apps[r - APP0];
-        const int ty = wide() || r < APP0 ? top + (rh - 14) / 2 : top + 8;
+        const int ty = wide() || (r < APP0 && !win_row(r)) ? top + (rh - 14) / 2 : top + 8;
         int nx, nw;
         if (r < APP0 && pills(r, 0, &nx, &nw) > 0) {
             // (the name and the pill on one line: the name in the room at the left of the pill)

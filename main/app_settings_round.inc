@@ -263,12 +263,11 @@ static void qr_render_round(void)
     char join[80], url[64], ip[24];
     const char *web = wifi_web_ip();
     if (wifi_hotspot_on()) {
-        snprintf(join, sizeof(join), "WIFI:S:%s;T:nopass;;", wifi_hotspot_ssid());
+        hotspot_join(join, sizeof(join));
         snprintf(url, sizeof(url), "http://%s/", wifi_hotspot_ip());
         snprintf(ip, sizeof(ip), "%s", wifi_hotspot_ip());
         rr_line(&KF_TEXT, RS(84), "THE WEB PAGE", set_c_text);
-        rq_column(gfx_w / 2 - RS(92), RS(150), join, "1. JOIN", "THE WIFI (NO PASSWORD)", wifi_hotspot_ssid(),
-                  set_c_text);
+        rq_column(gfx_w / 2 - RS(92), RS(150), join, "1. JOIN", HOTSPOT_JOIN_WORDS, wifi_hotspot_ssid(), set_c_text);
         rq_column(gfx_w / 2 + RS(92), RS(150), url, "2. OPEN", "THE PAGE IN A BROWSER", ip, set_c_accent);
     } else if (web) {
         snprintf(url, sizeof(url), "http://%s/", web);

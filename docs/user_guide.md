@@ -136,6 +136,12 @@ A notice comes from the system (for example a new firmware or an update of an ap
 - **SETUP > NOTIFICATIONS:** ALL ON or OFF, DO NOT DISTURB, IN GAMES, the background checks of the apps (every 5, 10,
   15 or 30 minutes, or OFF), the background services of the apps (a row "<APP> SERVICE" for each one: RUNS or
   STOPPED), and for each app: ON, LIST ONLY or OFF, WAKE (light the screen) and SOUND.
+- **DO NOT DISTURB as a window** (`CONFIG_TFN_NOTIFY_FILTER`, the AMOLED-1.75C): DO NOT DISTURB is ON or OFF, and the
+  rows QUIET FROM and QUIET UNTIL set its start and its end (a tap on the time: one hour later; -15 MIN, +15 MIN). The
+  window can cross midnight. A board that had the preset 22:00 - 08:00 keeps that window.
+- **A filter for each iPhone app** (`CONFIG_TFN_NOTIFY_FILTER`): the board keeps the last 32 apps of the paired
+  iPhone that sent notices. The companion app of the phone sets each one ON, LIST ONLY or OFF (`/api/notify/apps`,
+  `sdk/docs/tools.md`). A new app is ON.
 - **A background service:** an app with the permission "service" (for example HOME FRONT) watches for an event also
   while another app is open and with the screen off. At an event it lights the screen, plays the alert sound and opens
   its app. A running service keeps the WiFi on, so the battery lasts a shorter time. Tap its row in SETUP >

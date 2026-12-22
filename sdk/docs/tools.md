@@ -317,8 +317,14 @@ The log shows `<APP NAME>: <x> fps` each 300 frames, and the lines of the loader
 | `GET /apps` | The page of the installed apps: OPEN, MOVE, REMOVE, an upload, the developer mode off. |
 | `GET /api/screen` | The next frame: RGB565, high byte first, `gfx_w` x `gfx_h` (the headers `X-W`, `X-H`). No body and `X-Screen: off` or `busy` when there is no frame. |
 | `GET /api/ctl?open=<APP NAME>` | Open an app (and turn the screen on). Also `menu=1`, `screen=0\|1`, `quiet=0\|1`, `tap=x,y`, `long=x,y`, `swipe=x1,y1,x2,y2` (logical points). |
+| `GET /api/notify/apps` | (`CONFIG_TFN_NOTIFY_FILTER`) The iPhone apps that sent notices, the most recently used first (32 at most), and the DO NOT DISTURB window: `{"ok":true,"apps":[{"id":"com.apple.MobileSMS","name":"Messages","n":12,"last":1797890000,"f":"on"}],"dnd":{"on":true,"from":1320,"to":420}}`. `f`: `on` (as before), `list` (into the list, no banner, sound or wake), `off` (no notice). `last`: unix seconds, 0 = not known. `name`: "" until the phone gave it. |
+| `GET /api/notify/apps?set=1&id=<bundle id>&f=on\|list\|off` | Set the filter of an app (an id that the list does not have yet goes in). `{"ok":true}`. |
+| `GET /api/notify/dnd[?set=1&on=0\|1&from=<min>&to=<min>]` | The DO NOT DISTURB window, in minutes after midnight (0-1439, the home zone of the board); `to` < `from` crosses midnight, `from` = `to` is no window. `set=1` changes the values that the request has. `{"ok":true,"dnd":{"on":true,"from":1320,"to":420}}`. |
+| `GET /api/hotspot` | (`CONFIG_TFN_HOTSPOT_ROUTE`) The WPA2 hotspot of this route: `{"ok":true,"on":false}`, or `{"ok":true,"on":true,"ssid":"TFN-BEBC","pass":"<16 characters>","ip":"192.168.4.1"}`. |
+| `GET /api/hotspot?set=1&on=1` | Start the hotspot with WPA2-PSK and a new random key (16 characters of `abcdefghijkmnpqrstuvwxyz23456789`), and return it (the shape of `GET`). A second `on=1` keeps the key. An open hotspot that runs (SETUP, the console, AUTO) becomes WPA2 until the route ends; the WiFi of the board stays connected. The hotspot of the route closes by itself 10 minutes after the last phone left. `on=0`: stop it (`{"ok":true,"on":false}`; an open hotspot of SETUP comes back open). |
 
-Each `POST /api/apps` answers `{"ok": true|false, "msg": "..."}`. A board with a web password asks for HTTP Basic
+The routes `/api/notify/apps`, `/api/notify/dnd` and `/api/hotspot` answer a fault as `{"ok":false,"msg":"..."}`, and
+send no `Access-Control-Allow-Origin` header. Each `POST /api/apps` answers `{"ok": true|false, "msg": "..."}`. A board with a web password asks for HTTP Basic
 authentication (401 with no password, 429 after many wrong tries): `mk_app.py --password` sends it.
 
 The states of an installed app (the `state` field):

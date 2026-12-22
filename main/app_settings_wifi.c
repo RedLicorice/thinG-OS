@@ -23,6 +23,24 @@ int set_ask_kind, set_ask_hot = -1, set_ask_focus = -1;
 
 // the QR page
 int set_qr_press = CTRL_NONE;
+// the code that joins the hotspot: open, or WPA2 with the key of the route /api/hotspot (wifi.h)
+static void hotspot_join(char *out, int n)
+{
+#if CONFIG_TFN_HOTSPOT_ROUTE
+    const char *k = wifi_hotspot_pass();
+    if (k[0]) {
+        snprintf(out, (size_t)n, "WIFI:S:%s;T:WPA;P:%s;;", wifi_hotspot_ssid(), k);
+        return;
+    }
+#endif
+    snprintf(out, (size_t)n, "WIFI:S:%s;T:nopass;;", wifi_hotspot_ssid());
+}
+// the words under the join code
+#if CONFIG_TFN_HOTSPOT_ROUTE
+#define HOTSPOT_JOIN_WORDS (wifi_hotspot_pass()[0] ? "THE WIFI (WPA2: SCAN)" : "THE WIFI (NO PASSWORD)")
+#else
+#define HOTSPOT_JOIN_WORDS "THE WIFI (NO PASSWORD)"
+#endif
 
 // ---------------------------------------------------------------- WiFi page
 
@@ -700,11 +718,11 @@ void set_qr_render(int64_t now)
 #if SET_WIDE
     if (wifi_hotspot_on()) {
         // two codes: join the open hotspot, then open its page
-        snprintf(join, sizeof(join), "WIFI:S:%s;T:nopass;;", wifi_hotspot_ssid());
+        hotspot_join(join, sizeof(join));
         snprintf(url, sizeof(url), "http://%s/", wifi_hotspot_ip());
         snprintf(ip, sizeof(ip), "%s", wifi_hotspot_ip());
-        int x = qr_block(BACK_W + 6, qr_px(join, SCR_H - 4), join, "1. JOIN", "THE WIFI (NO PASSWORD)",
-                         wifi_hotspot_ssid(), set_c_text, 284);
+        int x = qr_block(BACK_W + 6, qr_px(join, SCR_H - 4), join, "1. JOIN", HOTSPOT_JOIN_WORDS, wifi_hotspot_ssid(),
+                         set_c_text, 284);
         qr_block(x, qr_px(url, SCR_H - 4), url, "2. OPEN", "THE PAGE IN A BROWSER", ip, set_c_accent, SCR_W - x);
         if (wifi_state() == WIFI_CONNECTED) {
             char t[64];
@@ -731,12 +749,12 @@ void set_qr_render(int64_t now)
     const int x0 = BACK_W + 4, w = SCR_W - x0;  // the band at the right of the BACK strip
     if (wifi_hotspot_on()) {
         // two codes side by side: join the open hotspot, then open its page
-        snprintf(join, sizeof(join), "WIFI:S:%s;T:nopass;;", wifi_hotspot_ssid());
+        hotspot_join(join, sizeof(join));
         snprintf(url, sizeof(url), "http://%s/", wifi_hotspot_ip());
         snprintf(ip, sizeof(ip), "%s", wifi_hotspot_ip());
         int half = w / 2;
         int side = half - 4 < SCR_H - 74 ? half - 4 : SCR_H - 74;
-        qr_column(x0, half, -3, side, join, "1. JOIN", "THE WIFI (NO PASSWORD)", wifi_hotspot_ssid(), set_c_text);
+        qr_column(x0, half, -3, side, join, "1. JOIN", HOTSPOT_JOIN_WORDS, wifi_hotspot_ssid(), set_c_text);
         qr_column(x0 + half, w - half, 3, side, url, "2. OPEN", "THE PAGE IN A BROWSER", ip, set_c_accent);
         if (wifi_state() == WIFI_CONNECTED) {
             char t[64];

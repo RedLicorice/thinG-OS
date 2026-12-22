@@ -11,6 +11,8 @@ files of the step gitleaks of tests/ci_local.py).
 The test of the static store
 (test_sstore.c) reads the sample store in tests/unit/sstore/ (tests/unit/sstore_sample.py makes it again).
 test_ble_adv.c runs the decision of an advertising set of the BLE stack (main/ble_adv_core.h).
+test_notify_filter.c runs the filter of the iPhone notices, the DO NOT DISTURB window (main/notify_filter_core.h) and
+the key of the WPA2 hotspot of the route /api/hotspot (main/hotspot_pass.h).
 test_trktag.c runs the tracker classifier (libs/trktag/trktag.h) on advertising packets of each network;
 test_orb_trk.c the walk, the place fit and the layers of the radar of ORB RADAR (apps/orbradar/orb_trk.c);
 test_orb_ble.c the names and the type guesses of its BLE layer (apps/orbradar/orb_ble.c); test_orb_lbl.c the
@@ -83,6 +85,7 @@ TESTS = [
     ('test_watch_svc.c', ['main/watch_svc.c'], []),
     ('test_ios_proto.c', ['main/ios_proto.c', 'main/tz.c'], []),
     ('test_ble_adv.c', [], []),
+    ('test_notify_filter.c', [], []),
     # the radar of ORB RADAR: the classifier of the trackers (libs/trktag), the walk and the fit, the BLE labels
     ('test_trktag.c', [], [], ['libs']),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),

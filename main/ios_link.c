@@ -636,8 +636,22 @@ static const char *app_short(const char *id)
     return dot && dot[1] ? dot + 1 : id[0] ? id : "iPhone";
 }
 
-static void post_notice(const ancs_notif_t *nt, const char *app, const job_t *j)
+// name: the name of the app from the phone (NULL = not known: the end of the bundle id)
+static void post_notice(const ancs_notif_t *nt, const char *name, const job_t *j)
 {
+    const char *app = name ? name : app_short(nt->app_id);
+#if CONFIG_TFN_NOTIFY_FILTER
+    // the filter of the app (SETUP is on the phone: /api/notify/apps); a notice with no bundle id is ON
+    const int f = nt->app_id[0] ? notify_app_seen(nt->app_id, name, j->arg == ANCS_EV_ADDED) : NF_ON;
+    if (f == NF_OFF) {
+        const uint32_t gone = map_take(nt->uid);
+        if (gone) {
+            notify_remove(gone);  // (a changed notice of an app that is off now)
+        }
+        ESP_LOGI(TAG, "ANCS: notice %lu of %s: the app is OFF", (unsigned long)nt->uid, nt->app_id);
+        return;
+    }
+#endif
     char title[ANCS_TITLE + 32], cb[NT_LINK] = "";
     if (nt->title[0] && strcmp(nt->title, app)) {
         snprintf(title, sizeof title, "%.24s: %s", app, nt->title);
@@ -669,7 +683,11 @@ static void post_notice(const ancs_notif_t *nt, const char *app, const job_t *j)
     if (old) {
         notify_remove(old);  // (a notice that changed on the phone: the new text, no new banner)
     }
+#if CONFIG_TFN_NOTIFY_FILTER
+    const bool quiet = nf_decide(f, old || (j->flags & (ANCS_F_PRE_EXISTING | ANCS_F_SILENT))) == NF_LIST;
+#else
     const bool quiet = old || (j->flags & (ANCS_F_PRE_EXISTING | ANCS_F_SILENT));
+#endif
     const uint32_t nid =
             notify_post_opt(APP_NAME, title, nt->message, "", act, cb, NT_OPT_NO_RATE | (quiet ? NT_OPT_QUIET : 0));
     if (nid) {
@@ -738,7 +756,7 @@ static void pend_post(const char *name)
 {
     if (s_pend_on) {
         s_pend_on = false;
-        post_notice(&s_pend, name ? name : app_short(s_pend.app_id), &s_pend_job);
+        post_notice(&s_pend, name, &s_pend_job);
     }
 }
 
@@ -766,8 +784,14 @@ static void ds_done(void)
                  nt.date);
     } else if (notif) {
         const char *known = app_name(nt.app_id);
+#if CONFIG_TFN_NOTIFY_FILTER
+        if (!known && nt.app_id[0] && notify_app_name(nt.app_id, name, sizeof name)) {
+            app_name_put(nt.app_id, name);  // (the name of the list of the apps: no request to the phone)
+            known = app_name(nt.app_id);
+        }
+#endif
         if (known || !nt.app_id[0]) {
-            post_notice(&nt, known ? known : app_short(nt.app_id), &s_cur);
+            post_notice(&nt, known, &s_cur);
         } else {
             s_pend = nt;
             s_pend_job = s_cur;

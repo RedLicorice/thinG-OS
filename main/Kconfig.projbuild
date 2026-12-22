@@ -226,6 +226,25 @@ menu "TFN OS"
         depends on TFN_IOS_LINK
         default n
 
+    config TFN_NOTIFY_FILTER
+        bool "A filter for each iPhone app (ON, LIST ONLY, OFF) and a free DO NOT DISTURB window"
+        default n
+        help
+            main/notify_apps.inc and main/notify_filter_core.h: the board keeps the apps of the phone that sent
+            notices (bundle id, name, count, last time; 32 apps, the least recently used goes), and a filter for each:
+            ON (as before), LIST ONLY (no banner, sound or wake) or OFF. DO NOT DISTURB becomes a window (from, to,
+            on/off; it can cross midnight) in place of the 3 presets; a saved preset becomes its window. The routes
+            /api/notify/apps and /api/notify/dnd (main/web_sys.c). When it is off, none of this is in the build.
+
+    config TFN_HOTSPOT_ROUTE
+        bool "The route /api/hotspot: a WPA2 hotspot with a new random key for each start"
+        default n
+        help
+            main/wifi.c and main/web_sys.c: GET /api/hotspot?set=1&on=1 starts the hotspot with WPA2-PSK and a new
+            key of 16 characters (main/hotspot_pass.h), and returns it; on=0 stops it. An open hotspot that runs
+            already becomes WPA2 for the time of the route, and open again after it. The other ways to start the
+            hotspot (SETUP, the console, AUTO) stay open networks. When it is off, none of this is in the build.
+
     config TFN_APP_GATT
         bool "The own Bluetooth service of an app (tfn/gatt.h): a phone app talks to it with no pairing"
         default n

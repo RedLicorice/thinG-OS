@@ -36,6 +36,9 @@
   "GET /api/ha/test": [
    "main/web_ha.c"
   ],
+  "GET /api/hotspot": [
+   "main/web_sys.c"
+  ],
   "GET /api/id": [
    "main/tfn_id.c"
   ],
@@ -49,6 +52,12 @@
    "main/web_sys.c"
   ],
   "GET /api/notify": [
+   "main/web_sys.c"
+  ],
+  "GET /api/notify/apps": [
+   "main/web_sys.c"
+  ],
+  "GET /api/notify/dnd": [
    "main/web_sys.c"
   ],
   "GET /api/pad": [
@@ -188,11 +197,14 @@
   "GET /api/ha",
   "GET /api/ha/search",
   "GET /api/ha/test",
+  "GET /api/hotspot",
   "GET /api/id",
   "GET /api/locate",
   "GET /api/menu",
   "GET /api/msg",
   "GET /api/notify",
+  "GET /api/notify/apps",
+  "GET /api/notify/dnd",
   "GET /api/pad",
   "GET /api/pool",
   "GET /api/power",

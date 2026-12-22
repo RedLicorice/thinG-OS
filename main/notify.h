@@ -72,6 +72,19 @@ bool notify_in_games(void);  // true = a banner also in a game
 void notify_set_in_games(bool on);
 int notify_apps(char names[][NT_NAME], int max);  // the apps that sent notices (the SETUP page)
 
+// CONFIG_TFN_NOTIFY_FILTER: THE FILTER OF THE IPHONE NOTICES (notify_apps.inc, notify_filter_core.h): the apps of the phone by bundle id, each
+// ON, LIST (no banner, sound or wake) or OFF; and the DO NOT DISTURB window (it replaces the presets of notify_dnd).
+#include "notify_filter_core.h"
+// ios_link.c: a notice of the app id (name: from the phone, NULL = not known; count: a new notice, not a change).
+// Returns NF_ON, NF_LIST or NF_OFF.
+int notify_app_seen(const char *id, const char *name, bool count);
+bool notify_app_name(const char *id, char *out, int n);  // the name that the list keeps for id
+bool notify_app_set(const char *id, int f);              // false = a bad id or filter
+int notify_apps_json(char *o, int max);                  // [{"id","name","n","last","f"}, ...]
+void notify_dnd_get(nf_dnd_t *w);
+void notify_dnd_set(const nf_dnd_t *w);
+int notify_dnd_json(char *o, int max);  // {"on":true,"from":1320,"to":420}
+
 // main.c: the app task.
 void notify_tick(int64_t now);  // the banner, the sound, the file
 void notify_alert_tick(
