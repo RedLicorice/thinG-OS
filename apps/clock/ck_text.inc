@@ -59,6 +59,8 @@ enum {
     T_SEC,
     T_TIMERS_RING,
     T_KBD_TIMER,
+    T_TAP_START,
+    T_TAP_PAUSE,
     T_N
 };
 static const char *const TEXT[T_N][2] = {
@@ -120,6 +122,8 @@ static const char *const TEXT[T_N][2] = {
         {"SEC", "שנ'"},
         {"THE TIMERS RING ALSO WHEN ANOTHER APP IS OPEN", "הטיימרים מצלצלים גם כשאפליקציה אחרת פתוחה"},
         {"THE NAME OF THE TIMER", ""},
+        {"TAP TO START", "הקישו כדי להתחיל"},
+        {"TAP TO PAUSE", "הקישו כדי לעצור"},
 };
 #define TX(id) TEXT[id][s_he ? 1 : 0]
 

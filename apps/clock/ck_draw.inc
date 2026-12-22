@@ -74,7 +74,8 @@ enum {
     H_TLABEL,
     H_TSTART,
     H_SWGO,
-    H_SWLAP
+    H_SWLAP,
+    H_SWRESET  // (a round panel: RESET has its own key)
 };
 typedef struct {
     int16_t x, y, w, h, id, arg;
@@ -178,6 +179,11 @@ static bool hit_timer(const hit_t *h)
         return true;
     case H_SWLAP:
         sw_lap();
+        return true;
+    case H_SWRESET:
+        if (ccs_reset(&s_sw)) {
+            sw_save();
+        }
         return true;
     }
     return false;
@@ -297,22 +303,7 @@ static void hit_page(const hit_t *h)
         s_scroll = 0;
         break;
     case H_CITY:
-        if (s_pick_home) {
-            set_home(h->arg);
-            s_scr = SC_CLOCK;
-        } else {
-            bool have = false;
-            for (int i = 0; i < s_nworld; i++) {
-                have |= s_world[i] == h->arg;
-            }
-            if (!have && s_nworld < WORLD_MAX) {
-                s_world[s_nworld++] = h->arg;
-            } else if (!have) {
-                toast(TX(T_FULL));
-            }
-            save();
-            s_scr = SC_WORLD;
-        }
+        city_pick(h->arg);
         s_scroll = 0;
         break;
     case H_WDEL:
@@ -463,7 +454,7 @@ static void next_alarm_text(char *t, int n, char *in, int ni)
     int off;
     city_local(s_home, &off, NULL);
     tz_rule_t z;
-    tz_parse(CITIES[s_home].tz, &z);
+    tz_parse(s_home_tz, &z);
     const int64_t l = nx + tz_offset(&z, nx, NULL);
     const char *ap;
     char hm[16];
@@ -613,7 +604,7 @@ static void draw_clock(void)
     for (int i = 0; i < TIMER_MAX; i++) {
         run |= s_tm[i].state == TIMER_RUN;
     }
-    const bool hot[4] = {false, false, run, s_sw_run};  // (a timer or the stopwatch runs: its button lights)
+    const bool hot[4] = {false, false, run, s_sw.run};  // (a timer or the stopwatch runs: its button lights)
     side_buttons(l, id, hot, 4);
 }
 
@@ -899,17 +890,17 @@ static void draw_sw(void)
     const int area = s_narrow ? x1 : x1 - 200;
     const int w = tw(f, t) + tw(&CK_M, cs) + 4, x = (area - w) / 2;
     const int base = s_narrow ? y0 + 66 : y0 + 96;
-    mf_text(f, x, base, t, s_sw_run ? C_TEXT : C_DIM, 255, 0);
+    mf_text(f, x, base, t, s_sw.run ? C_TEXT : C_DIM, 255, 0);
     mf_text(&CK_M, x + tw(f, t) + 4, base, cs, C_ACC, 255, 0);
     // the laps (the newest first): the number, the time of the lap, the time from the start
     const int lx = s_narrow ? 8 : area + 4, lw = s_narrow ? x1 - 16 : 196;
     int ly = s_narrow ? base + 12 : y0 + 4;
     const int lh = 22, ly1 = s_narrow ? s_H - 48 : s_H - 4;
-    for (int i = s_nlap - 1; i >= 0 && ly + lh <= ly1; i--) {
-        const uint32_t lap = s_lap[i] - (i ? s_lap[i - 1] : 0);
+    for (int i = s_sw.nlap - 1; i >= 0 && ly + lh <= ly1; i--) {
+        const uint32_t lap = s_sw.lap[i] - (i ? s_sw.lap[i - 1] : 0);
         char a[16], b[16], c1[8], c2[8], line[64];
         sw_text(a, sizeof a, lap, c1, sizeof c1);
-        sw_text(b, sizeof b, s_lap[i], c2, sizeof c2);
+        sw_text(b, sizeof b, s_sw.lap[i], c2, sizeof c2);
         tfd_rrect(lx, ly, lw, lh - 2, 6, C_PANEL, 256);
         snprintf(line, sizeof line, "%d", i + 1);
         tfd_text_l(&KF_LABEL, lx + 6, ly + 15, line, C_ACC, 24);
@@ -920,7 +911,7 @@ static void draw_sw(void)
         ly += lh;
     }
     top_bar(TX(T_STOPWATCH));
-    const char *l[2] = {s_sw_run ? TX(T_PAUSE) : TX(T_START), s_sw_run ? TX(T_LAP) : TX(T_RESET)};
+    const char *l[2] = {s_sw.run ? TX(T_PAUSE) : TX(T_START), s_sw.run ? TX(T_LAP) : TX(T_RESET)};
     const int id[2] = {H_SWGO, H_SWLAP};
     const bool hot[2] = {true, false};
     side_buttons(l, id, hot, 2);
