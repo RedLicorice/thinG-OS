@@ -226,6 +226,26 @@ menu "TFN OS"
         depends on TFN_IOS_LINK
         default n
 
+    config TFN_BLE_NET
+        bool "BLE NET: an IPv4 link to the companion app of the bonded iPhone over Bluetooth LE"
+        default n
+        depends on TFN_IOS_LINK
+        help
+            main/ble_net.c: a system GATT service (in the table whenever the BLE stack runs, whatever app is open) that
+            carries IP packets to the companion app of the bonded iPhone (rx: write without response, tx: notify,
+            both only on an encrypted link; the wire format: main/ble_net_wire.h). The board gets a network
+            interface 10.77.0.2/30 (gateway and DNS 10.77.0.1, MTU 1280): it is the default route only while the WiFi
+            has no IP address; the web server answers on it behind the web password. Only the bonded iPhone of the
+            iPhone link may use it. Its buffers are in PSRAM. When it is off, none of this is in the build.
+
+    config TFN_BLE_NET_TEST_ANY_BOND
+        bool "BLE NET test build: any bonded central may use BLE NET (never in a firmware for daily use)"
+        default n
+        depends on TFN_BLE_NET
+        help
+            For a test of BLE NET with no iPhone (a Linux computer that bonds and runs the relay of the companion app):
+            the board takes any bonded central on an encrypted link, not only the bonded iPhone.
+
     config TFN_APP_GATT
         bool "The own Bluetooth service of an app (tfn/gatt.h): a phone app talks to it with no pairing"
         default n

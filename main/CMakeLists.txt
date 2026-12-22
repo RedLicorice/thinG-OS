@@ -146,6 +146,10 @@ if(CONFIG_BT_NIMBLE_EXT_ADV)
         idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=ble_gap_adv_${f}" APPEND)
     endforeach()
 endif()
+# BLE NET (main/ble_net.c): while the link is the default route, the choice of esp_netif waits in its wrap
+if(CONFIG_TFN_BLE_NET)
+    idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=netif_set_default" APPEND)
+endif()
 # app.h finds apps_gen.h and apps_list.inc here; SCN_HAS_<KEY>=1 for each finished scene of SCENES (scn_ready).
 # libs/ and third_party/ themselves: an app includes a lib in the SDK form ("tfdraw/tfdraw.h", "zstd/zstd.h"), as out
 # of the repo (sdk/docs/app_repo.md)

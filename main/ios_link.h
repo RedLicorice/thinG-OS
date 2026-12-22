@@ -47,7 +47,15 @@ void ios_link_media_cmd(int cmd);
 bool ios_link_answer(const char *cb, int button);
 // bt_pad.c (the forget of GAMEPAD): true = this address (6 bytes, NimBLE order) is the bonded iPhone, whose bond stays
 bool ios_link_is_peer(const uint8_t val[6]);
+// ble_net.c (the host task): the need of BLE NET for a short interval changed. true = conn is the iPhone link, which
+// asks for the interval now (or when its setup ends); false = another central
+bool ios_link_speed_update(uint16_t conn);
 #else
+static inline bool ios_link_speed_update(uint16_t conn)
+{
+    (void)conn;
+    return false;
+}
 static inline bool ios_link_is_peer(const uint8_t val[6])
 {
     (void)val;

@@ -5,7 +5,8 @@
 //   bonded phone keeps its subscription of Service Changed), then the services of each user with a gatt() hook (the
 //   gamepad: the HID, the battery, the device info and BLE-MIDI, bt_pad.c; the services of the apps, app_gatt.c).
 //   When such a user comes or goes, or its services change (ble_core_refresh), the stack starts again with the new
-//   table (the links drop; a bonded host connects again).
+//   table (the links drop; a bonded host connects again). BLE NET (ble_net.c, CONFIG_TFN_BLE_NET) is no user: its
+//   system service is in each table, right after the GAP and GATT services.
 // - sync() of each user runs each time the host is ready (after each start); stop() before the host memory goes.
 // - NOTHING IS POLLED. The users react to the events of the stack (the GAP events on the host task), to the calls of
 //   the parts of the OS that change what they need (the settings, the app manager: ble_core_app_changed), and to
