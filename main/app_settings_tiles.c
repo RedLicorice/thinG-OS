@@ -206,9 +206,9 @@ static void icon_system(float x, float y, float u)
 void set_cat_icon(int c, int x, int y, int s)
 {
     // the tile colours (top, bottom) and the symbol of each category
-    static const uint32_t TOP[SC_N] = {0x4fb3ff, 0xffb347, 0xc56bff, 0x37d6a8, 0xff6b6b, 0x7ee06a, 0xffc04a, 0x9aa6b8};
-    static const uint32_t BOT[SC_N] = {0x1d4fb8, 0xe8430c, 0x5a2196, 0x0f7a63, 0xb3262f, 0x2f8f2a, 0xc66a12, 0x3d4656};
-    static void (*const SYM[SC_N])(float, float, float) = {icon_display, icon_clock, icon_sound,   icon_connect,
+    static const uint32_t TOP[SC_N] = {0x4fb3ff, 0xc56bff, 0x37d6a8, 0xffb347, 0xff6b6b, 0x7ee06a, 0xffc04a, 0x9aa6b8};
+    static const uint32_t BOT[SC_N] = {0x1d4fb8, 0x5a2196, 0x0f7a63, 0xe8430c, 0xb3262f, 0x2f8f2a, 0xc66a12, 0x3d4656};
+    static void (*const SYM[SC_N])(float, float, float) = {icon_display, icon_sound, icon_connect, icon_clock,
                                                            icon_notify,  icon_power, icon_sensors, icon_system};
     if (c < 0 || c >= SC_N) {
         return;

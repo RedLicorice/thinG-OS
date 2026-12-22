@@ -27,7 +27,7 @@ when an installed app stops the board at each start.
 
 ## 2. SETUP
 
-SETUP (in the group SETTINGS) opens on its categories: DISPLAY, CLOCK, SOUND, CONNECT, NOTIFICATIONS, POWER & KEYS,
+SETUP (in the group SETTINGS) opens on its categories: DISPLAY, SOUND, CONNECT, CLOCK, NOTIFICATIONS, POWER & KEYS,
 SENSORS and SYSTEM. On a round board they are a carousel, as the round menu: swipe to move, tap the middle tile (or push the
 wheel) to open. On the other boards they are rows of a list. A category opens the list of its rows (NOTIFICATIONS
 opens its page at once). Drag the list up or down to scroll. A short drag moves one row. On a round board the list
@@ -40,9 +40,9 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | Category | Rows |
 | --- | --- |
 | DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, SCREEN SLEEP, STANDBY |
-| CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | SOUND | VOLUME, SOUND, UI SOUNDS, VIBRATION, TOUCH VIBRATION, SOUND TO USB |
 | CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, FORGET IPHONE, FRIENDS, POOL |
+| CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | NOTIFICATIONS | the page of the notices (section 4) |
 | POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
 | SENSORS | DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |

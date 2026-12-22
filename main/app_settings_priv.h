@@ -288,9 +288,9 @@ enum {
 // list: R_CAT0 + the category.
 enum {
     SC_DISPLAY,
-    SC_CLOCK,
     SC_SOUND,
     SC_CONNECT,
+    SC_CLOCK,
     SC_NOTIFY,
     SC_POWER,
     SC_SENSORS,
