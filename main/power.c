@@ -147,7 +147,7 @@ void power_set_deep_choice(int i)
 }
 
 const uint8_t POWER_CHG_PCT[POWER_CHG_CHOICES] = {80, 90, 100};
-static bool s_chg_ok;  // board_charge_limit() worked at the start
+static int8_t s_chg_ok = -1;  // board_charge_limit() worked at the start (-1: not tried yet)
 
 int power_charge_limit(void)
 {
@@ -167,6 +167,10 @@ void power_set_charge_limit(int i)
 
 bool power_charge_limit_ok(void)
 {
+    // (SETUP asks in its init(), before power_init(): the first ask sets the limit, after board_init)
+    if (s_chg_ok < 0) {
+        s_chg_ok = board_charge_limit(POWER_CHG_PCT[power_charge_limit()]);
+    }
     return s_chg_ok;
 }
 
@@ -489,7 +493,8 @@ void power_init(void)
 #endif
     s_mode_at = tfn_now_ms();
     src_restore();
-    s_chg_ok = board_charge_limit(POWER_CHG_PCT[power_charge_limit()]);  // (after board_init: the charger is up)
+    s_chg_ok = -1;
+    power_charge_limit_ok();  // (after board_init: the charger is up)
 #if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
     for (int c = 0; c < 2; c++) {
         s_idle_last[c] = ulTaskGetIdleRunTimeCounterForCore(c);
