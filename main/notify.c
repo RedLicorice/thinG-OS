@@ -144,24 +144,40 @@ void notify_set_in_games(bool on)
     store_set("nt_game", on ? 1 : 0);
 }
 
+#if CONFIG_TFN_NOTIFY_FILTER
+#include "notify_apps.inc"
+#endif
+
 // DO NOT DISTURB now (the local hour: the home zone of the board, alarm.h; no banner and no sound then)
 static bool dnd_now(void)
 {
+#if CONFIG_TFN_NOTIFY_FILTER
+    nf_dnd_t w;
+    notify_dnd_get(&w);
+    const bool off = !w.on;
+#else
     int d = notify_dnd();
+    const bool off = d == 2;
+#endif
     time_t t = time(NULL);
-    if (d == 2 || t < 1700000000) {
+    if (off || t < 1700000000) {
         return false;
     }
     char tz[64];
     tz_rule_t z;
     alarm_tz_get(tz, sizeof tz);
     int64_t loc = (int64_t)t + (tz_parse(tz, &z) ? tz_offset(&z, (int64_t)t, NULL) : 0);
+#if CONFIG_TFN_NOTIFY_FILTER
+    int m = (int)((loc / 60) % NF_DAY);
+    return nf_dnd_in(&w, m < 0 ? m + NF_DAY : m);
+#else
     int h = (int)((loc / 3600) % 24);
     if (h < 0) {
         h += 24;
     }
     int a = d == 0 ? 23 : 22, b = d == 0 ? 7 : 8;
     return h >= a || h < b;
+#endif
 }
 
 // ---------------------------------------------------------------- the file
@@ -195,6 +211,9 @@ static void file_save(void)
         ESP_LOGW(TAG, "could not write %s", NT_FILE);
     }
     heap_caps_free(b);
+#if CONFIG_TFN_NOTIFY_FILTER
+    nf_save();
+#endif
 }
 
 static void file_load(void)
@@ -249,6 +268,9 @@ void notify_init(void)
         return;
     }
     file_load();
+#if CONFIG_TFN_NOTIFY_FILTER
+    nf_load();
+#endif
     ESP_LOGI(TAG, "%d notices, %d unread", s_cnt, notify_unread(NULL));
 }
 

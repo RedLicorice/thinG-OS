@@ -51,6 +51,12 @@
   "GET /api/notify": [
    "main/web_sys.c"
   ],
+  "GET /api/notify/apps": [
+   "main/web_sys.c"
+  ],
+  "GET /api/notify/dnd": [
+   "main/web_sys.c"
+  ],
   "GET /api/pad": [
    "main/wifi_web.c"
   ],
@@ -193,6 +199,8 @@
   "GET /api/menu",
   "GET /api/msg",
   "GET /api/notify",
+  "GET /api/notify/apps",
+  "GET /api/notify/dnd",
   "GET /api/pad",
   "GET /api/pool",
   "GET /api/power",
