@@ -19,7 +19,7 @@ trust, and set a web password.
 | The permission policy | A manager can publish a newer policy, signed with the store key | DONE |
 | The web password | Optional, off by default (section 2) | DONE, but OFF by default |
 | The firmware update (OTA) | The board tag, the image hash and the rollback. NO signature | PART |
-| The hotspot | An open network (no WPA2) | NOT DONE |
+| The hotspot | An open network (no WPA2). With `CONFIG_TFN_HOTSPOT_ROUTE`, the route `/api/hotspot` starts it with WPA2 and a new random key (section 2.6) | PART |
 | The radio between boards | With no pool: a magic number and a version in each packet; the friends by MAC; no proof of the sender. In a pool: link v4 (a pool tag, a counter, a SipHash tag), the encrypted beacon, the STRICT rules ([pools.md](pools.md)) | PART (the pools) |
 | Device protection | An option for the 3.49 only, off by default (`sdk/docs/device-protection.md`) | DONE, optional |
 
@@ -121,6 +121,24 @@ These paths have no consent at the board (NOT DONE):
   first client that sends `POST /api/apps?op=mgr`. So the first device on the LAN can set the token of a new board and
   then make the board join its pool. The public build has this option off.
 
+### 2.6 The WPA2 hotspot of the route
+
+With `CONFIG_TFN_HOTSPOT_ROUTE` (on for the AMOLED-1.75C), `GET /api/hotspot?set=1&on=1` (`main/web_sys.c`,
+`main/wifi.c`) starts the hotspot with WPA2-PSK (CCMP) and returns its key. The phone app of the owner asks for it over
+a link that it trusts (the encrypted Bluetooth link, or the WiFi with the web password), then joins the hotspot for a
+large transfer.
+- The key: 16 characters from an alphabet of 32 (`main/hotspot_pass.h`: no 0, 1, l or o), from `esp_fill_random`
+  (the hardware random number generator): 80 bits. Each start makes a new key; a second `on=1` while it runs gives the
+  same key. The key is only in RAM; the board clears it when the hotspot stops.
+- The route is behind the web password, as each route (section 2.2). Its answer has no
+  `Access-Control-Allow-Origin` header and has `Cache-Control: no-store`, so a web page of another site cannot read the
+  key.
+- An open hotspot that runs already (SETUP, the console, AUTO) becomes WPA2 for the time of the route: its phones leave
+  and need the key. `on=0`, or 10 minutes with no phone, ends the route: the hotspot stops, or it becomes open again
+  when it was open before. SETUP > HOTSPOT shows the key in the QR code of the join while the route runs.
+- The station stays connected to the WiFi network while the hotspot runs (the hotspot uses the channel of that network).
+- NOT DONE: the hotspot of SETUP, of the console and of AUTO is still an open network (S2).
+
 ## 3. The requirements of the public code (S1 to S5)
 
 The public firmware must not have these faults. Each line gives the fault, its effect in a setup with no trusted
@@ -130,7 +148,7 @@ requirements of the public pool manager.
 | # | Fault | Effect with no trusted network | The fix | State |
 | --- | --- | --- | --- | --- |
 | S1 | The board web password is OFF by default. Many endpoints send `Access-Control-Allow-Origin: *` and change the board on GET. | Each device on the LAN has full control of the board. A web page in a browser can reach the board only in rare cases (plain HTTP, a known address). | A first-start password for new boards, a notice to set one on old boards, POST for each change, no `ACAO: *`, a check of `Origin` and `Host`. | NOT DONE (the password is optional) |
-| S2 | The hotspot is open (no WPA2) and starts by itself when there is no WiFi. | Each person near the board for 2 minutes after a start with no WiFi. | WPA2 with a random key, shown as a QR code on the screen. | NOT DONE |
+| S2 | The hotspot is open (no WPA2) and starts by itself when there is no WiFi. | Each person near the board for 2 minutes after a start with no WiFi. | WPA2 with a random key, shown as a QR code on the screen. | PART: the route `/api/hotspot` (`CONFIG_TFN_HOTSPOT_ROUTE`, section 2.6) gives WPA2 with a random key and its QR code; SETUP, the console and AUTO still start an open hotspot |
 | S3 | A change of the Home Assistant address keeps the saved token (`main/ha.c`). | The people of S1 can send the token to their own server. | Clear the token when the address changes; the same rule for each secret form of an app. | NOT DONE |
 | S4 | The firmware update (`POST /api/ota`) has no signature. | The people of S1 can install any firmware. | Signed images (section 4.2, OTA). | NOT DONE |
 | S5 | The radio packets between boards have no proof of the sender. | Each person near the board can send a packet as a friend. | Link v4 (section 4.2). | PART: done for the boards in a pool ([pools.md](pools.md)); a board with no pool is as before |

@@ -11,7 +11,8 @@ files of the step gitleaks of tests/ci_local.py).
 The test of the static store
 (test_sstore.c) reads the sample store in tests/unit/sstore/ (tests/unit/sstore_sample.py makes it again).
 test_ble_adv.c runs the decision of an advertising set of the BLE stack (main/ble_adv_core.h).
-test_notify_filter.c runs the filter of the iPhone notices, the DO NOT DISTURB window (main/notify_filter_core.h).
+test_notify_filter.c runs the filter of the iPhone notices, the DO NOT DISTURB window (main/notify_filter_core.h) and
+the key of the WPA2 hotspot of the route /api/hotspot (main/hotspot_pass.h).
 test_trktag.c runs the tracker classifier (libs/trktag/trktag.h) on advertising packets of each network;
 test_orb_trk.c the walk and the place fit of the tracker radar of ORB RADAR (apps/orbradar/orb_trk.c).
 test_dial.c runs the dial gestures (main/dial_core.c) on made traces and on the traces of a board

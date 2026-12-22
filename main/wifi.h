@@ -82,6 +82,12 @@ void wifi_ps_apply(void);
 const char *wifi_hotspot_ip(void);  // "192.168.4.1"
 int wifi_hotspot_clients(void);     // phones on the hotspot now
 int wifi_hotspot_left_s(void);      // the 2-minute hotspot of AUTO: seconds left; -1 = no limit or off
+// CONFIG_TFN_HOTSPOT_ROUTE: the route /api/hotspot (web_sys.c): the hotspot with WPA2 and a new random key (an open
+// hotspot that runs becomes WPA2 until the route ends). false = it could not start. A second on keeps the key.
+bool wifi_hotspot_route_on(void);
+void wifi_hotspot_route_off(void);    // (only the hotspot of the route: an open hotspot stays)
+bool wifi_hotspot_route(void);        // the WPA2 hotspot of the route runs
+const char *wifi_hotspot_pass(void);  // its key; "" = an open hotspot
 
 // The header and the menu of the board web page (for other pages of the board).
 struct httpd_req;  // (esp_http_server.h)

@@ -36,6 +36,9 @@
   "GET /api/ha/test": [
    "main/web_ha.c"
   ],
+  "GET /api/hotspot": [
+   "main/web_sys.c"
+  ],
   "GET /api/id": [
    "main/tfn_id.c"
   ],
@@ -194,6 +197,7 @@
   "GET /api/ha",
   "GET /api/ha/search",
   "GET /api/ha/test",
+  "GET /api/hotspot",
   "GET /api/id",
   "GET /api/locate",
   "GET /api/menu",

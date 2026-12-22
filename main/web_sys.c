@@ -8,6 +8,7 @@
 //                                 GET [&clear=1]: the notices and the answers of the buttons (clear: the answers go)
 //   /api/notify/apps[?set=1&id=&f=on|list|off]  (CONFIG_TFN_NOTIFY_FILTER) the iPhone apps, their filters, the window
 //   /api/notify/dnd[?set=1&on=&from=&to=]       (CONFIG_TFN_NOTIFY_FILTER) the DO NOT DISTURB window (minutes)
+//   /api/hotspot[?set=1&on=0|1]                 (CONFIG_TFN_HOTSPOT_ROUTE) the WPA2 hotspot with a new random key
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,7 @@
 #include "tfn_store.h"
 #include "usb_phones.h"
 #include "web_sys.h"
+#include "wifi.h"
 
 static const char *TAG = "web_sys";
 
@@ -245,9 +247,9 @@ static esp_err_t notify_api(httpd_req_t *req)
     return ESP_OK;
 }
 
-#if CONFIG_TFN_NOTIFY_FILTER
+#if CONFIG_TFN_NOTIFY_FILTER || CONFIG_TFN_HOTSPOT_ROUTE
 // the answer of the routes of the companion app: no "Access-Control-Allow-Origin" (a web page of another site must
-// not read them)
+// not read the key of the hotspot)
 static void reply_own(httpd_req_t *req, const char *json)
 {
     httpd_resp_set_type(req, "application/json");
@@ -335,6 +337,38 @@ static esp_err_t notify_dnd_api(httpd_req_t *req)
 }
 #endif
 
+#if CONFIG_TFN_HOTSPOT_ROUTE
+// GET /api/hotspot: the WPA2 hotspot of the route; ?set=1&on=1 starts it with a new key, ?set=1&on=0 stops it
+static esp_err_t hotspot_api(httpd_req_t *req)
+{
+    char q[64] = "", b[160];
+    httpd_req_get_url_query_str(req, q, sizeof q);
+    if (qint(q, "set", 0) == 1) {
+        const int on = qint(q, "on", -1);
+        if (on != 0 && on != 1) {
+            reply_own(req, "{\"ok\":false,\"msg\":\"on is 0 or 1\"}");
+            return ESP_OK;
+        }
+        if (on == 0) {
+            wifi_hotspot_route_off();
+        } else if (!wifi_hotspot_route_on()) {
+            reply_own(req, "{\"ok\":false,\"msg\":\"the hotspot did not start\"}");
+            return ESP_OK;
+        }
+    }
+    if (wifi_hotspot_route()) {
+        snprintf(b, sizeof b, "{\"ok\":true,\"on\":true,\"ssid\":\"%s\",\"pass\":\"%s\",\"ip\":\"%s\"}",
+                 wifi_hotspot_ssid(), wifi_hotspot_pass(), wifi_hotspot_ip());
+    } else {
+        snprintf(b, sizeof b, "{\"ok\":true,\"on\":false}");
+    }
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    reply_own(req, b);
+    memset(b, 0, sizeof b);
+    return ESP_OK;
+}
+#endif
+
 // USB-C HEADPHONES (the CoreS3): the state and the last events (no USB console while the headphones are in)
 static esp_err_t phones_api(httpd_req_t *req)
 {
@@ -359,6 +393,9 @@ void web_sys_register(void *h)
 #if CONFIG_TFN_NOTIFY_FILTER
             {.uri = "/api/notify/apps", .method = HTTP_GET, .handler = notify_apps_api},
             {.uri = "/api/notify/dnd", .method = HTTP_GET, .handler = notify_dnd_api},
+#endif
+#if CONFIG_TFN_HOTSPOT_ROUTE
+            {.uri = "/api/hotspot", .method = HTTP_GET, .handler = hotspot_api},
 #endif
     };
     for (size_t i = 0; i < sizeof u / sizeof u[0]; i++) {

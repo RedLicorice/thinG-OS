@@ -49,6 +49,23 @@ static esp_timer_handle_t s_ap_timer;
 static volatile int64_t s_ap_end_us;  // when the timer closes it (esp_timer time)
 static void ap_timer_arm(void);
 static void hotspot_auto_up(void);
+#if CONFIG_TFN_HOTSPOT_ROUTE
+// THE WPA2 HOTSPOT OF THE ROUTE /api/hotspot (web_sys.c): a new random key for each start (hotspot_pass.h). An open
+// hotspot that runs already (SETUP, the console, AUTO) becomes WPA2 for the time of the route (its phones join again
+// with the key), and open again after it. The route hotspot closes by itself 10 min after the last phone left (or
+// 10 min with no phone): the timer of AUTO, a one-shot timer that each leave arms again.
+#include "hotspot_pass.h"
+#include "esp_random.h"
+#define AP_ROUTE_US (600LL * 1000000)
+static char s_ap_pass[HS_PASS_LEN + 1];  // "" = an open hotspot
+static bool s_route_took;                // the route took over an open hotspot (it was timed: s_route_was_timed)
+static bool s_route_was_timed;
+#define ROUTE_AP   (s_ap_pass[0] != 0)  // the hotspot of the route runs
+#define AP_IDLE_US (ROUTE_AP ? AP_ROUTE_US : AP_AUTO_US)
+#else
+#define ROUTE_AP   false
+#define AP_IDLE_US AP_AUTO_US
+#endif
 
 wifi_ap_t wif_aps[MAX_AP];
 int wif_nap;
@@ -420,8 +437,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         }
         http_start();
         lan_start();  // the arcade boards on this network (UDP beacons, link packets)
-        // AUTO: the WiFi works now, so the hotspot can stop (not while a phone uses it)
-        if (wifi_hotspot_mode() == HOTSPOT_AUTO && s_ap_on && s_ap_clients == 0) {
+        // AUTO: the WiFi works now, so the hotspot can stop (not while a phone uses it, not the hotspot of the route)
+        if (wifi_hotspot_mode() == HOTSPOT_AUTO && s_ap_on && s_ap_clients == 0 && !ROUTE_AP) {
             hotspot_down();
         }
     }
@@ -709,6 +726,18 @@ void wifi_autoconnect(void)
 
 // ---------------------------------------------------------------- hotspot
 
+#if CONFIG_TFN_HOTSPOT_ROUTE
+// the route runs: WPA2 with its key (else the config stays open)
+static void route_auth(wifi_config_t *ap)
+{
+    if (ROUTE_AP) {
+        ap->ap.authmode = WIFI_AUTH_WPA2_PSK;
+        ap->ap.pairwise_cipher = WIFI_CIPHER_TYPE_CCMP;
+        snprintf((char *)ap->ap.password, sizeof ap->ap.password, "%s", s_ap_pass);
+    }
+}
+#endif
+
 static void hotspot_up(void)
 {
     if (s_ap_on || !wifi_start()) {
@@ -723,6 +752,9 @@ static void hotspot_up(void)
     snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "%s", s_ap_ssid);
     ap.ap.ssid_len = (uint8_t)strlen(s_ap_ssid);
     ap.ap.authmode = WIFI_AUTH_OPEN;  // no password: an open network
+#if CONFIG_TFN_HOTSPOT_ROUTE
+    route_auth(&ap);
+#endif
     ap.ap.max_connection = 4;
     ap.ap.channel = 1;  // with a WiFi connection the AP uses its channel
     if (esp_wifi_set_mode(WIFI_MODE_APSTA) != ESP_OK || esp_wifi_set_config(WIFI_IF_AP, &ap) != ESP_OK) {
@@ -749,6 +781,10 @@ static void hotspot_down(void)
     if (s_ap_timer) {
         esp_timer_stop(s_ap_timer);
     }
+#if CONFIG_TFN_HOTSPOT_ROUTE
+    memset(s_ap_pass, 0, sizeof s_ap_pass);  // (the key of the route ends with the hotspot)
+    s_route_took = false;
+#endif
     ESP_LOGI(TAG, "hotspot off");
 }
 
@@ -763,6 +799,13 @@ static void ap_timer_cb(void *arg)
         ap_timer_arm();
         return;
     }
+#if CONFIG_TFN_HOTSPOT_ROUTE
+    if (ROUTE_AP) {
+        ESP_LOGI(TAG, "the WPA2 hotspot of the route ends (10 min with no phone)");
+        wifi_hotspot_route_off();
+        return;
+    }
+#endif
     ESP_LOGI(TAG, "the hotspot of AUTO closes (2 min with no phone)");
     hotspot_down();
 }
@@ -776,8 +819,8 @@ static void ap_timer_arm(void)
         }
     }
     esp_timer_stop(s_ap_timer);
-    s_ap_end_us = esp_timer_get_time() + AP_AUTO_US;
-    esp_timer_start_once(s_ap_timer, AP_AUTO_US);
+    s_ap_end_us = esp_timer_get_time() + AP_IDLE_US;
+    esp_timer_start_once(s_ap_timer, AP_IDLE_US);
 }
 
 // AUTO: the hotspot for 2 min, only one time after each start-up
@@ -866,6 +909,94 @@ bool wifi_hotspot_on(void)
 {
     return s_ap_on;
 }
+
+#if CONFIG_TFN_HOTSPOT_ROUTE
+// the hotspot that runs takes the auth of now (the route: WPA2; else open). Its phones must join again.
+static bool ap_apply(void)
+{
+    wifi_config_t ap;
+    if (esp_wifi_get_config(WIFI_IF_AP, &ap) != ESP_OK) {
+        return false;
+    }
+    ap.ap.authmode = WIFI_AUTH_OPEN;
+    memset(ap.ap.password, 0, sizeof ap.ap.password);
+    route_auth(&ap);
+    const bool ok = esp_wifi_set_config(WIFI_IF_AP, &ap) == ESP_OK;
+    memset(&ap, 0, sizeof ap);
+    return ok;
+}
+
+bool wifi_hotspot_route_on(void)
+{
+    if (s_capture_active) {
+        return false;
+    }
+    if (ROUTE_AP && s_ap_on) {
+        return true;  // (it runs: the same key)
+    }
+    uint8_t rnd[HS_PASS_LEN];
+    esp_fill_random(rnd, sizeof rnd);
+    hs_pass_make(s_ap_pass, rnd);
+    memset(rnd, 0, sizeof rnd);
+    if (s_ap_on) {
+        s_route_took = true;  // an open hotspot runs: WPA2 now, open again after the route
+        s_route_was_timed = s_ap_timed;
+        if (!ap_apply()) {
+            memset(s_ap_pass, 0, sizeof s_ap_pass);
+            s_route_took = false;
+            ESP_LOGE(TAG, "the hotspot did not take the WPA2 key");
+            return false;
+        }
+    } else {
+        s_route_took = false;
+        hotspot_up();
+        if (!s_ap_on) {
+            memset(s_ap_pass, 0, sizeof s_ap_pass);
+            return false;
+        }
+    }
+    s_ap_timed = true;  // (it closes 10 min after the last phone: ap_timer_cb)
+    ap_timer_arm();
+    ESP_LOGI(TAG, "hotspot %s: WPA2 for the route (the board WiFi: %s)", s_ap_ssid,
+             s_state == WIFI_CONNECTED ? "connected, it stays" : "not connected");
+    return true;
+}
+
+void wifi_hotspot_route_off(void)
+{
+    if (!ROUTE_AP) {
+        return;
+    }
+    const bool took = s_route_took, timed = s_route_was_timed;
+    memset(s_ap_pass, 0, sizeof s_ap_pass);
+    s_route_took = false;
+    if (!s_ap_on) {
+        return;
+    }
+    if (!took) {
+        hotspot_down();
+        return;
+    }
+    ap_apply();  // (open again, as before the route)
+    s_ap_timed = timed;
+    if (timed) {
+        ap_timer_arm();
+    } else if (s_ap_timer) {
+        esp_timer_stop(s_ap_timer);
+    }
+    ESP_LOGI(TAG, "hotspot %s: open again (the route ended)", s_ap_ssid);
+}
+
+bool wifi_hotspot_route(void)
+{
+    return ROUTE_AP && s_ap_on;
+}
+
+const char *wifi_hotspot_pass(void)
+{
+    return s_ap_pass;
+}
+#endif
 
 static bool s_saver_on;  // wifi_saver(): the screen is off
 static bool s_xfer_on;   // wifi_xfer(): a transfer runs

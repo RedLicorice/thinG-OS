@@ -1,10 +1,11 @@
 // The unit test of the filter of the iPhone notices (main/notify_filter_core.h: the decision for a notice, the list of
 // the apps with its LRU order, the DO NOT DISTURB window across midnight, its store value and the presets of the older
-// firmware).
+// firmware) and of the key of the WPA2 hotspot of the route (main/hotspot_pass.h: its length and its alphabet).
 // Build and run: python tests/unit/run.py
 #include <stdio.h>
 #include <string.h>
 #include "notify_filter_core.h"
+#include "hotspot_pass.h"
 
 static int s_fail;
 #define CHECK(c)                                                                                                       \
@@ -123,11 +124,50 @@ static void test_dnd(void)
     CHECK(r.on && r.from == 23 * 60 && r.to == 7 * 60);
 }
 
+static void test_pass(void)
+{
+    CHECK(strlen(HS_ALPHABET) == 32);
+    for (const char *p = HS_ALPHABET; *p; p++) {
+        CHECK(!strchr("0O1lIo", *p));             // (no character that a person mixes up)
+        CHECK(strchr(p + 1, *p) == NULL);          // (each one time: no bias)
+        CHECK((*p >= 'a' && *p <= 'z') || (*p >= '2' && *p <= '9'));
+    }
+    uint8_t rnd[HS_PASS_LEN];
+    char out[HS_PASS_LEN + 2];
+    int seen[32] = {0};
+    for (int round = 0; round < 64; round++) {
+        for (int i = 0; i < HS_PASS_LEN; i++) {
+            rnd[i] = (uint8_t)(round * 37 + i * 11);
+        }
+        memset(out, 'X', sizeof out);
+        hs_pass_make(out, rnd);
+        CHECK(strlen(out) == HS_PASS_LEN);  // (8 to 63 characters: WPA2-PSK takes it)
+        for (int i = 0; i < HS_PASS_LEN; i++) {
+            const char *at = strchr(HS_ALPHABET, out[i]);
+            CHECK(at != NULL);
+            if (at) {
+                seen[at - HS_ALPHABET]++;
+            }
+        }
+    }
+    for (int i = 0; i < 32; i++) {
+        CHECK(seen[i] > 0);  // (each character of the alphabet comes)
+    }
+    // the byte maps to its low 5 bits: 0 and 256 - 32 give the same character
+    rnd[0] = 0;
+    hs_pass_make(out, rnd);
+    const char c0 = out[0];
+    rnd[0] = 224;
+    hs_pass_make(out, rnd);
+    CHECK(out[0] == c0 && c0 == 'a');
+}
+
 int main(void)
 {
     test_decide();
     test_list();
     test_dnd();
+    test_pass();
     if (s_fail) {
         printf("test_notify_filter: %d FAILED\n", s_fail);
         return 1;
