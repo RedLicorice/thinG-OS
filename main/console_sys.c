@@ -762,18 +762,7 @@ void con_storedel(char *cmd)
 {
     // tests: remove one saved value ("storedel <key>"), so a test can put back a key that was not there
     char *k = strtok(NULL, " \t\r\n");
-    nvs_handle_t h;
-    esp_err_t e = ESP_FAIL;
-    if (k && strlen(k) <= 15 && nvs_open("arcade", NVS_READWRITE, &h) == ESP_OK) {
-        e = nvs_erase_key(h, k);
-        if (e == ESP_OK) {
-            nvs_commit(h);
-        }
-        nvs_close(h);
-    }
-    if (k && store_spill_del(k)) {
-        e = ESP_OK;  // (a key of the spill store)
-    }
+    const esp_err_t e = k && store_del(k) ? ESP_OK : ESP_ERR_NVS_NOT_FOUND;
     ESP_LOGI(TAG, "storedel %s: %s", k ? k : "?", esp_err_to_name(e));
 }
 

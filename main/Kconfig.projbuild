@@ -176,7 +176,28 @@ menu "TFN OS"
             zone saved, and all the apps of the store. Off: the board speaks English only (each "*_lang" key of an app
             reads 0, the LANGUAGE item of an app panel is hidden), the keyboard has no Hebrew set, the STANDBY has no
             Hebrew date or Jewish holidays, the time zone of a fresh board is UTC, and the store hides the apps made
-            for Israel only (main/tfn_store.c REGION_IL_APPS).
+            for Israel only (main/tfn_store.c REGION_HIDE).
+
+    config TFN_STORE_HIDE
+        string "The store apps that this build hides (store ids, spaces between)"
+        default ""
+        help
+            main/tfn_store.c: the store does not show or install these apps (as the Israel-only apps with no
+            TFN_REGION_IL). Empty (the default): the store shows all its apps. The AMOLED-1.75C hides "ai_limits" (AI
+            LIMITS signs in to the Claude and ChatGPT accounts of the owner). The console "apps rm <id>" removes an
+            app that is already there, with its data (main/tfn_install.c APP_DATA).
+
+    config TFN_BOOT_HOLD_OFF
+        bool "Power off with a long press of BOOT, not of PWR (the AMOLED-1.75C)"
+        depends on TFN_TARGET_AMOLED175
+        default n
+        help
+            Off (the default): a long press of PWR powers the board off. On: a long press of PWR does nothing (a
+            short press keeps its roles), and the AXP2101 forced power off of PWR comes only after 10 s (the last
+            escape of a hung firmware). A hold of BOOT (GPIO0) shows POWER OFF with a countdown; a release after 2
+            s powers off (not at once: a held GPIO0 would wake the deep sleep of a board on USB power), a release before
+            that cancels it. Not while an app that owns the BOOT key is open
+            (app_t.key). main/main_keys.c, main/board_am175.c, main/pmic_axp2101.c.
 
     config TFN_SCREEN_KEY_DEFAULT
         bool "SETUP > SCREEN KEY is ON on a board that has no choice saved"

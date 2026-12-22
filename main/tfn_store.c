@@ -495,29 +495,47 @@ bool tfn_store_get_file(const char *mgr_path, const char *static_rel, uint8_t **
     return true;
 }
 
-// ---------------------------------------------------------------- the apps made for Israel only
+// ---------------------------------------------------------------- the apps that this build hides
 // A board with no CONFIG_TFN_REGION_IL (main/Kconfig.projbuild) does not show or install the store apps whose use is
 // Israel only: HEBREW CALENDAR, HOME FRONT (the alerts of Pikud HaOref), the Tel Aviv games (BOULEVARD, CRUISE,
-// SUNSET, SUNSET VIEW) and the Hebrew-only RECIPES and TRIVIA. The "only" kinds of main/apps.json keep them out of
-// the packages of the kinds with no Israel parts; this list also covers a store made by another build.
-#ifndef CONFIG_TFN_REGION_IL
-static bool region_il_app(const char *id)
+// SUNSET, SUNSET VIEW) and the Hebrew-only RECIPES and TRIVIA. The ids of CONFIG_TFN_STORE_HIDE (AI LIMITS on the
+// AMOLED-1.75C) are hidden in the same way. The "only" kinds of main/apps.json keep them out of the packages of these
+// kinds; this list also covers a store made by another build.
+#ifndef CONFIG_TFN_STORE_HIDE
+#define CONFIG_TFN_STORE_HIDE ""  // (the host builds)
+#endif
+#ifdef CONFIG_TFN_REGION_IL
+#define REGION_HIDE ""
+#else
+#define REGION_HIDE "hebcal homefront home_front blvd cruise sunset sunview recipes trivia"
+#endif
+// (an empty list on both: the compiler removes the filter)
+#define STORE_HIDES (sizeof REGION_HIDE > 1 || sizeof CONFIG_TFN_STORE_HIDE > 1)
+
+// true: id is in the list (ids with spaces between)
+static bool id_in_list(const char *id, const char *list)
 {
-    static const char *const IDS[] = {"hebcal", "homefront", "home_front", "blvd",  "cruise",
-                                      "sunset", "sunview",   "recipes",    "trivia"};
-    for (size_t i = 0; i < sizeof IDS / sizeof IDS[0]; i++) {
-        if (!strcmp(id, IDS[i])) {
+    const size_t n = strlen(id);
+    for (const char *p = list; *p;) {
+        p += strspn(p, " ");
+        const size_t k = strcspn(p, " ");
+        if (k == n && !strncmp(p, id, n)) {
             return true;
         }
+        p += k;
     }
     return false;
 }
+static bool store_hidden(const char *id)
+{
+    return STORE_HIDES && (id_in_list(id, REGION_HIDE) || id_in_list(id, CONFIG_TFN_STORE_HIDE));
+}
 // the catalog without those apps: returns the new count
-static int region_filter(tfn_cat_t *c, int n)
+static int hide_filter(tfn_cat_t *c, int n)
 {
     int k = 0;
     for (int i = 0; i < n; i++) {
-        if (region_il_app(c[i].id)) {
+        if (store_hidden(c[i].id)) {
             tfn_store_cat_free(&c[i], 1);
             continue;
         }
@@ -528,27 +546,20 @@ static int region_filter(tfn_cat_t *c, int n)
     }
     return k;
 }
-#endif
 
 // ---------------------------------------------------------------- the source of the store
 int tfn_store_catalog(tfn_cat_t *out, int max, char *msg, int len)
 {
     const int n = tfn_sstore_active() ? tfn_sstore_catalog(out, max, msg, len) : mgr_catalog(out, max, msg, len);
-#ifndef CONFIG_TFN_REGION_IL
-    return n > 0 ? region_filter(out, n) : n;
-#else
-    return n;
-#endif
+    return STORE_HIDES && n > 0 ? hide_filter(out, n) : n;
 }
 
 bool tfn_store_install(const char *id, int place, void (*progress)(int pct), char *msg, int len)
 {
-#ifndef CONFIG_TFN_REGION_IL
-    if (region_il_app(id)) {
+    if (store_hidden(id)) {
         snprintf(msg, len, "not for this board");
         return false;
     }
-#endif
     // (the mark of the id covers the download too: the STORE worker and the console "apps get" use the same folder)
     if (!tfn_inst_begin(id, msg, len)) {
         return false;

@@ -737,7 +737,8 @@ static void frame_layers(int64_t t, int64_t at, bool frozen)
     web_walkie_overlay();  // "WEB LISTENS" while a browser hears the microphone
     listen_overlay();      // THE TALK KEY: "LISTENING", the answer
     webcam_overlay();
-    ota_overlay();  // the firmware update panel
+    ota_overlay();      // the firmware update panel
+    mai_off_overlay();  // POWER OFF: the hold of BOOT (CONFIG_TFN_BOOT_HOLD_OFF)
     shot_copy();
 }
 #endif
@@ -829,8 +830,8 @@ static void main_frame(void)
             s_next_app = NULL;
             switch_app(a, t);
         }
-        if (!g_shot_req && standby_skip(t)) {  // (a picture of the screen waits for a new frame)
-            frame_end(t);                      // (STANDBY: no new frame is due; the LCD keeps the last one)
+        if (!g_shot_req && !mai_off_shows() && standby_skip(t)) {  // (a picture of the screen waits for a new frame)
+            frame_end(t);  // (STANDBY: no new frame is due; the LCD keeps the last one)
             vTaskDelay(pdMS_TO_TICKS(20));
             return;
         }
