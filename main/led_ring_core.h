@@ -62,7 +62,8 @@ static inline bool led_ring_draw(const led_ring_t *r, int64_t now, uint8_t (*rgb
 {
     float px[LR_MAX][3] = {0};
     const int n = r->n;
-    const int64_t alarm = now - r->alarm_at, notice = now - r->notice_at, arc = now - r->arc_at, spark = now - r->spark_at;
+    const int64_t alarm = now - r->alarm_at, notice = now - r->notice_at, arc = now - r->arc_at,
+                  spark = now - r->spark_at;
     const bool on_alarm = r->alarm_at && now < r->alarm_end;
     const bool on_notice = r->notice_at && notice < LR_BREATHS * LR_BREATH_MS;
     const bool on_arc = r->arc_at && arc < LR_ARC_MS + LR_ARC_FADE;
