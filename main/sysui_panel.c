@@ -578,7 +578,10 @@ int sysui_panel_tick(int64_t now, bool allow)
         imu_wheel_shift(w);  // (the virtual tilt of the app stays where it was)
         if (w) {
             s_wheel_used = true;
-            if (s_focus < 0) {
+            if (SYSUI_DRAWER) {  // (it has no ring: a turn is the VOLUME, as the knob of a radio)
+                slider_set(PC_VOL, slider_get(PC_VOL) + 0.05f * (float)w);
+                slider_end();
+            } else if (s_focus < 0) {
                 s_focus = PC_RESUME;
             } else if (s_adjust) {
                 slider_set(s_focus, slider_get(s_focus) + 0.05f * (float)w);

@@ -318,7 +318,40 @@ bool mai_go_back(void)
 // WHEEL_BACK_MS = the settings panel with MENU in its ring (a push then = back to the menu; in a menu group the hold is
 // up one level; in an app with no panel it is back); in the panel a push acts on its ring and a hold = MENU. A hold of
 // WHEEL_BACK_MS + PWR_HOLD_MS = power off.
+// With the watch face as the home (CONFIG_TFN_WATCHFACE; the JC3636F318): a push or a turn on the face = the menu, a hold
+// at the top level of the menu = the face, a hold on the face = the settings panel.
 #define WHEEL_BACK_MS 600
+#if CONFIG_TFN_WATCHFACE
+// from the watch face to the menu (from its edit mode and its settings: back to the face)
+static void face_leave(void)
+{
+    sfx_ui(SFX_CLICK);
+    if (!standby_back()) {
+        standby_hide();
+    }
+}
+
+// a turn of the wheel: the user is here (the screen stays on), and on the watch face it opens the menu
+void mai_wheel_poll(int64_t t)
+{
+    static int s_last;
+    const int p = board_wheel_pos();
+    if (p == s_last) {
+        return;
+    }
+    s_last = p;
+    if (mai_saver == SAVER_OFF) {
+        return;  // (board_pwr_key_down() wakes the screen)
+    }
+    mai_touch_at = mai_hand_at = mai_active_at = t;
+    if (mai_saver != SAVER_ON) {
+        mai_wake(t, "the wheel");
+    } else if (standby_on() && !sysui_panel_on()) {
+        (void)input_wheel();  // (this step is not a step of the menu)
+        face_leave();
+    }
+}
+#endif
 void mai_pwr_key_poll(int64_t t)
 {
     static bool armed = false, back_done = false;
@@ -348,6 +381,8 @@ void mai_pwr_key_poll(int64_t t)
                 sfx_ui(SFX_BACK);  // in a menu group: up one level
             } else if (setup_back()) {
                 sfx_ui(SFX_BACK);  // SETUP: up one level
+            } else if (!standby_on() && standby_return(true)) {
+                sfx_ui(SFX_BACK);  // the top level of the menu: the watch face, when it is the home
             } else if (mai_pull_allow()) {
                 sfx_ui(SFX_CLICK);
                 sysui_panel_key(SK_HOLD);  // the settings panel, MENU in the ring
@@ -368,6 +403,10 @@ void mai_pwr_key_poll(int64_t t)
             sfx_ui(SFX_BACK);  // a closable question (the hold question of the menu) goes
         } else if (sysui_panel_on()) {
             sysui_panel_key(SK_PUSH);  // the settings panel: the control in the ring
+#if CONFIG_TFN_WATCHFACE
+        } else if (standby_on()) {
+            face_leave();
+#endif
         } else if (mai_app->wheel) {
             input_wheel_press_add();
         } else {

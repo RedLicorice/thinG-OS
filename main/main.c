@@ -864,6 +864,9 @@ static void main_frame(void)
             mai_wake(t, "the web page");
         }
         mai_check_motion(t);
+#if BOARD_WHEEL && CONFIG_TFN_WATCHFACE
+        mai_wheel_poll(t);
+#endif
         mai_saver_update(t);
         ota_tick(t);
         layout_tick(t);
