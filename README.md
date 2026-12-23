@@ -36,6 +36,7 @@ One source tree builds TFN OS for seven board kinds of the release. `boards/<kin
 | `watcher` | Seeed SenseCAP Watcher | ESP32-S3 | 412 x 412 round, a wheel |
 | `tab5` | M5Stack Tab5 | ESP32-P4 | 720 x 1280 |
 | `stopwatch` | M5Stack StopWatch | ESP32-S3 | 466 x 466 round AMOLED (it takes the apps of `am175`) |
+| `f318` | Guition JC3636F318 | ESP32-S31 | 360 x 360 round, a wheel (no release yet) |
 
 [docs/headers.md](docs/headers.md) gives the extension connectors of each board. To add a board kind, read
 [docs/board_guide.md](docs/board_guide.md).

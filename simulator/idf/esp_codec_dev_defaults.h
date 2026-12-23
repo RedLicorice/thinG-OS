@@ -19,6 +19,7 @@ const audio_codec_gpio_if_t *audio_codec_new_gpio(void);
 #define ES7210_CODEC_DEFAULT_ADDR   (0x80)
 #define AW88298_CODEC_DEFAULT_ADDR  (0x6C)
 #define ES8388_CODEC_DEFAULT_ADDR   (0x20)
+#define ES8389_CODEC_DEFAULT_ADDR   (0x20)
 #define ES7210_SEL_MIC1             (1 << 0)
 #define ES7210_SEL_MIC2             (1 << 1)
 #define ES7210_SEL_MIC3             (1 << 2)
@@ -61,6 +62,15 @@ typedef struct {
     bool pa_reverted;
     esp_codec_dev_hw_gain_t hw_gain;
 } es8388_codec_cfg_t;
+typedef struct {
+    const audio_codec_ctrl_if_t *ctrl_if;
+    const audio_codec_gpio_if_t *gpio_if;
+    esp_codec_dec_work_mode_t codec_mode;
+    int16_t pa_pin;
+    bool use_mclk;
+    bool no_dac_ref;
+    esp_codec_dev_hw_gain_t hw_gain;
+} es8389_codec_cfg_t;
 typedef struct { const audio_codec_ctrl_if_t *ctrl_if; } es7243_codec_cfg_t;
 typedef struct { const audio_codec_ctrl_if_t *ctrl_if; } es7243e_codec_cfg_t;
 
@@ -68,6 +78,7 @@ const audio_codec_if_t *es8311_codec_new(es8311_codec_cfg_t *cfg);
 const audio_codec_if_t *es7210_codec_new(es7210_codec_cfg_t *cfg);
 const audio_codec_if_t *aw88298_codec_new(aw88298_codec_cfg_t *cfg);
 const audio_codec_if_t *es8388_codec_new(es8388_codec_cfg_t *cfg);
+const audio_codec_if_t *es8389_codec_new(es8389_codec_cfg_t *cfg);
 const audio_codec_if_t *es7243_codec_new(es7243_codec_cfg_t *cfg);
 const audio_codec_if_t *es7243e_codec_new(es7243e_codec_cfg_t *cfg);
 

@@ -7,7 +7,7 @@
 // - a board with the HI frame (the Tab5): the panel is the frame x 2; each frame pixel is 2 x 2 panel pixels (the CPU
 //   way of board_tab5.c), a HI frame goes 1:1;
 // - a round board with BOARD_ROUND_ZOOM (the Watcher): the panel is the square round the circle (BOARD_ROUND_HI); no
-//   turn (BOARD_FIXED_ORIENT); a round layout (the native frame) goes 1:1; the other apps: the CoreS3 frame, zoomed
+//   turn (BOARD_FIXED_ORIENT); a round layout (the native frame) goes 1:1 (the JC3636F318: scaled to the panel); the other apps: the CoreS3 frame, zoomed
 //   (bilinear, as board_watcher.c) to the width of the circle, or 1:1 in the middle (board_round_fit());
 // - a round board with no zoom (the AMOLED-1.75C): the panel is BOARD_ROUND_HI x BOARD_ROUND_HI; the frames turn; the
 //   round frame of the panel size goes 1:1, the native frame is scaled to the circle, the CoreS3 frame is scaled to
@@ -25,7 +25,10 @@
 static const char *TAG = "board";
 
 // ---------------------------------------------------------------- the panel of the board
-#if BOARD_ROUND
+#ifdef BOARD_ROUND_PANEL
+#define PANEL_W BOARD_ROUND_PANEL
+#define PANEL_H BOARD_ROUND_PANEL
+#elif BOARD_ROUND
 #define PANEL_W BOARD_ROUND_HI
 #define PANEL_H BOARD_ROUND_HI
 #elif BOARD_NATIVE_W > 0
@@ -42,11 +45,16 @@ static const char *TAG = "board";
 #define SIM_AM18   (BOARD_NATIVE_W > 0 && !BOARD_ROUND)
 #define AM18_PIC_X ((BOARD_NATIVE_W - LCD_W * BOARD_NATIVE_H / LCD_H) / 2)
 #define AM18_PIC_W (LCD_W * BOARD_NATIVE_H / LCD_H)
+// board_round_fit(): a side of the CoreS3 frame on a panel with BOARD_ROUND_ZOOM: 1:1, or 7/8 when the frame (400 px from
+// corner to corner) is larger than the circle (board_f318.c)
+#define FIT_LEN(v) (PANEL_W >= 400 ? (v) : (v) * 7 / 8)
 // the AMOLED-1.75C look: the CoreS3 frame at 280 x 372 in the middle of the circle, the ambient border round it
 #define SIM_AMBIENT (BOARD_ROUND && !BOARD_ROUND_ZOOM)
 
 static uint16_t s_panel[PANEL_W * PANEL_H];     // the physical picture, RGB565 in the byte order of the PC
-static uint16_t s_phys[PANEL_W * PANEL_H];      // the frame of the firmware, turned to the physical frame
+#define PHYS_W (PANEL_W > BOARD_NATIVE_W ? PANEL_W : BOARD_NATIVE_W)  // (the native frame can be larger than the panel)
+#define PHYS_H (PANEL_H > BOARD_NATIVE_H ? PANEL_H : BOARD_NATIVE_H)
+static uint16_t s_phys[PHYS_W * PHYS_H];        // the frame of the firmware, turned to the physical frame
 static sim_mutex_t s_panel_lock = SIM_MUTEX_INIT;
 static volatile uint32_t s_frames;
 static volatile int s_backlight;                // 0..255 (the board starts with the backlight off)
@@ -338,13 +346,18 @@ static void compose(const uint16_t *fb, int orient)
     int sw, sh;
     to_phys(fb, orient, &sw, &sh);
 #if BOARD_ROUND && BOARD_ROUND_ZOOM
-    if (orient & ORIENT_NATIVE) {
+    if (sw == PANEL_W) {
         put_copy(sw, sh, 0, 0, 1);
+        return;
+    }
+    if (orient & ORIENT_NATIVE) {
+        put_scaled(sw, sh, 0, 0, PANEL_W, PANEL_H);  // (the JC3636F318: 412 -> 360)
         return;
     }
     memset(s_panel, 0, sizeof s_panel);         // (the bands outside the picture: black)
     if (s_fit) {
-        put_copy(sw, sh, (PANEL_W - sw) / 2, (PANEL_H - sh) / 2, 1);
+        const int fw = FIT_LEN(sw), fh = FIT_LEN(sh);
+        put_scaled(sw, sh, (PANEL_W - fw) / 2, (PANEL_H - fh) / 2, fw, fh);
         return;
     }
     const int big = sw > sh ? sw : sh, ow = sw * PANEL_W / big, oh = sh * PANEL_H / big;
@@ -396,6 +409,10 @@ void board_backlight(uint8_t level) { s_backlight = level; }
 void board_speaker(bool on) { s_speaker = on; }
 void board_speaker_hold(bool hold) { s_speaker_hold = hold; }
 void board_screen_sleep(bool sleep) { s_asleep = sleep; }
+void board_haptic(int pct) { (void)pct; }        // (no motor on the PC)
+void board_codec_runs(bool on) { (void)on; }
+int board_screen_turn(void) { return 0; }         // (the picture of the simulator is always upright)
+void board_screen_turn_set(int quarters) { (void)quarters; }
 
 // ---------------------------------------------------------------- the touch
 // A panel point to the point that the touch driver of the board gives; false = no touch (outside the picture). held:
@@ -407,9 +424,10 @@ static bool touch_point(int tx, int ty, int *x, int *y, bool held)
     // board_watcher.c: logical points of the frame now (the native frame = the panel; the zoomed CoreS3 frame = the
     // inverse zoom; the fit frame = the panel point less the offset of the frame)
     bool native = gfx_native(), land = orient_is_landscape(gfx_orient());
-    int sw = native ? PANEL_W : land ? LCD_H : LCD_W, sh = native ? PANEL_H : land ? LCD_W : LCD_H;
+    const int nat = gfx_round_hi() ? BOARD_ROUND_HI : BOARD_NATIVE_W;
+    int sw = native ? nat : land ? LCD_H : LCD_W, sh = native ? nat : land ? LCD_W : LCD_H;
     int big = sw > sh ? sw : sh, ow = native ? PANEL_W : sw * PANEL_W / big, oh = native ? PANEL_H : sh * PANEL_H / big;
-    if (!native && s_fit) ow = sw, oh = sh;
+    if (!native && s_fit) ow = FIT_LEN(sw), oh = FIT_LEN(sh);
     int ox = (PANEL_W - ow) / 2, oy = (PANEL_H - oh) / 2;
     int lx = (tx - ox) * sw / ow, ly = (ty - oy) * sh / oh;
     *x = lx < 0 ? 0 : lx >= sw ? sw - 1 : lx;

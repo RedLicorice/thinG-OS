@@ -52,7 +52,7 @@ APP_SETS = ("all", "on", "slim")
 FRAMES = {"lcd349": ("inc349", []), "cores3": ("incs3", ["-DSIM_FRAME_CORES3=1"]),
           "watcher": ("incwt", ["-DSIM_FRAME_WATCHER=1"]), "am175": ("incwt", ["-DSIM_FRAME_AM175=1"]),
           "tab5": ("incs3", ["-DSIM_FRAME_TAB5=1"]),
-          "am18": ("incs3", ["-DSIM_FRAME_AM18=1"])}
+          "am18": ("incs3", ["-DSIM_FRAME_AM18=1"]), "f318": ("incwt", ["-DSIM_FRAME_F318=1"])}
 # the files whose info lines (ESP_LOGI) of a frame name a variable that only the board build (ESP_PLATFORM) has: they
 # compile with no info lines, as in the host fuzz (simulator/idf/esp_log.h SIM_LOG_INFO_OFF). A fix of the file
 # removes its entry.
@@ -459,7 +459,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--apps", default="all", help="all (default), on, slim, or a selection file (JSON) of apps_gen.py")
     p.add_argument("--frame", default="lcd349", choices=sorted(FRAMES), help="the board: lcd349 (default), cores3 "
-                   "(the 320 x 240 frame), watcher or am175 (the round boards), tab5 (the tablet UI), am18 (the AMOLED-1.8)")
+                   "(the 320 x 240 frame), watcher or am175 (the round boards), tab5 (the tablet UI), am18 (the AMOLED-1.8), f318 (the round JC3636F318)")
     p.add_argument("--setup", action="store_true", help="get the pinned portable compiler (Zig) if there is none")
     p.add_argument("--force", action="store_true", help="compile all files again")
     p.add_argument("-j", "--jobs", type=int, help="parallel compiles (default: the count of CPUs)")

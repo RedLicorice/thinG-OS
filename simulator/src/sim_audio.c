@@ -18,6 +18,7 @@ typedef struct {
     esp_codec_dev_type_t type;
     bool open;
     int rate, channels;
+    bool wide;                  // 48 kHz in slots of 32 bits (BOARD_CODEC_2X): 24 kHz and 16 bits in this file
     int vol;                    // 0..100 (esp_codec_dev_set_out_vol)
     bool out_mute;
     int64_t t0_us, frames;      // the pace without a sound card (and of the microphone)
@@ -36,6 +37,7 @@ const audio_codec_if_t *es8311_codec_new(es8311_codec_cfg_t *cfg) { (void)cfg; r
 const audio_codec_if_t *es7210_codec_new(es7210_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
 const audio_codec_if_t *aw88298_codec_new(aw88298_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
 const audio_codec_if_t *es8388_codec_new(es8388_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
+const audio_codec_if_t *es8389_codec_new(es8389_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
 const audio_codec_if_t *es7243_codec_new(es7243_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
 const audio_codec_if_t *es7243e_codec_new(es7243e_codec_cfg_t *cfg) { (void)cfg; return &s_codec_token; }
 
@@ -136,6 +138,8 @@ int esp_codec_dev_open(esp_codec_dev_handle_t dev, esp_codec_dev_sample_info_t *
     if (!c) return ESP_CODEC_DEV_INVALID_ARG;
     if (fs && fs->sample_rate) c->rate = (int)fs->sample_rate;
     if (fs && fs->channel) c->channels = fs->channel;
+    c->wide = fs && fs->bits_per_sample == 32;
+    if (c->wide) c->rate /= 2;
     c->open = true;
     c->t0_us = 0;
     return ESP_CODEC_DEV_OK;
@@ -152,6 +156,12 @@ int esp_codec_dev_write(esp_codec_dev_handle_t dev, void *data, int len)
 {
     sim_codec_t *c = dev;
     if (!c || !c->open || !(c->type & ESP_CODEC_DEV_TYPE_OUT)) return ESP_CODEC_DEV_WRONG_STATE;
+    if (c->wide) {  // each second frame, its high 16 bits (in place)
+        len /= 4;
+        for (int i = 0; i < len / 4; i++) {
+            for (int ch = 0; ch < 2; ch++) ((int16_t *)data)[2 * i + ch] = (int16_t)(((const int32_t *)data)[4 * i + ch] >> 16);
+        }
+    }
     int frames = len / (2 * c->channels);
     sim_rec_audio((const int16_t *)data, frames, c->channels);
     if (c->channels != 2 || frames <= 0) {
@@ -176,6 +186,7 @@ int esp_codec_dev_read(esp_codec_dev_handle_t dev, void *data, int len)
 {
     sim_codec_t *c = dev;
     if (!c || !c->open || !(c->type & ESP_CODEC_DEV_TYPE_IN)) return ESP_CODEC_DEV_WRONG_STATE;
+    if (c->wide) len /= 4;
     int frames = len / (2 * c->channels);
     int16_t *s = data;
     float amp = s_mic_level * 9000.0f, hz = s_mic_hz;
@@ -187,6 +198,12 @@ int esp_codec_dev_read(esp_codec_dev_handle_t dev, void *data, int len)
         c->phase += step;
         if (c->phase > 6.283185307179586) c->phase -= 6.283185307179586;
         for (int ch = 0; ch < c->channels; ch++) s[i * c->channels + ch] = (int16_t)v;
+    }
+    for (int i = c->wide ? frames - 1 : -1; i >= 0; i--) {  // each frame two times, the second microphone turned
+        const int32_t l = s[2 * i] * 65536, r = ~s[2 * i + 1] * 65536;
+        int32_t *o = (int32_t *)data + 4 * i;
+        o[0] = o[2] = l;
+        o[1] = o[3] = r;
     }
     pace(c, frames);
     return ESP_CODEC_DEV_OK;

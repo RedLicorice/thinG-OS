@@ -12,6 +12,7 @@ in our firmware. It tells which pins are free, and the cautions.
 | Waveshare ESP32-S3-Touch-AMOLED-1.8 | No pin header and no socket. Only small test pads on the PCB | [5](#5-the-waveshare-amoled-18) |
 | Elecrow CrowPanel Advance 7.0 | The GPIO8 UART1/GPIO header and the I2C header (GPIO15, GPIO16) on the back | [6](#6-the-elecrow-crowpanel-advance-70) |
 | M5Stack StopWatch | A 2 x 7 female socket (2.54 mm) on the back; a Grove port (HY2.0-4P) | [7](#7-the-m5stack-stopwatch) |
+| Guition JC3636F318 | No connector for modules (only the USB-C, the 3.5 mm jack and the microSD slot) | - |
 
 The sources:
 - 3.49: the V1 schematic (https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-3.49/ESP32-S3-Touch-LCD-3.49-Schematic.pdf,

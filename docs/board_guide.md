@@ -17,6 +17,7 @@ kind touches the build, the ABI and the tools, so the maintainer must agree firs
 | `watcher` | Seeed SenseCAP Watcher | ESP32-S3 | round 412 x 412 | `main/board_watcher.c` | `sdkconfig.defaults.watcher` | `partitions_slim.csv` |
 | `tab5` | M5Stack Tab5 | ESP32-P4 | 240 x 320, scaled 3 times | `main/board_tab5.c` | `sdkconfig.defaults.tab5` | `partitions_tab5.csv` |
 | `stopwatch` | M5Stack StopWatch | ESP32-S3 | round 466 x 466 (the frames of `am175`) | `main/board_am175.c` | `sdkconfig.defaults.stopwatch` | `partitions_wide.csv` |
+| `f318` | Guition JC3636F318 | ESP32-S31 | round 360 x 360 (the round frame 412 x 412, scaled) | `main/board_f318.c` | `sdkconfig.defaults.f318` | `partitions_wide.csv` |
 
 A kind can take the app files of another kind: `boards.json` `"app_kind"` and `BOARD_APP_KIND_NAME` in its
 `board_caps.h`. The M5Stack StopWatch has the panel of the AMOLED-1.75C, so it takes the apps of `am175`. Its
