@@ -1,6 +1,6 @@
 // WEATHER: the data (included by app_weather.c): the places, the forecast of each place (Open-Meteo: no key, one
 // request of about 6 KB), the air quality, the place of the IP (ipwho.is), the search of a city (the geocoding API).
-// The task: the fetch task "wxnet" (core 0) does the network and the JSON (never a file); the app task reads and
+// The task: the fetch task "wxnet" (core 1) does the network and the JSON (never a file); the app task reads and
 // writes the cache file.
 // The memory: the file statics; the answer buffer (PSRAM) comes with the fetch task and goes at task_stop.
 #define NPLACE_MAX 8
@@ -544,7 +544,8 @@ static bool task_start(void)
     s_task_alive = true;
 #ifdef ESP_PLATFORM
     // the stack in PSRAM (this task never writes the flash: the app task writes the files)
-    if (xTaskCreatePinnedToCoreWithCaps(fetch_task, "wxnet", 12288, NULL, 3, &s_task, 0,
+    // (core 1: the frames are drawn on core 0, and the maths of a TLS link stopped them there for half a second)
+    if (xTaskCreatePinnedToCoreWithCaps(fetch_task, "wxnet", 12288, NULL, 1, &s_task, 1,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         s_task_alive = false;
         return false;

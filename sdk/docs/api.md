@@ -2984,7 +2984,7 @@ int tn_fetch_ca(const char *roots, const char *method, const char *url, const ch
                 char *buf, int max, int timeout_ms, volatile bool *cancel, int *status);
 ```
 
-The same as tn_fetch, with the root certificates of the app for the TLS links (roots: as tn_url_t.roots; NULL = the shared list). The redirects use the same roots.
+The same as tn_fetch, with the root certificates of the app for the TLS links (roots: as tn_url_t.roots; NULL = the bundle). The redirects use the same roots.
 
 #### `tn_err_name`
 

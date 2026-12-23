@@ -148,6 +148,7 @@ static int s_rq_what = RQ_NONE;
 static float s_rq_lat, s_rq_lon;
 static int64_t s_fail_t[NPLACE_MAX];
 static int s_err;                 // TN_E* of the last forecast that failed
+static bool s_unsaved;            // new forecasts that are not in the cache file yet
 static bool s_force[NPLACE_MAX];  // (an update now: the panel, a pull from the top)
 static int64_t s_ip_tried;
 static bool s_ip_need;
@@ -383,7 +384,7 @@ static void rq_take(void)
         s_wx[i].fetched = now;
         s_fail_t[i] = 0;
         s_force[i] = false;
-        cache_save();
+        s_unsaved = true;
         s_data_ver++;
     } else if (what == RQ_IP) {
         s_ip_need = false;
@@ -501,6 +502,7 @@ static void enter(int64_t now)
     s_lscroll = 0;
     s_pksd = s_lksd = false;
     s_drag = s_pull = false;
+    s_unsaved = false;
     s_rq_mine = -1;
     s_toast[0] = 0;
     memset(s_fail_t, 0, sizeof s_fail_t);
@@ -532,9 +534,18 @@ static void enter(int64_t now)
 }
 
 static void bands_free(void);
+// The write of the cache stops the frames for about half a second: only with the screen off, or when the app closes.
+static void cache_flush(void)
+{
+    if (s_unsaved) {
+        s_unsaved = false;
+        cache_save();
+    }
+}
 static void leave(void)
 {
     task_stop();
+    cache_flush();
     bands_free();
     if (gfx_orient() != ORIENT_PORTRAIT && gfx_orient() != ORIENT_PORTRAIT_FLIP) {
         gfx_set_orient(ORIENT_PORTRAIT);
@@ -1015,6 +1026,9 @@ static void update(int64_t now)
     }
     if (still && t - s_touch_ms > 3000) {
         bool dark = !strcmp(app_screen_state(), "off");
+        if (dark) {
+            cache_flush();
+        }
         vTaskDelay(pdMS_TO_TICKS(dark ? 250 : s_motion ? 30 : 120));
     }
 }
