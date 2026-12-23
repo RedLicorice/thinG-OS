@@ -97,6 +97,8 @@ TESTS = [
     ('test_axp_gauge.c', [], []),
     # the edge swipes of the watch (main/edge_swipe_core.h)
     ('test_edge_swipe.c', [], []),
+    # the rate change of a codec at 48 kHz (main/rate2x.h)
+    ('test_rate2x.c', [], []),
     # the updater (main/updater_core.h): the list file, the order of the versions, the addresses, the night
     ('test_updater.c', ['main/tz.c'], []),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),

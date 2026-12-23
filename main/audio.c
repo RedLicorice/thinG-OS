@@ -14,6 +14,7 @@
 // I2S: MCLK 7, BCLK 15, WS 46, DOUT 45, DIN 6. ES8311 and ES7210 on I2C0.
 // CoreS3-SE: the AW88298 amplifier in place of the ES8311, and the ES7210 (MIC1, MIC2).
 // I2S: MCLK 0, BCLK 34, WS 33, DOUT 13, DIN 14.
+// JC3636F318: an ES8389 for the speaker and the microphones, at 48 kHz (BOARD_CODEC_2X, rate2x.h).
 
 #include <math.h>
 #include <string.h>
@@ -33,10 +34,13 @@
 #include "audio.h"
 #include "settings.h"
 #include "haptic.h"
+#if BOARD_CODEC_2X
+#include "rate2x.h"
+#endif
 
 static const char *TAG = "audio";
 
-// the I2S pins and the microphone of the board (boards/<kind>/board_caps.h): MIC_SHARED = the ES8311 of the speaker
+// the I2S pins and the microphone of the board (boards/<kind>/board_caps.h): MIC_SHARED = the codec of the speaker
 // is the microphone too, MIC_ES7243 = an ES7243 (or ES7243E), else an ES7210 with the inputs MIC_SELECT
 #define PIN_I2S_MCLK BOARD_I2S_MCLK
 #define PIN_I2S_BCLK BOARD_I2S_BCLK
@@ -49,6 +53,9 @@ static const char *TAG = "audio";
 #define MIC_FRAMES   240  // 10 ms
 
 #define SAMPLE_RATE  AUDIO_SAMPLE_RATE
+#define CODEC_X      (BOARD_CODEC_2X ? 2 : 1)  // samples of the codec for each sample of the mix
+#define CODEC_BITS   (BOARD_CODEC_2X ? 32 : 16)
+#define CODEC_RATE   (SAMPLE_RATE * CODEC_X)
 #define BLOCK_FRAMES AUDIO_BLOCK
 #define MAX_VOICES   32
 #define N_DRONES     2
@@ -1081,6 +1088,9 @@ uint32_t audio_queued_refs(void)
 static void sleep_block(void)
 {
     if (!s_asleep) {
+#if BOARD_SPK_ES8389
+        board_codec_runs(false);
+#endif
         esp_codec_dev_close(s_dev);
         lock_take();
         s_asleep = true;
@@ -1110,7 +1120,7 @@ static void sleep_block(void)
 
 static void wake_codec(void)
 {
-    esp_codec_dev_sample_info_t fs = {.sample_rate = SAMPLE_RATE, .channel = 2, .bits_per_sample = 16};
+    esp_codec_dev_sample_info_t fs = {.sample_rate = CODEC_RATE, .channel = 2, .bits_per_sample = CODEC_BITS};
     if (esp_codec_dev_open(s_dev, &fs) != ESP_CODEC_DEV_OK) {
         ESP_LOGE(TAG, "the codec did not open again");
     }
@@ -1119,6 +1129,9 @@ static void wake_codec(void)
     }
 #if MIC_SHARED
     esp_codec_dev_set_in_gain(s_dev, 30.0f);
+#endif
+#if BOARD_SPK_ES8389
+    board_codec_runs(true);
 #endif
     s_asleep = false;
     s_ret = 0;
@@ -1142,6 +1155,19 @@ static void task_read_queue(void);
 static void task_capture(const int16_t *buf);
 static void task_out_tap(const int16_t *buf);
 static void task_late_log(void);
+
+// one block of the mix to the codec
+static void codec_write(int16_t *buf)
+{
+#if BOARD_CODEC_2X
+    static int16_t h[6];
+    static int32_t out[BLOCK_FRAMES * 2 * CODEC_X];
+    rate2x_up(h, buf, out, BLOCK_FRAMES);
+    esp_codec_dev_write(s_dev, out, sizeof(out));
+#else
+    esp_codec_dev_write(s_dev, buf, BLOCK_FRAMES * 2 * sizeof(*buf));
+#endif
+}
 
 static void audio_task(void *arg)
 {
@@ -1236,7 +1262,7 @@ static void audio_task(void *arg)
         }
         task_late_log();
         // blocks until the DMA has space: this sets the pace of the task
-        esp_codec_dev_write(s_dev, buf, sizeof(buf));
+        codec_write(buf);
         s_ret = esp_timer_get_time();
         s_blocks++;
     }
@@ -1383,6 +1409,29 @@ static void tap_barrier(void)
     }
 }
 
+// one block of the microphones (two channels) from the codec
+static bool codec_read(int16_t *buf)
+{
+#if BOARD_CODEC_2X
+    static int16_t h[12];
+    static int32_t in[MIC_FRAMES * 2 * CODEC_X] EXT_RAM_BSS_ATTR;
+    if (esp_codec_dev_read(s_mic, in, sizeof(in)) != ESP_CODEC_DEV_OK) {
+        return false;
+    }
+    rate2x_down(h, in, buf, MIC_FRAMES);
+#else
+    if (esp_codec_dev_read(s_mic, buf, MIC_FRAMES * 2 * sizeof(*buf)) != ESP_CODEC_DEV_OK) {
+        return false;
+    }
+#endif
+#if BOARD_MIC_OPPOSITE
+    for (int i = 1; i < MIC_FRAMES * 2; i += 2) {
+        buf[i] = (int16_t)~buf[i];  // (-x - 1: it has no overflow)
+    }
+#endif
+    return true;
+}
+
 static void mic_task(void *arg)
 {
     static int16_t buf[MIC_FRAMES * 2];
@@ -1394,7 +1443,7 @@ static void mic_task(void *arg)
                 s_mic_level = 0;
             }
         } else if (MIC_WANT && !s_mic_open && s_mic) {
-            esp_codec_dev_sample_info_t fs = {.sample_rate = SAMPLE_RATE, .channel = 2, .bits_per_sample = 16};
+            esp_codec_dev_sample_info_t fs = {.sample_rate = CODEC_RATE, .channel = 2, .bits_per_sample = CODEC_BITS};
             // (The open stops the receive channel before it sets the format. When that channel is not
             // running (the first open; after a close while the sound slept), IDF logs "the channel has not been
             // enabled yet". Start it before each open; when it runs already, the start only fails, so
@@ -1420,7 +1469,7 @@ static void mic_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(s_sleep_want ? 200 : 20));  // (fewer CPU wakes with the screen off)
             continue;
         }
-        if (esp_codec_dev_read(s_mic, buf, sizeof(buf)) != ESP_CODEC_DEV_OK) {
+        if (!codec_read(buf)) {
             vTaskDelay(pdMS_TO_TICKS(5));
             continue;
         }
@@ -1789,15 +1838,15 @@ static void init_i2s(i2s_chan_handle_t *tx_out, i2s_chan_handle_t *rx_out)
     i2s_chan_handle_t tx = NULL, rx = NULL;
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     cc.dma_desc_num = 3;  // short queue = low latency
-    cc.dma_frame_num = BLOCK_FRAMES;
+    cc.dma_frame_num = BLOCK_FRAMES * CODEC_X;
     cc.auto_clear = true;
     ESP_ERROR_CHECK(i2s_new_channel(&cc, &tx, &rx));  // full duplex: speaker and mics
     i2s_event_callbacks_t ecb = {.on_send_q_ovf = on_send_q_ovf};
     i2s_channel_register_event_callback(tx, &ecb, NULL);
 
     i2s_std_config_t sc = {
-            .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(SAMPLE_RATE),
-            .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+            .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(CODEC_RATE),
+            .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG((i2s_data_bit_width_t)CODEC_BITS, I2S_SLOT_MODE_STEREO),
             .gpio_cfg =
                     {
                             .mclk = PIN_I2S_MCLK,
@@ -1866,6 +1915,30 @@ static const audio_codec_if_t *init_codec(const audio_codec_ctrl_if_t **ctrl_out
                     },
     };
     const audio_codec_if_t *codec_if = es8388_codec_new(&es_cfg);
+#elif BOARD_SPK_ES8389
+    audio_codec_i2c_cfg_t i2c_cfg = {
+            .port = I2C_NUM_0,
+            .addr = ES8389_CODEC_DEFAULT_ADDR,
+            .bus_handle = board_i2c0(),
+    };
+    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    const audio_codec_gpio_if_t *gpio_if = audio_codec_new_gpio();
+    es8389_codec_cfg_t es_cfg = {
+            .ctrl_if = ctrl_if,
+            .gpio_if = gpio_if,
+            .codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH,
+            .pa_pin = -1,       // the amplifier: board_speaker()
+            .use_mclk = false,  // (the codec makes its clock from BCLK)
+            .no_dac_ref = true,
+            .hw_gain =
+                    {
+                            // (VOLUME 100 = 0 dB in the codec: see the AW88298 above)
+                            .pa_voltage = 3.3,
+                            .codec_dac_voltage = 3.3,
+                            .pa_gain = 0,
+                    },
+    };
+    const audio_codec_if_t *codec_if = es8389_codec_new(&es_cfg);
 #else
     audio_codec_i2c_cfg_t i2c_cfg = {
             .port = I2C_NUM_0,
@@ -1903,7 +1976,7 @@ static const audio_codec_if_t *init_codec(const audio_codec_ctrl_if_t **ctrl_out
 static void init_mic(const audio_codec_data_if_t *data_if)
 {
 #if MIC_SHARED
-    // the microphone of the ES8311: the same device (open for both ways); the mic task reads it
+    // the microphone of the codec of the speaker: the same device (open for both ways); the mic task reads it
     s_mic = s_dev;
     esp_codec_dev_set_in_gain(s_mic, 30.0f);
 #elif MIC_ES7243
@@ -1981,9 +2054,9 @@ void audio_init(void)
     s_dev = esp_codec_dev_new(&dev_cfg);
 
     esp_codec_dev_sample_info_t fs = {
-            .sample_rate = SAMPLE_RATE,
+            .sample_rate = CODEC_RATE,
             .channel = 2,
-            .bits_per_sample = 16,
+            .bits_per_sample = CODEC_BITS,
     };
     if (esp_codec_dev_open(s_dev, &fs) != ESP_CODEC_DEV_OK) {
         ESP_LOGE(TAG, "codec open failed, no sound");
@@ -2003,6 +2076,9 @@ void audio_init(void)
         pdPASS) {
         xTaskCreatePinnedToCore(mic_task, "mic", 4096, NULL, 5, NULL, 1);
     }
+#if BOARD_SPK_ES8389
+    board_codec_runs(true);
+#endif
     ESP_LOGI(TAG, "sound on, mic %s", s_mic ? "found" : "not found");
 }
 
