@@ -244,7 +244,8 @@ void men_round_render(int64_t now)
     }
 #if BOARD_WHEEL
     else {
-        ui_text_c(&KF_LABEL, cx, gfx_h - RS(52), "TURN  PUSH: OPEN  HOLD: BACK", THEME_MENU_ROUND_HELP);
+        ui_text_c(&KF_LABEL, cx, gfx_h - RS(52), BOARD_WHEEL_PUSH ? "TURN  PUSH: OPEN  HOLD: BACK" : "TURN  TAP: OPEN",
+                  THEME_MENU_ROUND_HELP);
     }
 #endif
 

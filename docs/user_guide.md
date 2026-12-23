@@ -24,9 +24,10 @@ The keys:
 - **BOOT** (the AMOLED-1.75C): a short push is the same as PWR. A hold shows POWER OFF with a countdown; let go after 2 s
   (the screen says RELEASE NOW) and the board turns off; let go before that to cancel. In an app that uses BOOT as its key, BOOT is the key of the app.
 - **The wheel** (the SenseCAP Watcher): a turn moves, a push selects, a hold opens the settings panel.
-  The JC3636F318 has a wheel too; its button is BOOT. On its watch face a turn or a push opens the menu, and a hold opens
-  the settings panel; a hold at the top level of the menu goes back to the watch face. SETUP > DISPLAY > ORIENTATION
-  turns its picture in steps of 90 degrees (it has no motion sensor).
+  The JC3636F318 has a wheel with no push: a turn moves (from the watch face it opens the menu), a tap opens, a swipe from
+  the left edge goes back, a swipe up from the bottom edge goes to the watch face, and a pull from the top opens the
+  settings panel, where a turn sets the volume. SETUP > DISPLAY > ORIENTATION turns its picture in steps of 90 degrees
+  (it has no motion sensor).
 
 The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it
 when an installed app stops the board at each start.
