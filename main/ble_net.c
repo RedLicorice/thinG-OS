@@ -6,10 +6,10 @@
 // is the bonded iPhone of ios_link.c on an encrypted, bonded link (CONFIG_TFN_BLE_NET_TEST_ANY_BOND, a test build
 // only: any bonded central); the board ignores the subscriptions and the writes of the others.
 //
-// THE STREAM. A subscription to tx (a write of the CCCD) starts the stream of the board: HELLO, then STATE. A
-// subscription that NimBLE restores from the bond at a new link starts nothing: the phone sends a new HELLO, and that
-// HELLO starts it (as a new HELLO of a phone that started its relay again). The HELLO of the phone puts the network
-// interface up; BYE (each way), the end of the subscription or of the link put it down.
+// THE STREAM. The phone subscribes to tx, then it sends HELLO. Each HELLO of the phone starts the stream of the board
+// (HELLO, then STATE) and puts the network interface up; BYE (each way), the end of the subscription or of the link put
+// it down. The subscription itself sends nothing: iOS confirms it to the app of the phone after the write of the CCCD,
+// and the app can lose a notification that comes before that.
 //
 // THE NETWORK INTERFACE: a netif of lwIP with no link layer (the IP packets go into the frames as they are):
 // 10.77.0.2/30, the gateway 10.77.0.1, MTU 1280. It is the default route (and 10.77.0.1 the DNS server) only while
@@ -396,10 +396,8 @@ static void relay_stop(bool bye)
 static void on_hello(void *ctx, bool again)
 {
     (void)ctx;
-    if (!s_run || again) {
-        ESP_LOGI(TAG, "a %sHELLO of the phone: a new stream", again ? "new " : "");
-        stream_start();  // (a restored subscription, or a phone that started its relay again)
-    }
+    ESP_LOGI(TAG, "a %sHELLO of the phone: a new stream", again ? "new " : "");
+    stream_start();
     link_set(true);
 }
 
@@ -475,12 +473,8 @@ static void on_subscribe(const struct ble_gap_event *ev)
     s_conn = c;
     s_sub = true;
     bnw_rx_init(&s_rx, &RX_OPS);
-    ESP_LOGI(TAG, "conn %d: subscribed to tx (%s)", c,
-             ev->subscribe.reason == BLE_GAP_SUBSCRIBE_REASON_RESTORE ? "restored: the HELLO of the phone starts it"
-                                                                      : "a new stream");
-    if (ev->subscribe.reason != BLE_GAP_SUBSCRIBE_REASON_RESTORE) {
-        stream_start();
-    }
+    ESP_LOGI(TAG, "conn %d: subscribed to tx (%s): its HELLO starts the stream", c,
+             ev->subscribe.reason == BLE_GAP_SUBSCRIBE_REASON_RESTORE ? "restored" : "new");
 }
 
 static int gap_event(struct ble_gap_event *ev, void *arg)
