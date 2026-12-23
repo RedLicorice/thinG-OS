@@ -47,6 +47,15 @@
 // change. A slot with 0 holds no key. With no key, the board reports each update as "sig_key" (no trusted key). A
 // build in CONFIG_TFN_OTA_SIG_ENFORCE with no key stops with an error (main/ota.c).
 // sdk/tools/fw_sign.py keygen writes these lines for a new key.
+// TFN_OTA_ENFORCE 1: this build takes only a signed update (as CONFIG_TFN_OTA_SIG_ENFORCE; a private setup with its own
+// key). TFN_UPDATE_URL: the address of the update server of this build (main/updater.h), "" = none; two addresses with
+// a ',' between them: the second one when the first gives no answer.
+#ifndef TFN_OTA_ENFORCE
+#define TFN_OTA_ENFORCE 0
+#endif
+#ifndef TFN_UPDATE_URL
+#define TFN_UPDATE_URL ""
+#endif
 #ifndef TFN_OTA_PUBKEY1_BYTES
 #define TFN_OTA_PUBKEY1_BYTES 0
 #endif

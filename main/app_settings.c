@@ -173,6 +173,10 @@ static int ctrl_right(int r)
         return CTRL_PUB;
     case R_POOL:
         return CTRL_POOL;
+#if CONFIG_TFN_UPDATER
+    case R_UPDATE:
+        return CTRL_UPDATE;
+#endif
     case R_STORE:
         return CTRL_STORE;
     case R_TCAL:
@@ -464,6 +468,12 @@ static bool do_ctrl_page(int c)
         standby_page_open();
         set_page = PAGE_STANDBY;
         break;
+#if CONFIG_TFN_UPDATER
+    case CTRL_UPDATE:
+        updater_page_open();
+        set_page = PAGE_UPDATE;
+        break;
+#endif
     case CTRL_PUB:
         tfn_pub_page_open();
         set_page = PAGE_PUB;
@@ -915,6 +925,13 @@ static void set_enter(int64_t now)
     s_touch = s_drag = s_bar_drag = s_swipe = false;
     set_cat = -1;
     show_cats();  // (the first level; the length of the list: set_update)
+#if CONFIG_TFN_UPDATER
+    if (!strcmp(app_launch_arg(), "updates")) {  // (the notice of a new firmware)
+        set_cat_open(SC_SYSTEM);
+        updater_page_open();
+        set_page = PAGE_UPDATE;
+    }
+#endif
     s_ksd = false;
     s_prev = now;
     s_about_at = -1000000;
@@ -1174,6 +1191,13 @@ static void set_input(const input_event_t *ev)
             page_done();
         }
         return;
+#if CONFIG_TFN_UPDATER
+    case PAGE_UPDATE:
+        if (updater_page_input(ev)) {
+            page_done();
+        }
+        return;
+#endif
     case PAGE_CZONE:
         if (set_czone_input(ev)) {
             page_done();
@@ -1262,6 +1286,11 @@ static void set_update(int64_t now)
     if (set_page == PAGE_CZONE) {
         set_czone_update(now);
     }
+#if CONFIG_TFN_UPDATER
+    if (set_page == PAGE_UPDATE) {
+        updater_page_update(now);
+    }
+#endif
     if (set_page == PAGE_WIFI && !wifi_scanning()) {
         wifi_ap_t tmp[16];
         int n = wifi_scan_results(tmp, 16);
@@ -1318,6 +1347,11 @@ static void set_render(int64_t now)
     case PAGE_CZONE:
         set_czone_render();
         break;
+#if CONFIG_TFN_UPDATER
+    case PAGE_UPDATE:
+        updater_page_render();
+        break;
+#endif
     case PAGE_CSET:
         set_cset_render();
         break;

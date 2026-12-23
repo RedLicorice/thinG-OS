@@ -18,6 +18,7 @@
 #include "tfn/companion.h"
 #include "rotate.h"
 #include "dial.h"
+#include "updater.h"
 
 static const char *TAG = "main";
 
@@ -452,6 +453,7 @@ void app_main(void)
     console_init();
     if (!rfn_radio_boot()) {  // (a radio start: the receiver belongs to the radio, no WiFi)
         wifi_autoconnect();
+        updater_init();  // the firmware updates from the update server (updater.h)
         vpn_start_task();
     }
     tfn_id_init();  // the device identity (tfn_id.h): at the first start, a short task makes the key after the WiFi start

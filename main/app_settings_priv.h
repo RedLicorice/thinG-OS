@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "updater_page.h"
 #include "tfn_util.h"
 #include "uikit.h"
 #include "esp_heap_caps.h"
@@ -270,6 +271,9 @@ enum {
 #endif
     R_TOUCH,
     R_DEV,
+#if CONFIG_TFN_UPDATER
+    R_UPDATE,  // UPDATES: the firmware from the update server (updater_page.h)
+#endif
     R_STORE,  // STORE SOURCE: AUTO, MANAGER or STATIC (tfn_sstore.h)
     R_PUB,    // TRUSTED PUBLISHERS: the keys that can sign an app (tfn_pub.h)
     R_POOL,   // POOL: the pool of this board, its members, LEAVE, JOIN (pool_page.h)
@@ -348,6 +352,9 @@ enum {
     CTRL_PUB,
     CTRL_POOL,
     CTRL_STORE,
+#if CONFIG_TFN_UPDATER
+    CTRL_UPDATE,
+#endif
     CTRL_STANDBY,
     CTRL_HAPTIC,
     CTRL_HAPUI,
@@ -389,7 +396,10 @@ enum {
     PAGE_STANDBY,
     PAGE_CATS,   // the first level: the categories
     PAGE_CZONE,  // CLOCK > TIME ZONE: the cities (app_settings_clock.c)
-    PAGE_CSET    // CLOCK > TIME or DATE: SET
+#if CONFIG_TFN_UPDATER
+    PAGE_UPDATE,  // UPDATES (updater_page.h)
+#endif
+    PAGE_CSET  // CLOCK > TIME or DATE: SET
 };
 
 // the WiFi page and its keyboard. THE THUMB: the rows are 43 px (3.49, 5.7 mm) and 58 px (the 320 x 240

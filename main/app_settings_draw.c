@@ -1035,6 +1035,17 @@ static void row_chglim(int y, int cy, char *buf, size_t bsz)
     gfx_text(TEXT_X, cy + 22, full ? "MOST TIME ON BATTERY" : "LONGER BATTERY LIFE", 1, set_c_dim);
 }
 
+#if CONFIG_TFN_UPDATER
+// the UPDATES row: the firmware from the update server
+static void row_update(int y, int cy, char *buf, size_t bsz)
+{
+    gfx_text(TEXT_X, y + 6, "UPDATES", 2, set_c_text);
+    updater_page_row_text(buf, bsz);
+    gfx_text(TEXT_X, cy + 10, "FIRMWARE", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, buf, 1, set_c_dim);
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, "OPEN", 2, set_active == CTRL_UPDATE, false);
+}
+#endif
 // the rows with a button at the right that opens a page or changes one setting
 static void row_open(int r, int y, int cy, char *buf, size_t bsz)
 {
@@ -1046,6 +1057,12 @@ static void row_open(int r, int y, int cy, char *buf, size_t bsz)
         row_chglim(y, cy, buf, bsz);
         return;
     }
+#if CONFIG_TFN_UPDATER
+    if (r == R_UPDATE) {
+        row_update(y, cy, buf, bsz);
+        return;
+    }
+#endif
     if (r == R_TEMP || r == R_MEM) {
         (r == R_TEMP ? row_temp : row_mem)(y, cy, buf, bsz);
         return;
@@ -1168,6 +1185,9 @@ static void draw_row(int i, int64_t now)
     case R_HAPTIC:
     case R_HAPUI:
     case R_CHGLIM:
+#if CONFIG_TFN_UPDATER
+    case R_UPDATE:
+#endif
     case R_TEMP:
     case R_MEM:
     case R_NOTIFY:

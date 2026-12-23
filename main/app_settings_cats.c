@@ -67,6 +67,9 @@ static const uint8_t ORDER[] = {
         R_LANG,  // (APP LANGUAGE: English or Hebrew)
 #endif
         R_DEV,
+#if CONFIG_TFN_UPDATER
+        R_UPDATE,
+#endif
         R_STORE,
         R_PUB,
         R_TEMP,
@@ -184,6 +187,10 @@ static const char *row_word(int r)
         return "TOUCH";
     case R_DEV:
         return "DEVELOPER";
+#if CONFIG_TFN_UPDATER
+    case R_UPDATE:
+        return "UPDATES";
+#endif
     case R_STORE:
         return "STORE";
     case R_PUB:

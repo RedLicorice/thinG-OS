@@ -62,11 +62,12 @@ static const char *TAG = "ble";
 
 #define BLE_NEED_FREE 40000  // the internal RAM that the BLE start needs (measured: see stack_start)
 #define BLE_NEED_BLOCK                                                                                                 \
-    16000   // (a start with a block of 21504 bytes works on ESP-IDF 6.1. After a stop
-            // the largest block can be only 17-19 KB, so a limit of 21000 or more refuses
-            // the second start. 4 starts with a block of 17408 bytes worked on a 3.49
-            // board, with no failed memory request in the log (main.c alloc_failed))
-#define N_USERS 4
+    16000                      // (a start with a block of 21504 bytes works on ESP-IDF 6.1. After a stop
+                               // the largest block can be only 17-19 KB, so a limit of 21000 or more refuses
+                               // the second start. 4 starts with a block of 17408 bytes worked on a 3.49
+                               // board, with no failed memory request in the log (main.c alloc_failed))
+#define BLE_SYNC_WAIT_MS 2500  // more than the 2 s that NimBLE waits for an answer of the controller
+#define N_USERS          4
 
 static const ble_user_ops_t *s_ops[N_USERS];
 static volatile int s_users;  // the users now
@@ -302,6 +303,15 @@ static bool stack_stop(void)
 {
     const int64_t t0 = esp_timer_get_time();
     const size_t in0 = ifree();
+    // A stop in the start of the host (a second user with services came 2 ms after the first one) frees the timer of
+    // NimBLE that the start uses next: a LoadProhibited panic in ble_hs_timer_sched(). The start takes about 25 ms.
+    while (!s_ready) {
+        if (esp_timer_get_time() - t0 > BLE_SYNC_WAIT_MS * 1000) {
+            ESP_LOGE(TAG, "BLE stop failed: the host is not ready (the stack stays on)");
+            return false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     s_ready = false;
     adv_stop_all();
     if (ble_gap_disc_active()) {

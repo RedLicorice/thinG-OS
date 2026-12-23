@@ -27,6 +27,7 @@
 #include "tfn_util.h"
 #include "ota.h"
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "esp_ota_ops.h"
@@ -49,7 +50,7 @@
 #include "ota_flow.h"
 #include "ota_sig.h"
 #include "tfn_defaults.h"
-#include "tfn/theme.h"
+#include "theme_text.h"
 
 static const char *TAG = "ota";
 
@@ -60,13 +61,13 @@ __attribute__((used)) const char ota_board_tag[] = "@ARCADE-BOARD:" OTA_KIND "@"
 #define DESC_VER OTA_FLOW_DESC_VER  // the version in the image: esp_app_desc_t (at 0x20) + 16
 
 // The mode of the signature check: OFF with device protection or CONFIG_TFN_OTA_SIG_OFF, ENFORCE with
-// CONFIG_TFN_OTA_SIG_ENFORCE, else REPORT
+// CONFIG_TFN_OTA_SIG_ENFORCE or TFN_OTA_ENFORCE of tfn_local.h, else REPORT
 #if (defined(CONFIG_TFN_DEVICE_PROTECTION) && CONFIG_TFN_DEVICE_PROTECTION) || defined(CONFIG_TFN_OTA_SIG_OFF)
 #define OTA_SIG_ON 0
 #else
 #define OTA_SIG_ON 1
 #endif
-#if OTA_SIG_ON && defined(CONFIG_TFN_OTA_SIG_ENFORCE)
+#if OTA_SIG_ON && (defined(CONFIG_TFN_OTA_SIG_ENFORCE) || TFN_OTA_ENFORCE)
 #define OTA_SIG_ENF 1
 #else
 #define OTA_SIG_ENF 0
@@ -137,8 +138,12 @@ const char *ota_slot(void)
     return run ? run->label : "?";
 }
 
+// (req NULL: an update of ota_pull(), nobody waits for an answer)
 static esp_err_t answer(httpd_req_t *req, const char *status, bool ok, const char *msg, const char *extra)
 {
+    if (!req) {
+        return ESP_OK;
+    }
     char b[420];
     int n = snprintf(b, sizeof b, "{\"ok\":%s,\"msg\":\"%s\"%s}", ok ? "true" : "false", msg, extra ? extra : "");
     httpd_resp_set_status(req, status);
@@ -180,6 +185,7 @@ static esp_err_t fail_c(httpd_req_t *req, const char *status, const char *code, 
 // "no data for 60 s"). s_recv_errno: the errno of the last socket error.
 #define RECV_NONE OTA_FLOW_RECV_NONE
 #define RECV_ERR  OTA_FLOW_RECV_ERR
+_Static_assert(OTA_PULL_NONE == OTA_FLOW_RECV_NONE, "ota_pull and ota_flow: one code for no data");
 static int s_recv_errno;
 static int recv_block(httpd_req_t *req, char *dst, int want)
 {
@@ -859,9 +865,18 @@ typedef struct {
     psa_hash_operation_t hop;
 } ota_mem_t;
 
-// The state of one POST /api/ota (on the stack of the web task)
+// The source of an update that the board brings itself (ota_pull)
 typedef struct {
-    httpd_req_t *req;
+    int total;
+    ota_pull_recv_t recv;
+    ota_pull_end_t end;
+    void *ctx;
+} ota_pull_t;
+
+// The state of one update: POST /api/ota or ota_pull() (on the stack of the web task)
+typedef struct {
+    httpd_req_t *req;  // NULL: the bytes come from pull
+    const ota_pull_t *pull;
     const esp_partition_t *dst;
     const ota_flow_out_t *out;
     esp_ota_handle_t h;
@@ -928,7 +943,8 @@ static void po_free(void *c, ota_flow_mem_t *m)
 
 static int po_recv(void *c, char *dst, int want)
 {
-    return recv_block(((ota_post_t *)c)->req, dst, want);
+    ota_post_t *p = c;
+    return p->pull ? p->pull->recv(p->pull->ctx, dst, want) : recv_block(p->req, dst, want);
 }
 
 static void po_step(void *c, int step, int done, int total)
@@ -1176,19 +1192,82 @@ static esp_err_t ota_answer(httpd_req_t *req, const ota_post_t *p, const ota_flo
     }
 }
 
-static esp_err_t api_ota_post(httpd_req_t *req)
+// one update of total bytes, from the request or from the source pull; true: written, the board restarts
+static bool ota_run(httpd_req_t *req, const ota_pull_t *pull, int total)
 {
     const esp_partition_t *dst = ota_next_slot();
     ota_flow_out_t out;
-    ota_post_t p = {.req = req, .dst = dst, .out = &out};
+    ota_post_t p = {.req = req, .pull = pull, .dst = dst, .out = &out};
     ota_flow_cfg_t cfg = {.tag = ota_board_tag, .slot_size = dst ? (int)dst->size : 0, .mode = OTA_SIG_MODE};
 #if OTA_SIG_ON
     cfg.check = ota_sig_check;
     cfg.crypto = &s_crypto;
     cfg.want = (ota_sig_want_t){.keys = s_ota_keys, .nkeys = OTA_SIG_KEYS, .kind = OTA_KIND, .minsv = minsv_get()};
 #endif
-    ota_flow_run(&s_post_io, &p, &cfg, (int)req->content_len, &out);
-    return ota_answer(req, &p, &out);
+    ota_flow_run(&s_post_io, &p, &cfg, total, &out);
+    ota_answer(req, &p, &out);
+    return out.res == OTA_FLOW_OK;
+}
+
+static esp_err_t api_ota_post(httpd_req_t *req)
+{
+    ota_run(req, NULL, (int)req->content_len);
+    return ESP_OK;
+}
+
+static httpd_handle_t s_httpd;  // the web server: its task runs the updates
+
+// (the web task: a write of the flash needs a stack in the internal RAM, and there is no room for a second one)
+static void pull_run(void *arg)
+{
+    ota_pull_t *pull = arg;
+    const bool ok = ota_run(NULL, pull, pull->total);
+    pull->end(pull->ctx, ok);
+    heap_caps_free(pull);
+}
+
+bool ota_pull(int total, ota_pull_recv_t recv, ota_pull_end_t end, void *ctx)
+{
+    ota_pull_t *pull = s_httpd && !s_busy ? heap_caps_malloc(sizeof *pull, MALLOC_CAP_SPIRAM) : NULL;
+    if (!pull) {
+        return false;
+    }
+    *pull = (ota_pull_t){.total = total, .recv = recv, .end = end, .ctx = ctx};
+    if (httpd_queue_work(s_httpd, pull_run, pull) != ESP_OK) {
+        heap_caps_free(pull);
+        return false;
+    }
+    return true;
+}
+
+bool ota_enforced(void)
+{
+    return OTA_SIG_ENF;
+}
+
+bool ota_other(char *ver, size_t n)
+{
+    const esp_partition_t *p = ota_next_slot();
+    esp_ota_img_states_t st;
+    esp_app_desc_t d;
+    if (!p || s_busy || esp_ota_get_partition_description(p, &d) != ESP_OK ||
+        (esp_ota_get_state_partition(p, &st) == ESP_OK && (st == ESP_OTA_IMG_INVALID || st == ESP_OTA_IMG_ABORTED))) {
+        return false;
+    }
+    snprintf(ver, n, "%.32s", d.version);
+    return true;
+}
+
+bool ota_go_other(void)
+{
+    const esp_partition_t *p = ota_next_slot();
+    const esp_err_t e = p && !s_busy ? esp_ota_set_boot_partition(p) : ESP_ERR_INVALID_STATE;  // (it checks the image)
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "no way back: %s", esp_err_to_name(e));
+        return false;
+    }
+    ESP_LOGI(TAG, "back to the firmware in %s: restart", p->label);
+    esp_restart();
 }
 
 #if OTA_SIG_ENF
@@ -1198,6 +1277,7 @@ static volatile bool s_ota_web;  // the /api/ota handler is registered (the self
 void ota_register(void *h)
 {
     httpd_uri_t u = {.uri = "/api/ota", .method = HTTP_POST, .handler = api_ota_post};
+    s_httpd = (httpd_handle_t)h;
     if (httpd_register_uri_handler((httpd_handle_t)h, &u) != ESP_OK) {
         ESP_LOGW(TAG, "the /api/ota handler was not added");
     }
@@ -1374,6 +1454,54 @@ void ota_tick(int64_t now)
 #endif
 }
 
+// the reason of the last fault, in words that fit the panel
+static const char *fail_word(void)
+{
+    const char *c = s_fail_code;
+    return !strncmp(c, "net_", 4)                                          ? "THE NETWORK LINK BROKE"
+           : !strcmp(c, "ram")                                             ? "TOO LITTLE FREE RAM"
+           : !strcmp(c, "size") || !strcmp(c, "kind") || !strcmp(c, "tag") ? "NOT A FILE FOR THIS BOARD"
+           : !strcmp(c, "sig")                                             ? "NOT A SIGNED FIRMWARE"
+           : !strcmp(c, "check")                                           ? "THE FILE IS DAMAGED"
+                                                                           : "A FAULT OF THE BOARD";
+}
+
+// the panel of a round screen: all the circle, the progress as dots along the rim
+static void overlay_round(int st, int pct)
+{
+    enum {
+        DOTS = 60
+    };
+    const int cx = gfx_w / 2, cy = gfx_h / 2, r = gfx_h * 46 / 100;
+    const bool failed = st == ST_FAILED;
+    const int lit = failed ? DOTS : st == ST_RESTART ? DOTS : st == ST_WRITE ? pct * DOTS / 100 : 0;
+    gfx_fill(THEME_OTA_BG);
+    for (int i = 0; i < DOTS; i++) {
+        const float a = (float)i * 6.2831853f / DOTS;
+        ui_circle(cx + (int)lroundf(sinf(a) * (float)r), cy - (int)lroundf(cosf(a) * (float)r), i < lit ? 6 : 3,
+                  failed    ? THEME_OTA_FAULT
+                  : i < lit ? THEME_OTA_BAR
+                            : THEME_OTA_TRACK,
+                  255);
+    }
+    char t[24];
+    if (failed) {
+        ui_text_c(&KF_NAME, cx, cy - 20, "UPDATE FAILED", THEME_OTA_TEXT);
+        ui_text_c(&KF_LABEL, cx, cy + 20, fail_word(), THEME_OTA_TEXT_DIM);
+        ui_text_c(&KF_LABEL, cx, cy + 50, "THE OLD FIRMWARE STAYS", THEME_OTA_TEXT_DIM);
+        return;
+    }
+    snprintf(t, sizeof t, "%d %%", st == ST_RESTART ? 100 : st == ST_WRITE ? pct : 0);
+    ui_text_c(&KF_NAME, cx, cy - gfx_h / 5, "UPDATE", THEME_OTA_TEXT);
+    ui_text_c(&KF_TITLE, cx, cy + KF_TITLE.asc / 2, t, THEME_OTA_TEXT);
+    ui_text_c(&KF_LABEL, cx, cy + gfx_h / 5,
+              st == ST_RESTART ? "RESTARTING"
+              : st == ST_ERASE ? "PREPARING"
+                               : "INSTALLING",
+              THEME_OTA_TEXT);
+    ui_text_c(&KF_LABEL, cx, cy + gfx_h / 5 + 30, "KEEP IT ON", THEME_OTA_TEXT_DIM);
+}
+
 void ota_overlay(void)
 {
     int st = s_step, p = s_pct;
@@ -1382,6 +1510,10 @@ void ota_overlay(void)
     }
     if (st == ST_FAILED && tfn_now_ms() - s_fail_at > 8000) {
         s_step = ST_NONE;
+        return;
+    }
+    if (gfx_round()) {
+        overlay_round(st, p);
         return;
     }
     int u = gfx_native() ? 2 : 1;
@@ -1402,16 +1534,7 @@ void ota_overlay(void)
     gfx_fill_rect(bx, by, bw * (fill > 100 ? 100 : fill) / 100, 12 * u, THEME_OTA_BAR);
     char s[64];
     if (st == ST_FAILED) {
-        // (the code of the reason, in words that fit the panel)
-        const char *c = s_fail_code;
-        const char *why = !strcmp(c, "net_none") || !strcmp(c, "net_err") || !strcmp(c, "net_closed")
-                                  ? "THE NETWORK LINK BROKE"
-                          : !strcmp(c, "ram")                                             ? "TOO LITTLE FREE RAM"
-                          : !strcmp(c, "size") || !strcmp(c, "kind") || !strcmp(c, "tag") ? "NOT A FILE FOR THIS BOARD"
-                          : !strcmp(c, "sig")                                             ? "NOT A SIGNED FIRMWARE"
-                          : !strcmp(c, "check")                                           ? "THE FILE IS DAMAGED"
-                                                                                          : "A FAULT OF THE BOARD";
-        snprintf(s, sizeof s, "%s. THE OLD FIRMWARE STAYS", why);
+        snprintf(s, sizeof s, "%s. THE OLD FIRMWARE STAYS", fail_word());
     } else if (st == ST_RESTART) {
         snprintf(s, sizeof s, "DONE. THE BOARD RESTARTS NOW");
     } else if (st == ST_ERASE) {

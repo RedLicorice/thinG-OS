@@ -9,6 +9,7 @@
                 [--ota-mode enforce|report]     main/tfn_release_keys.h, the OTA mode; else DEV-<time>-<random>)
                 [--store-pub K --ota-pub K]     (a release build: the public keys that main/tfn_release_keys.h holds)
   python tfn.py flash <kind> --port P [--first-time] [--dry-run]
+  python tfn.py publish <kind> [--notes TEXT]    sign the build and put it into the folder of the update server
   python tfn.py monitor --port P                the console of a board (DTR and RTS stay low: no reset)
   python tfn.py test [--quick] [--only a,b]     the host checks of CI
   python tfn.py sim [--headless] [args]         the desktop simulator (simulator/run.py, or smoke.py --headless)
@@ -831,6 +832,55 @@ def cmd_flash(a):
 
 
 # ---------------------------------------------------------------- monitor
+def tool_module(name):
+    """A tool of sdk/tools as a module."""
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, 'sdk', 'tools', name + '.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def write_whole(path, data):
+    """Write a file in one step: a board that reads it at this moment gets the old file or the new one."""
+    with open(path + '.tmp', 'wb') as f:
+        f.write(data)
+    os.replace(path + '.tmp', path)
+
+
+def cmd_publish(a):
+    """Sign the build of a kind and put it into the folder of the update server (docs/updates.md)."""
+    doc, _ = kind_of(a.kind)
+    sign = tool_module('fw_sign')
+    image = os.path.join(build_dir(a, a.kind), doc['app_image'])
+    if not os.path.isfile(image):
+        raise Stop('no build of %s: python tfn.py build %s' % (a.kind, a.kind))
+    if not os.path.isfile(a.key):
+        raise Stop('no update key %s: python sdk/tools/fw_sign.py keygen %s' % (a.key, a.key))
+    with open(image, 'rb') as f:
+        data = f.read()
+    if sign.pub_of_pem(a.key) not in data:
+        raise Stop('this build does not have the public key of %s: a board that installs it takes no update after it. Put '
+                   'the line of "fw_sign.py pub" into %s and build again' % (a.key, LOCAL_HEADER))
+    ver = image_facts(image)['version']
+    name = '%s-%s.bin' % (a.kind, ver)
+    os.makedirs(a.dir, exist_ok=True)
+    dst = os.path.join(a.dir, name)
+    try:
+        sign.sign_file(image, [a.key], kind=a.kind, out=dst)
+    except sign.SignError as e:
+        raise Stop(str(e))
+    notes = ' '.join(a.notes.split())
+    write_whole(os.path.join(a.dir, a.kind + '.txt'),
+                ('ver=%s\nfile=%s\nsize=%d\nnotes=%s\n' % (ver, name, os.path.getsize(dst), notes)).encode('utf-8'))
+    # (the build before stays: a board can be in the middle of its download)
+    old = sorted((f for f in os.listdir(a.dir) if f.startswith(a.kind + '-') and f.endswith('.bin') and f != name),
+                 key=lambda f: os.path.getmtime(os.path.join(a.dir, f)))
+    for f in old[:-1]:
+        os.remove(os.path.join(a.dir, f))
+    print('%s %s is in %s' % (a.kind, ver, a.dir))
+    return 0
+
+
 def cmd_monitor(a):
     try:
         import serial
@@ -1072,6 +1122,12 @@ def parser():
     s.add_argument('--force', action='store_true', help='write a bootloader or a table that has no known MD5')
     s.add_argument('--yes', action='store_true', help='no question before a first-time flash')
     s.add_argument('--dry-run', action='store_true', help='print the commands only (no port is opened)')
+    s = sub.add_parser('publish', help='sign the build of a kind and put it into the folder of the update server')
+    s.add_argument('kind')
+    s.add_argument('--notes', default='', help='one line: what is new (the board shows it)')
+    s.add_argument('--key', default=os.path.expanduser('~/.config/tfn-ota/ota.pem'), help='the private update key')
+    s.add_argument('--dir', default=os.path.expanduser('~/.local/share/tfn-updates'), help='the folder of the server')
+    s.add_argument('--build-dir', default='')
     s = sub.add_parser('monitor', help='the console of a board')
     s.add_argument('--port', required=True, help='the port (also a pyserial URL, for example loop://)')
     s.add_argument('--baud', type=int, default=115200)
@@ -1115,6 +1171,8 @@ def main(argv=None):
             return cmd_build(a)
         if a.cmd == 'flash':
             return cmd_flash(a)
+        if a.cmd == 'publish':
+            return cmd_publish(a)
         if a.cmd == 'monitor':
             return cmd_monitor(a)
         if a.cmd == 'test':

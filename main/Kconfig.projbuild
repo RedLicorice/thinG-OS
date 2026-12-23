@@ -154,6 +154,16 @@ menu "TFN OS"
             app (libs/clockfaces), which then has no page with a face. STANDBY is not in the build. When it is off, the
             menu is the home and the code is not in the build.
 
+    config TFN_UPDATER
+        bool "The board gets its firmware updates from an update server (SETUP > UPDATES)"
+        depends on TFN_TARGET_AMOLED175
+        default n
+        help
+            main/updater.c: a check of the server once a day, a notice for a new firmware, the install by the user or at
+            night, the way back to the firmware before. It works only in a build that refuses an unsigned update
+            (TFN_OTA_SIG_ENFORCE, or TFN_OTA_ENFORCE in main/tfn_local.h). The server: docs/updates.md.
+            When it is off, the code is not in the build.
+
     config TFN_SELFTEST
         bool "Self-test: open each app, tap to start, log the frame rate"
         default n

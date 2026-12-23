@@ -89,6 +89,24 @@ int input_points_raw(int16_t *x, int16_t *y, int max) { (void)x; (void)y; (void)
 void input_tap_cancel(void) {}
 const char *ota_version(void) { return "1.0.0"; }
 const char *ota_slot(void) { return "ota_0"; }
+// the updates (CONFIG_TFN_UPDATER): a check finds a new firmware at once, nothing installs
+#include "updater.h"
+#if CONFIG_TFN_UPDATER
+static upd_status_t s_upd = {.can = true};
+static bool s_upd_auto = true, s_upd_night;
+void updater_init(void) {}
+void updater_status(upd_status_t *out) { *out = s_upd; }
+void updater_check(void) { s_upd.state = UPD_READY; snprintf(s_upd.info.ver, UPD_VER, "DEV-261223035829-27ea52fc"); }
+bool updater_install(const char **why) { *why = "NOT IN THE SIMULATOR"; return false; }
+bool updater_auto(void) { return s_upd_auto; }
+void updater_set_auto(bool on) { s_upd_auto = on; }
+bool updater_night(void) { return s_upd_night; }
+void updater_set_night(bool on) { s_upd_night = on; }
+void updater_url(char out[UPD_URL]) { snprintf(out, UPD_URL, "http://computer.local:8791"); }
+bool updater_back_ver(char ver[UPD_VER]) { snprintf(ver, UPD_VER, "DEV-261222110000-01234567"); return true; }
+bool updater_go_back(void) { return false; }
+void updater_ver_text(const char *ver, char *out, size_t n) { upd_ver_text(ver, 0, out, n); }
+#endif
 const char *tfn_id_str(void) { return ""; }  // (the device identity: no ID in a host build)
 void tfn_id_init(void) {}  // (no key is made in a host build)
 // (each event of a host build is by a finger: the simulator has the real input.c)
