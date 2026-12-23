@@ -35,6 +35,7 @@
 #include "link.h"
 #include "esp_http_server.h"
 #include "web_walkie.h"
+#include "crash_note.h"
 #include "walkie_call.h"
 #include "webcam.h"
 #include "ota.h"
@@ -297,6 +298,7 @@ static esp_err_t api_boards(httpd_req_t *req)
     n += snprintf(b + n, BOARDS_JSON - n, ",\"pwoff\":%d,\"pwdeep\":%d,\"rr\":%d", power_off_choice(),
                   power_deep_choice(), (int)esp_reset_reason());  // (POWER OFF 0..5; DEEP IDLE 0..3; the last reset)
     // While a game of 2 BOARDS runs, the manager does not read the board and takes no picture (link.h).
+    n += snprintf(b + n, BOARDS_JSON - n, ",\"crash\":\"%s\"", crash_note_text());
     n += snprintf(b + n, BOARDS_JSON - n, ",\"linked\":%s", link_in_use() ? "true" : "false");
     n += snprintf(b + n, BOARDS_JSON - n, "},\"lan\":[");
     static lan_peer_t p[LAN_PEERS];  // (one web server task)

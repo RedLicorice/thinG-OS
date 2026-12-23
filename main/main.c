@@ -10,6 +10,7 @@
 #include "tfn_listen.h"
 #include "power.h"
 #include "main_priv.h"
+#include "crash_note.h"
 #include "theme.h"
 #include "tfn_id.h"
 #include "tfn_pool.h"
@@ -394,6 +395,7 @@ void app_main(void)
 {
     s_calls = xQueueCreate(16, sizeof(void (*)(void)));
     heap_caps_register_failed_alloc_callback(alloc_failed);
+    crash_note_init();
     evlog_init();     // the Tab5: the event log (evlog.h); nothing on the other boards
     tab5_kbd_init();  // the Tab5 keyboard (tab5_kbd.h); nothing on the other boards
     device_guard_log_init();
