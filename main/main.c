@@ -107,6 +107,32 @@ static uint8_t s_own;
 static bool s_own_down;
 static int16_t s_own_x, s_own_y;
 
+#if BOARD_UI_TABLET || CONFIG_TFN_WATCHFACE
+// a touch at the edge of the screen can be the system's now (the home bar, the edge swipes)
+static bool edge_allow(void)
+{
+#if CONFIG_TFN_SELFTEST
+    return false;
+#else
+    if (!mai_app || mai_saver != SAVER_ON || sysui_panel_on() || sysui_active() || notify_center_on()) {
+        return false;
+    }
+    if (mai_app_is("TOUCH LAB")) {
+        return false;
+    }
+#if ARCADE_APP_ON(TENNIS)
+    if (mai_app == &app_tennis && tennis_two_players()) {
+        return false;
+    }
+#endif
+    return true;
+#endif
+}
+#endif
+
+#if CONFIG_TFN_WATCHFACE
+#include "edge_swipe.inc"  // BACK from the left edge, HOME from the bottom edge (the AMOLED-1.75C)
+#endif
 #if BOARD_UI_TABLET
 #include "home_bar.inc"  // the home bar: a swipe up from the bottom edge goes to the menu (the Tab5)
 #endif
@@ -684,6 +710,14 @@ static void frame_touches(int64_t t)
             continue;  // (the home bar)
         }
 #endif
+#if CONFIG_TFN_WATCHFACE
+        if (s_own == OWN_APP && es_input(&ev)) {
+            if (s_next_app) {
+                break;
+            }
+            continue;  // (an edge swipe)
+        }
+#endif
         if (s_own == OWN_DROP) {
             continue;  // (the rest of a touch that the panel cut)
         }
@@ -748,7 +782,10 @@ static void frame_layers(int64_t t, int64_t at, bool frozen)
 #else
         mai_app->render(at);  // (while a message shows, the layer draws the whole frame)
         sysui_grip_draw(t);   // the grip of the panel (4 s after an app opens)
-        notify_draw(t);       // the banner of a new notice
+#if CONFIG_TFN_WATCHFACE
+        es_draw();
+#endif
+        notify_draw(t);  // the banner of a new notice
 #endif
     }
     sysui_draw();          // a message from the manager, the locate sound

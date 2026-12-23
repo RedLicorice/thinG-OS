@@ -51,25 +51,7 @@ static struct {
 
 static bool hb_allow(void)
 {
-#if CONFIG_TFN_SELFTEST
-    return false;
-#else
-    if (!mai_app || mai_app == &app_menu || mai_saver != SAVER_ON) {
-        return false;
-    }
-    if (sysui_panel_on() || sysui_active() || notify_center_on()) {
-        return false;
-    }
-    if (mai_app_is("TOUCH LAB")) {
-        return false;
-    }
-#if ARCADE_APP_ON(TENNIS)
-    if (mai_app == &app_tennis && tennis_two_players()) {
-        return false;
-    }
-#endif
-    return true;
-#endif
+    return mai_app != &app_menu && edge_allow();
 }
 static void hb_free(void)
 {

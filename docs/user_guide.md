@@ -40,6 +40,16 @@ The board starts and wakes with the watch face. It is the home screen:
 | A pull from the top | The settings panel |
 | PWR | On the face: the screen off. In an app, the menu or the notices: back to the face |
 
+In each app and in SETUP, two swipes that start at the edge of the screen (a pill at the edge gets gold when a lift acts;
+a finger that goes back to the edge stops the swipe). A swipe that starts elsewhere is the app's:
+
+| Gesture | What it does |
+|---|---|
+| From the left edge to the right | BACK, as PWR: one level up in SETUP, else out of the app |
+| From the bottom edge up | HOME: the watch face (also from the menu) |
+
+TOUCH LAB and a TENNIS match of two players on one board keep the edges.
+
 The icons on the face: the notices that are not read, the iPhone link, the WiFi and the battery. CLOCK has the world clock,
 the alarms, the timers and the stopwatch (the hands of CHRONOGRAPH show it). This board has no STANDBY.
 
