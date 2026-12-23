@@ -1,0 +1,13 @@
+# The update server of your boards (docs/updates.md): it gives the files of ~/.local/share/tfn-updates, read only.
+[Unit]
+Description=TFN OS firmware updates (read-only files, port 8791)
+
+[Service]
+ExecStart=/usr/bin/busybox httpd -f -p 8791 -h %h/.local/share/tfn-updates
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=default.target

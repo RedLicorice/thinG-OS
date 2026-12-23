@@ -12,6 +12,7 @@
 #include "tfn_id.h"
 #include "tfn_pool.h"
 #include "tfn_web.h"
+#include "updater.h"
 #include "web_auth.h"
 #include "web_chat.h"
 #include "web_files.h"
@@ -54,6 +55,9 @@ static void (*const WEB_MODULES[])(httpd_handle_t) = {
         webcam_register,
 #endif
         ota_register,
+#if CONFIG_TFN_UPDATER
+        updater_web,          // the update server: the state, the settings, a check, an install
+#endif
         tfn_web_register,     // TFN OS: the installed apps (/api/apps)
         tfn_id_register,      // the device identity: /api/id
         tfn_pool_register,    // the pool: /api/pool

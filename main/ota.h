@@ -30,6 +30,18 @@ bool ota_slot_sig_ok(const void *part, char *code, size_t n);
 // The version of this firmware (version.txt, for example "1.0.3") and the app slot that runs ("ota_0")
 const char *ota_version(void);
 bool ota_busy(void);  // true while an update is written (main/layout.c waits)
+// An update that the board brings itself (updater.c): the web task runs it as a POST /api/ota of total bytes. recv: the
+// next bytes into dst: > 0 the bytes, 0 the end of the data, OTA_PULL_NONE no data for 60 s. end: the update is over
+// (ok: the board restarts). Both run in the web task. false: not now (no web server, another update).
+#define OTA_PULL_NONE (-1000)
+typedef int (*ota_pull_recv_t)(void *ctx, char *dst, int want);
+typedef void (*ota_pull_end_t)(void *ctx, bool ok);
+bool ota_pull(int total, ota_pull_recv_t recv, ota_pull_end_t end, void *ctx);
+bool ota_enforced(void);  // this build refuses an update with no good signature
+// The firmware in the other app slot: its version (false: none, or it did not start well), and a restart into it (it
+// returns only when that image is not good)
+bool ota_other(char *ver, size_t n);
+bool ota_go_other(void);
 const char *ota_slot(void);
 // The console command "ota": the slots and their states in the log
 void ota_log_info(void);

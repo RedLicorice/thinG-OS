@@ -93,6 +93,8 @@ TESTS = [
     ('test_trktag.c', [], [], ['libs']),
     # the clock model of SETUP > CLOCK and the CLOCK app (libs/clockcore): the zone, DST, the faces, the stopwatch
     ('test_clockcore.c', ['main/tz.c'], [], ['libs']),
+    # the updater (main/updater_core.h): the list file, the order of the versions, the addresses, the night
+    ('test_updater.c', ['main/tz.c'], []),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),
     ('test_orb_ble.c', ['apps/orbradar/orb_ble.c'], []),
     ('test_orb_lbl.c', ['apps/orbradar/orb_lbl.c'], []),

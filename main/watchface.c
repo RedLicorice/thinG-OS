@@ -28,7 +28,7 @@
 #include "sysui.h"
 #include "tfn_util.h"
 #include "theme_text.h"
-#include "clockcore/cclist.h"
+#include "roundrow.h"
 
 static const char *TAG = "watchface";
 
@@ -406,27 +406,11 @@ static void set_draw(void)
     const uint16_t bg = theme_role(THEME_R_BG);
     gfx_fill(bg);
     for (int i = 0; i < l->n; i++) {
-        const int y = ccl_row_y(l, i), h = l->rh - 8;
-        if (y + h <= l->top || y >= l->bot) {
-            continue;
-        }
-        int x, w;
-        ccl_row_box(l, y, h, 16, &x, &w);
-        theme_glass_box(x, y, w, h, h / 2, i == ccl_focus(l) ? THEME_GLASS_KEY : THEME_GLASS_CARD);
         const char *name;
         char val[24];
         uint16_t sw;
         wff_row(s.sel, i, &name, val, sizeof val, &sw);
-        const int base = y + h / 2 + KF_NAME.asc / 2, vw = ui_text_w(&KF_NAME, val);
-        if (ui_text_w(&KF_NAME, name) + vw + h > w) {  // (a narrow row near the rim: the name only)
-            ui_text_c(&KF_NAME, x + w / 2, base, name, theme_role(THEME_R_TEXT));
-            continue;
-        }
-        ui_text(&KF_NAME, x + h / 3 + 6, base, name, theme_role(THEME_R_TEXT));
-        ui_text(&KF_NAME, x + w - h / 3 - 6 - vw, base, val, sw ? sw : theme_role(THEME_R_GOLD));
-        if (sw) {
-            ui_circle(x + w - h / 3 - 24 - vw, y + h / 2, 9, sw, 255);
-        }
+        round_row(l, i, name, val, sw);
     }
     gfx_fill_rect(0, 0, gfx_w, l->top, bg);
     ui_text_c(&KF_LABEL, gfx_w / 2, l->top - 40, "< BACK", theme_role(THEME_R_TEXT_2));

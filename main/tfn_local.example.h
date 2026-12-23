@@ -12,6 +12,10 @@
 // #define TFN_OTA_PUBKEY1_BYTES 0x04, 0x11, 0x22, ...
 // #define TFN_OTA_PUBKEY2_BYTES 0x04, 0x33, 0x44, ...
 
+// Refuse each update that has no good signature, and get the updates from your own server (docs/updates.md).
+// #define TFN_OTA_ENFORCE 1
+// #define TFN_UPDATE_URL "http://my-computer.local:8791"
+
 // The tunnel address of your VPN hub, and an example address of a board for the web pages.
 // #define TFN_VPN_HUB_IP "10.0.0.1"
 // #define TFN_VPN_BOARD_IP_EXAMPLE "10.0.0.11"
