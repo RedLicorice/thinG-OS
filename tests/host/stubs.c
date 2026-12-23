@@ -1059,3 +1059,7 @@ __attribute__((weak)) void haptic_play(haptic_t h) { (void)h; }
 __attribute__((weak)) void haptic_pulse(int ms, int strength) { (void)ms; (void)strength; }
 __attribute__((weak)) void haptic_stop(void) {}
 __attribute__((weak)) bool haptic_ready(void) { return false; }
+// the note of the last crash (main/crash_note.c needs the panic handler of the chip)
+#include "crash_note.h"
+__attribute__((weak)) void crash_note_init(void) {}
+__attribute__((weak)) const char *crash_note_text(void) { return ""; }
