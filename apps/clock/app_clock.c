@@ -4,7 +4,8 @@
 // part of a watch face in PSRAM at the enter and frees it at the leave.
 //
 //   CLOCK    the time of the home city (big), the seconds, the date, the next alarm, two cities of the world clock (a
-//            round panel: the watch faces RETRO LCD and CHRONOGRAPH, or the DIGITAL view; ck_faces.inc)
+//            round panel: the watch faces RETRO LCD and CHRONOGRAPH, or the DIGITAL view; libs/clockfaces; a firmware
+//            whose home is the watch face has no such page here)
 //   ALARMS   up to 8 alarms: the time, the days (once, every day, the days of the week), the sound, the volume, the
 //            snooze, a name; each one on or off
 //   WORLD    the cities (up to 8): their time, their day (today, tomorrow, yesterday), the hours from home, day or night
@@ -12,7 +13,7 @@
 //   TIMER    up to 4 count-downs: START / PAUSE, RESET, DELETE; NEW TIMER: 1 3 5 10 15 minutes or an own
 //            time, a name. They ring in the system as the alarms (timer_set of main/alarm.h; ABI rev 18).
 //   STOPWATCH  START / STOP, LAP, RESET; it keeps its start, so it runs on when CLOCK closes (not over a restart)
-// A round panel (ck_round.inc): a swipe to the side goes from page to page (FACE, ALARMS, WORLD, TIMER, STOPWATCH),
+// A round panel (ck_round.inc): a swipe to the side goes from page to page (FACE, WORLD, ALARMS, TIMER, STOPWATCH),
 // each one a round layout at the size of the panel.
 // THE LAYERS: the alarms ring in the system (main/alarm.c): also when another app is open or the screen is off, the
 // service opens this app with the argument "ring". This app only edits the list (alarm_set) and the home city: the
@@ -51,6 +52,9 @@ static bool s_he;  // the language: false English, true Hebrew
 #include "ck_text.inc"
 #include "clockcore/clockcore.h"
 #include "interfont/ck_fonts.inc"
+#if BOARD_ROUND
+#include "clockfaces/clockfaces.h"
+#endif
 
 #define BAR BOARD_BAR_SCREEN
 static int64_t s_now;  // ms
@@ -451,8 +455,7 @@ static void city_pick(int c)
 }
 
 #if BOARD_ROUND
-#define PI_CK  3.14159265f
-#define TAU_CK 6.2831853f
+#define TAU_CK CWF_TAU
 static uint32_t s_facev = CCF_NEW | CCF_RETRO;  // the watch face and the DIGITAL view (saved: ck_face; clockcore.h)
 static int s_dial_key = -1;                     // the face, the night mode, the language of the cache
 #endif
@@ -480,9 +483,18 @@ static pitem_t s_items[] = {
         {PI_ACT, PI_HOME, 0, 0, {"HOME CITY", "עיר הבית"}, NULL, NULL},
 };
 #define NITEMS ((int)(sizeof(s_items) / sizeof(s_items[0])))
+// the home of the firmware is the watch face (main/watchface.c): 1 = this app has no page with a face
+static int s_no_face;
+static int first_screen(void)
+{
+    return s_no_face ? SC_WORLD : SC_CLOCK;
+}
 static bool item_shown(int id)
 {
-    return id != PI_FACE || BOARD_ROUND;
+    if (s_no_face && (id == PI_SECS || id == PI_KEEP)) {
+        return false;
+    }
+    return id != PI_FACE || (BOARD_ROUND && !s_no_face);
 }
 static int item_get(int id)
 {
@@ -536,6 +548,7 @@ static void item_set(int id, int v)
     save();
 }
 static bool s_down, s_drag;
+static bool s_from_ring;  // a ring opened the app
 static void panel_opened(void)
 {
     s_down = s_drag = false;
@@ -550,8 +563,11 @@ static void ring_stop(void)
     const bool was_timer = alarm_ringing() >= ALARM_MAX;
     alarm_stop();
     al_load();
-    s_scr = was_timer ? SC_TIMER : SC_CLOCK;
+    s_scr = was_timer ? SC_TIMER : first_screen();
     sfx_ui(SFX_CLICK);
+    if (s_no_face && s_from_ring) {
+        app_open(&app_menu);  // (the ring opened CLOCK: back to the watch face)
+    }
 }
 #include "ck_round.inc"
 
@@ -654,11 +670,13 @@ static void enter(int64_t now)
     s_slide = 0;
     s_utc = time(NULL);
     s_time_ok = clock_time_ok();
+    s_no_face = BOARD_ROUND && store_get("wf_home", 0) ? 1 : 0;
     sysui_panel_items(&PANEL);
 #if BOARD_ROUND
     round_enter();
 #endif
-    s_scr = !strcmp(app_launch_arg(), "ring") || alarm_ringing() >= 0 ? SC_RING : SC_CLOCK;
+    s_from_ring = !strcmp(app_launch_arg(), "ring");
+    s_scr = s_from_ring || alarm_ringing() >= 0 ? SC_RING : first_screen();
 }
 
 static void leave(void)
@@ -682,7 +700,7 @@ static void update(int64_t now)
         s_scr = SC_RING;  // (a ring while the app is open)
     }
     if (r < 0 && s_scr == SC_RING) {
-        s_scr = SC_CLOCK;  // (the ring stopped: by itself too)
+        s_scr = first_screen();  // (the ring stopped: by itself too)
     }
 #if BOARD_ROUND
     round_update(s_now);
@@ -695,7 +713,7 @@ static bool awake(void)
 }
 static bool keep_on(void)
 {
-    return s_keep || s_scr == SC_RING;
+    return (s_keep && !s_no_face) || s_scr == SC_RING;
 }  // (a clock on the table: the screen stays on)
 static bool background(void)
 {

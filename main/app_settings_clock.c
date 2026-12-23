@@ -108,8 +108,13 @@ bool set_clock_row(int r, const char **name, char *l1, char *l2, int n, const ch
     case R_CFACE: {
         const uint32_t v = ccf_migrate(store_get("ck_face", 0), store_get("clock_face", 0xFF));
         *name = "WATCH FACE";
+#if CONFIG_TFN_WATCHFACE
+        snprintf(l1, (size_t)n, "THE HOME SCREEN");
+        snprintf(l2, (size_t)n, "HOLD IT: EDIT");
+#else
         snprintf(l1, (size_t)n, "OF THE CLOCK APP");
         snprintf(l2, (size_t)n, "LONG PRESS: DIGITAL");
+#endif
         *btn = ccf_name(v);
         return true;
     }

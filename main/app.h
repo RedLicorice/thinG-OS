@@ -56,6 +56,10 @@ float app_fps(void);
 void app_frame_stats(int *longest_ms, int *slow);
 // the menu repaints the whole frame at the next frame (it repaints only what changes; main.c drew over it)
 void menu_redraw_all(void);
+// the menu shows the first item of its top level, with nothing over it (a round panel: a swipe there brings the watch
+// face back); the touch that it has now is not its own any more
+bool menu_at_start(void);
+void menu_touch_drop(void);
 // the startup app of the menu profile (START in /data/menu.txt), NULL = the menu
 const app_t *menu_start_app(void);
 int app_names(const char **out, int max);

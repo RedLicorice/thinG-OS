@@ -287,12 +287,16 @@ static bool setup_back(void)
 bool mai_go_back(void)
 {
     if (notify_center_on()) {
-        notify_center_close();  // (the PWR key closes the notification center)
+        notify_center_back();  // (the PWR key closes the notification center)
     } else if (sysui_ask_back()) {
         sfx_ui(SFX_BACK);  // a closable question (the hold question of the menu) goes
+    } else if (standby_on() && sysui_panel_on()) {
+        sysui_panel_key(SK_BOOT);  // the settings panel over the watch face: it closes
     } else if (standby_on()) {
+        if (!standby_back()) {  // STANDBY: the menu; the watch face: nothing to go back from
+            return false;
+        }
         sfx_ui(SFX_BACK);
-        standby_hide();  // STANDBY: the menu
     } else if (setup_back()) {
         sfx_ui(SFX_BACK);
     } else if (mai_app != &app_menu) {
@@ -300,6 +304,8 @@ bool mai_go_back(void)
         app_open(&app_menu);
     } else if (menu_back()) {
         sfx_ui(SFX_BACK);  // in the menu: up one level
+    } else if (standby_return(true)) {
+        sfx_ui(SFX_BACK);  // the top level of the menu: the watch face, when it is the home
     } else {
         return false;
     }

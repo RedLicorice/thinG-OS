@@ -294,6 +294,9 @@ static void switch_app(const app_t *app, int64_t t)
     notify_center_close();  // (an app opens: the notification center goes)
     listen_app_changed();   // (the talk handler of the app before goes)
     app->enter(t);
+    if (app == &app_menu) {
+        standby_home(t);  // (CONFIG_TFN_WATCHFACE: the watch face shows over the menu)
+    }
     notify_seen_app(app->name);  // (the badge of the app goes)
     ESP_LOGI(TAG, "open %s%s%s", app->name, s_arg[0] ? " at " : "", s_arg);
 }
@@ -318,6 +321,17 @@ static void menu_auto_rotate(int64_t t)
     }
 }
 
+// the picture under the panel: the watch face when it is the home, else the app (at: the app clock)
+static void under_panel(int64_t t, int64_t at)
+{
+    gfx_clip_reset();
+    if (standby_on()) {
+        standby_draw(t);
+    } else {
+        mai_app->render(at);
+    }
+}
+
 // The panel begins to show: the app loses the touch that it has now (an IN_UP at once; the fingers that are down go to
 // nobody until they go up, so that a tap on the panel gets the events); an app that stops gets one more render (the
 // picture under the panel), and its two drones stop (as the screen saver does).
@@ -330,9 +344,8 @@ static void panel_start(int64_t t)
         s_own = OWN_DROP;
     }
     if (!mai_app_runs()) {
-        gfx_clip_reset();
         gfx_hi_frame(false);  // (the Tab5: the copy under the panel needs the normal frame)
-        mai_app->render(t - s_frozen_ms);
+        under_panel(t, t - s_frozen_ms);
         sysui_panel_snap();
         audio_drone(0, 0, 0, W_SAW);
         audio_drone(1, 0, 0, W_SAW);
@@ -540,10 +553,12 @@ static bool frame_panel(int64_t t)
 #if BOARD_UI_TABLET
     int pev = sysui_panel_tick(t, mai_pull_allow() && !hb_busy());  // (no pull while the home bar has the finger)
 #else
-    int pev = sysui_panel_tick(t, mai_pull_allow());
+    int pev = sysui_panel_tick(t, mai_pull_allow() && !standby_busy());
 #endif
     if (pev == PANEL_START) {
+#if !CONFIG_TFN_WATCHFACE
         standby_hide();  // (the panel comes over the menu, not over STANDBY)
+#endif
         panel_start(t);
     } else if (pev == PANEL_END) {
         mai_key_presses = 0;  // (the BOOT key in the panel is not the app's)
@@ -703,8 +718,7 @@ static void frame_layers(int64_t t, int64_t at, bool frozen)
         if (!frozen) {
             mai_app->render(at);  // (an app that runs: its live frame under the panel)
         } else if (redraw) {      // (an item of the panel changed the app: the picture under it again)
-            gfx_clip_reset();
-            mai_app->render(at);
+            under_panel(t, at);
             sysui_panel_snap();
         }
         sysui_panel_draw(!frozen);

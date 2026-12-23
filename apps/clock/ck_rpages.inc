@@ -42,8 +42,8 @@ static void rrim(float n, uint16_t c)
 {
     for (int i = 0; i < 60; i++) {
         const bool on = i < (int)n;
-        tick(s_cx, s_cy, i * TAU_CK / 60, s_R * 0.965f, s_R * (i % 5 ? 0.925f : 0.905f), i % 5 ? 2.0f : 3.5f,
-             on ? c : R_CARD, 256);
+        cwf_tick(s_cx, s_cy, i * TAU_CK / 60, s_R * 0.965f, s_R * (i % 5 ? 0.925f : 0.905f), i % 5 ? 2.0f : 3.5f,
+                 on ? c : R_CARD, 256);
     }
 }
 

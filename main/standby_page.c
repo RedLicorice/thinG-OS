@@ -1,6 +1,8 @@
 // SETUP > STANDBY (standby_page.h): the settings of STANDBY (standby.h). A list in the shared momentum scroll
 // (libs/kscroll), as SETUP > NOTIFICATIONS; each setting is a pill that a tap moves to its next value (36 px high: 4.6
 // mm or more on each board). The values go to the NVS at once (sb_cfg_save).
+#include "sdkconfig.h"
+#if !CONFIG_TFN_WATCHFACE  // (else the layer is the watch face: watchface.c)
 #include "standby_page.h"
 #include "tfn/theme.h"
 #include <stdio.h>
@@ -382,3 +384,4 @@ const char *standby_state_text(void)
     snprintf(b, sizeof b, "ON, %s", sb_face_name(sb_cfg.face));
     return b;
 }
+#endif

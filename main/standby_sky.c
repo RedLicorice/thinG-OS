@@ -9,6 +9,8 @@
 // The memory (PSRAM, made at the first draw, freed when an app opens: sb_sky_free): the masks, the stars and the drops
 // (about 22 KB), the masks at the scale of the frame (17 KB on the 3.49, 100 KB on the 1.75C) and the copy of the
 // still sky (one frame: 220 KB on the 3.49, 434 KB on the 1.75C).
+#include "sdkconfig.h"
+#if !CONFIG_TFN_WATCHFACE  // (else the layer is the watch face: watchface.c)
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -687,3 +689,4 @@ void sb_sky_draw(float t)
     sky_fall();
     sky_bolt();
 }
+#endif

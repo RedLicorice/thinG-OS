@@ -5,10 +5,11 @@
 // The memory: s_dial (PSRAM, the size of the frame: round_enter makes it, round_leave frees it); a file of the still
 // part of each watch face in /data.
 //
-// - THE PAGES: a swipe to the side goes FACE | ALARMS | WORLD | TIMER | STOPWATCH (the dots on the lower rim). Each
+// - THE PAGES: a swipe to the side goes FACE | WORLD | ALARMS | TIMER | STOPWATCH (the dots on the lower rim). A
+//   firmware whose home is the watch face (main/watchface.c, store "wf_home") has the faces itself: no FACE page. Each
 //   page is a round layout: a title at the top, a round list (libs/clockcore/cclist.h: the row in the middle is the
 //   focus) or big round keys, and a round + key at the bottom.
-// - THE FACE PAGE (ck_faces.inc): the watch face (RETRO LCD or CHRONOGRAPH) or the DIGITAL view. A DOUBLE TAP = the
+// - THE FACE PAGE (libs/clockfaces): the watch face (RETRO LCD or CHRONOGRAPH) or the DIGITAL view. A DOUBLE TAP = the
 //   next face; a LONG PRESS = the face <-> the DIGITAL view; both are saved (ck_face). RETRO LCD: a tap lights it.
 // - THE SCREENS UNDER A PAGE (ck_rpages.inc): the alarm (EDIT), NEW TIMER, the CITIES (tzpick.h, also in SETUP >
 //   CLOCK). BACK: a tap on the title, or a swipe to the right. The RING screen and the keyboard are drawn at the size
@@ -23,7 +24,7 @@
 #define R_KEY   nc(rgb(30, 34, 44))
 #define R_RIM   nc(rgb(52, 58, 74))
 
-static const int PAGES[] = {SC_CLOCK, SC_ALARMS, SC_WORLD, SC_TIMER, SC_SW};
+static const int PAGES[] = {SC_CLOCK, SC_WORLD, SC_ALARMS, SC_TIMER, SC_SW};
 #define NPAGE ((int)(sizeof PAGES / sizeof PAGES[0]))
 static uint16_t *s_dial;           // the still part of the face: gfx_w x gfx_h (PSRAM)
 static ccl_t s_list;               // the list of the page now (a page with no list: its swipes and taps)
@@ -46,14 +47,17 @@ static void dial_path(char *p, size_t n, int ver, int key)
 
 static void round_enter(void)
 {
+    s_list_scr = -1;
+    s_dots_t = ms_now();
+    if (s_no_face) {
+        return;
+    }
     s_facev = ccf_migrate(store_get("ck_face", 0), store_get("clock_face", 0xFF));
     store_set("ck_face", s_facev);
     s_dial = heap_caps_malloc((size_t)gfx_w * gfx_h * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     s_dial_key = -1;
-    s_list_scr = -1;
     s_tap_t = 0;
     s_light_t = 0;
-    s_dots_t = ms_now();
     if (store_get("ck_dclean", 0) != DIAL_VER) {  // (the files of the old faces: the space goes back, once)
         char p[48];
         for (int k = 0; k < 32; k++) {
@@ -70,27 +74,6 @@ static void round_leave(void)
 }
 
 // ---------------------------------------------------------------- the parts of the round screens
-static inline float fx_(float a, float r)
-{
-    return s_cx + fsin(a) * r;
-}  // a = the angle from 12, clockwise
-static inline float fy_(float a, float r)
-{
-    return s_cy - fcos(a) * r;
-}
-static void tick(float cx, float cy, float a, float r0, float r1, float w, uint16_t c, int al)
-{
-    tfd_line(cx + fsin(a) * r0, cy - fcos(a) * r0, cx + fsin(a) * r1, cy - fcos(a) * r1, w, c, al);
-}
-// a band from r0 (out) to r1 (in) in steps from the colour c0 to c1 (a soft relief)
-static void metal(float r0, float r1, uint16_t c0, uint16_t c1)
-{
-    int n = (int)(r0 - r1);
-    n = n < 1 ? 1 : n;
-    for (int i = 0; i < n; i++) {
-        tfd_ring(s_cx, s_cy, r0 - i, 1.4f, tfd_mix(c0, c1, i * 256 / n), 256);
-    }
-}
 // the title of a screen at the top (a tap on it is BACK on a screen under a page)
 static void rtitle(const char *t, bool back)
 {
@@ -108,8 +91,8 @@ static void rdots(int al)
     for (int i = 0; i < NPAGE; i++) {
         at = PAGES[i] == s_scr ? i : at;
     }
-    const int y = gfx_h - RS(20), gap = RS(17), x0 = gfx_w / 2 - gap * (NPAGE - 1) / 2;
-    for (int i = 0; i < NPAGE; i++) {
+    const int y = gfx_h - RS(20), gap = RS(17), x0 = gfx_w / 2 - gap * (NPAGE - 1 + s_no_face) / 2;
+    for (int i = s_no_face; i < NPAGE; i++) {
         tfd_disc((float)(x0 + i * gap), (float)y, i == at ? RS(5) : RS(3), i == at ? C_TEXT : C_FAINT, al);
     }
 }
@@ -209,7 +192,89 @@ static void rcard(int x, int y, int w, int h, bool focus)
     tfd_rrect(x, y, w, h, h / 2 < RS(30) ? h / 2 : RS(30), focus ? R_FOCUS : R_CARD, 256);
 }
 
-#include "ck_faces.inc"
+// ---------------------------------------------------------------- the frame of the face page
+static void face_input(cwf_in_t *f)
+{
+    const int64_t lt = city_local(s_home, NULL, NULL);
+    if (lt != s_lt_prev) {
+        s_lt_prev = lt;
+        s_lt_t = s_now;
+    }
+    tz_tm_t m;
+    tz_split(lt, &m);
+    int idx;
+    *f = (cwf_in_t){.h = m.h,
+                    .mi = m.mi,
+                    .s = m.s,
+                    .mo = m.mo,
+                    .d = m.d,
+                    .wd = m.wd,
+                    .frac = clampf((float)(s_now - s_lt_t) / 1000.0f, 0, 0.999f),
+                    .ok = s_time_ok,
+                    .h24 = s_h24,
+                    .night = s_night,
+                    .armed = alarm_next(&idx) != 0,
+                    .sw_run = s_sw.run,
+                    .sw_ms = sw_ms(),
+                    .light_ms = s_now < s_light_t ? (int)(s_light_t - s_now) : 0,
+                    .secs = s_secs,
+                    .batt = -1};
+    if (s_time_ok) {
+        snprintf(f->date, sizeof f->date, "%s %d %s", DAY_LONG[m.wd][s_he ? 1 : 0], m.d,
+                 MONTHS[m.mo - 1][s_he ? 1 : 0]);
+    } else {
+        snprintf(f->date, sizeof f->date, "%s", TX(T_NOTSET));
+    }
+    char at[32], in[48];
+    next_alarm_text(at, sizeof at, in, sizeof in);
+    snprintf(f->alarm, sizeof f->alarm, in[0] ? "%s   %s" : "%s", at, in);
+    snprintf(f->foot, sizeof f->foot, "%s", CITIES[s_home].name[s_he ? 1 : 0]);
+}
+static void face_render(void)
+{
+    cwf_in_t f;
+    face_input(&f);
+    const bool chrono = (s_facev & 7) == CCF_CHRONO;
+    if ((s_facev & CCF_DIGITAL) || !s_dial) {
+        f.accent = CWF_ACC_DIGITAL;
+        cwf_digital(&f);  // (no memory for the still part: the DIGITAL view)
+        return;
+    }
+    f.accent = chrono ? CWF_ACC_CHRONO : CWF_ACC_RETRO;
+    // the still part: from its file in /data, or drawn and kept in the file, when the face, the night mode or the
+    // language changes
+    const int key = (int)(s_facev & 7) | (s_night ? 8 : 0) | (s_he ? 16 : 0);
+    if (key != s_dial_key) {
+        char path[48];
+        dial_path(path, sizeof path, DIAL_VER, key);
+        const size_t bytes = (size_t)gfx_w * gfx_h * 2;
+        FILE *fp = fopen(path, "rb");
+        const bool got = fp && fread(s_dial, 1, bytes, fp) == bytes;
+        if (fp) {
+            fclose(fp);
+        }
+        if (!got) {
+            uint16_t *keep = g_fb;
+            g_fb = s_dial;
+            tfd_screen();
+            tfd_noclip();
+            cwf_still(chrono, &f);
+            g_fb = keep;
+            tfd_screen();
+            fp = fopen(path, "wb");
+            if (fp) {
+                const size_t wn = fwrite(s_dial, 1, bytes, fp);
+                fclose(fp);
+                if (wn != bytes) {
+                    remove(path);  // (no room: no file; the next open draws it again)
+                }
+            }
+        }
+        s_dial_key = key;
+    }
+    memcpy(g_fb, s_dial, (size_t)gfx_w * gfx_h * 2);
+    cwf_moving(chrono, &f);
+}
 #include "ck_rpages.inc"
 static void input_page(const input_event_t *ev);  // (app_clock.c: the touch of the other boards)
 
@@ -250,7 +315,7 @@ static void page_go(int dir)
         at = PAGES[i] == s_scr ? i : at;
     }
     const int to = at + dir;
-    if (to < 0 || to >= NPAGE) {
+    if (to < s_no_face || to >= NPAGE) {
         return;
     }
     s_scr = PAGES[to];

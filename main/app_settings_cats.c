@@ -18,7 +18,9 @@ static const uint8_t ORDER[] = {
         R_FROT,
 #endif
         R_SLEEP,
+#if !CONFIG_TFN_WATCHFACE
         R_STANDBY,
+#endif
         CAT_MARK + SC_SOUND,
         R_VOLUME,
         R_SOUND,

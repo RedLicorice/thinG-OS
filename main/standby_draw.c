@@ -7,6 +7,8 @@
 //   LY_ROUND the round boards (the 1.75C 466, the Watcher 412): all of the circle
 // The text: the big numbers in Inter (libs/interfont/sb_fonts.inc), the words in the quest fonts (English and
 // Hebrew, uikit.h). The slots of GLANCE are big tiles (about 10 mm high or more on each board).
+#include "sdkconfig.h"
+#if !CONFIG_TFN_WATCHFACE  // (else the layer is the watch face: watchface.c)
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -853,3 +855,4 @@ void sb_draw_frame(int64_t now, float dt)
     const bool fast = sb_sky_moves() || n.nx_kind == NX_TIMER || (layout() == LY_ROUND && face == SB_FACE_SKY);
     sb_period_ms = fast ? 100 : 1000;
 }
+#endif

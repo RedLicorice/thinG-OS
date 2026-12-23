@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "app.h"
 #include "input.h"
+#include "kfont.h"
 
 #define NT_MAX    40  // the notices that the board keeps (a new one pushes out the oldest)
 #define NT_NAME   20  // the menu name of the app
@@ -94,5 +95,13 @@ void notify_draw(int64_t now);               // the banner over the frame of the
 bool notify_center_on(void);                 // the center shows (the app stops under it)
 void notify_center_open(void);
 void notify_center_close(void);
+// BACK in the center: from the page of a notice to the list, from the list to the watch face or the app
+void notify_center_back(void);
+// draw the center as it shows after notify_center_open() (a slide of the watch face), with no notice read
+void notify_center_paint(void);
+void notify_answer(const notice_t *n, int button);  // a button of a notice: the answer to the phone or the manager
+void notify_age(uint32_t t, char out[12]);          // the age of a notice: "NOW", "5 MIN" ("" = not known)
+// one line of s that fits w px (a cut ends with "..."), its line breaks as spaces
+void notify_fit(const kfont_t *f, const char *s, int w, char *out, int n);
 bool notify_banner_on(void);  // a banner shows (no pull of the panel on it)
 bool notify_game_now(void);   // a game shows now (the background rounds wait: watch.h)
