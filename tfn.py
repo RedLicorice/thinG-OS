@@ -938,6 +938,7 @@ def test_steps(a):
     py = sys.executable
     s = [('apps', [py, 'main/apps_gen.py', '--check']),
          ('apps_all', [py, 'main/apps_gen.py', '--all'], ['git', 'diff', '--exit-code', '--', 'main/apps_all.inc']),
+         ('app_json', [py, 'sdk/tools/app_json.py', '--check']),
          ('contracts', [py, 'tests/contracts/check_all.py']),
          ('notice', [py, 'tests/licence/check_notice.py']),
          ('boards', [py, 'tests/boards/check_boards.py']),
