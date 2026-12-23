@@ -242,6 +242,9 @@ enum {
 #if CONFIG_TFN_FREE_ROTATE
     R_FROT,  // ROTATE: 4-WAY / 8-WAY / FREE (rotate.h)
 #endif
+#if BOARD_SCREEN_TURN
+    R_TURN,  // ORIENTATION: 0 / 90 / 180 / 270 (board_screen_turn_set)
+#endif
     R_LANG,
 #if CONFIG_TFN_THEMES
     R_THEME,  // THEME: CLASSIC / AMOLED NERO (theme.h)

@@ -252,6 +252,14 @@ void con_orient(char *cmd)
     // tests of the IMU axes: "orient 0..3" = this screen turn (orient_t) and no auto turn until a restart (the
     // setting in flash does not change); "orient" = show the turn now
     char *a = strtok(NULL, " \t\r\n");
+#if BOARD_SCREEN_TURN
+    // SETUP > DISPLAY > ORIENTATION: "orient 0..3" = steps of 90 degrees (it stays)
+    if (a) {
+        board_screen_turn_set(atoi(a));
+    }
+    ESP_LOGI(TAG, "orientation %d degrees", 90 * board_screen_turn());
+    return;
+#endif
     if (a) {
         g_settings.auto_rotate = false;
         gfx_set_orient((orient_t)(atoi(a) & 3));

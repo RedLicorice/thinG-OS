@@ -1010,6 +1010,19 @@ static void row_frot(int y, int cy)
 }
 // the rows of "default" in draw_row(): ROTATE and ABOUT
 #define ROW_DEFAULT(r, y, cy, buf, n) ((r) == R_FROT ? row_frot((y), (cy)) : row_about((y), (buf), (n)))
+#elif BOARD_SCREEN_TURN
+// ORIENTATION: which side of the board is up
+static void row_turn(int y, int cy)
+{
+    static const char *const D[4] = {"0", "90", "180", "270"};
+    const int q = board_screen_turn();
+    gfx_text(TEXT_X, y + 6, "ORIENTATION", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, "TURN THE PICTURE", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, "BY 90 DEGREES", 1, set_c_dim);
+    button(RIGHT_X, cy, RIGHT_W, CTL_H, D[q], 1, set_active == CTRL_ROTATE, q != 0);
+}
+// the rows of "default" in draw_row(): ORIENTATION and ABOUT
+#define ROW_DEFAULT(r, y, cy, buf, n) ((r) == R_TURN ? row_turn((y), (cy)) : row_about((y), (buf), (n)))
 #else
 #define ROW_DEFAULT(r, y, cy, buf, n) row_about((y), (buf), (n))
 #endif

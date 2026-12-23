@@ -13,7 +13,11 @@ static const uint8_t ORDER[] = {
 #if CONFIG_TFN_THEMES
         R_THEME,
 #endif
+#if BOARD_SCREEN_TURN
+        R_TURN,  // (no motion sensor: in place of AUTO ROTATE)
+#else
         R_ROTATE,
+#endif
 #if CONFIG_TFN_FREE_ROTATE
         R_FROT,
 #endif
@@ -221,6 +225,10 @@ static const char *row_word(int r)
 #if CONFIG_TFN_FREE_ROTATE
     case R_FROT:
         return "ROTATION";
+#endif
+#if BOARD_SCREEN_TURN
+    case R_TURN:
+        return "ORIENTATION";
 #endif
 #if CONFIG_TFN_IOS_LINK
     case R_IOS:

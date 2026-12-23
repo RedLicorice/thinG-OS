@@ -35,6 +35,9 @@ void board_screen_sleep(bool sleep);
 void board_display_off(void);
 // While the screen sleeps, keep the amplifier on (an app plays sound in the background).
 void board_speaker_hold(bool hold);
+// BOARD_SPK_ES8389: audio.c tells when the codec runs. The amplifier is off while it does not: a codec with no setup gives
+// noise.
+void board_codec_runs(bool on);
 
 // Read one touch point in physical screen coordinates. Returns true when a finger is on the panel.
 // Touch points (physical coordinates), up to max. Returns the count (0 = no touch).
@@ -72,6 +75,10 @@ bool board_boot_key_down(void);
 int board_wheel_pos(void);
 // BOARD_ROUND: on = the CoreS3 frame at 1:1 in the middle of the circle (all of it shows); off = the zoom.
 void board_round_fit(bool on);
+// BOARD_SCREEN_TURN: the turn of the picture in steps of 90 degrees clockwise (0..3). The driver keeps it in the settings,
+// and the touch points turn with it.
+int board_screen_turn(void);
+void board_screen_turn_set(int quarters);
 // The raw count of the wheel encoder (for the console check of the steps).
 int board_wheel_raw(void);
 

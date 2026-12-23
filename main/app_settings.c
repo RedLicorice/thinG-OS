@@ -131,6 +131,10 @@ static int ctrl_right(int r)
     case R_FROT:
         return CTRL_FROT;
 #endif
+#if BOARD_SCREEN_TURN
+    case R_TURN:
+        return CTRL_ROTATE;
+#endif
 #ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         return CTRL_LANG;
@@ -551,6 +555,17 @@ static bool do_ctrl_power(int c)
     return true;
 }
 
+// AUTO ROTATE on / off; a board with no motion sensor: ORIENTATION, 90 degrees more
+static void do_ctrl_rotate(void)
+{
+#if BOARD_SCREEN_TURN
+    board_screen_turn_set((board_screen_turn() + 1) % 4);
+#else
+    g_settings.auto_rotate = !g_settings.auto_rotate;
+#endif
+    sfx_ui(SFX_CLICK);
+}
+
 static void do_ctrl(int c)
 {
     if (c >= CTRL_CTIME && c <= CTRL_CFACE) {
@@ -610,8 +625,7 @@ static void do_ctrl(int c)
         sfx_ui(SFX_CLICK);
         break;
     case CTRL_ROTATE:
-        g_settings.auto_rotate = !g_settings.auto_rotate;
-        sfx_ui(SFX_CLICK);
+        do_ctrl_rotate();
         break;
 #if CONFIG_TFN_FREE_ROTATE
     case CTRL_FROT:  // ROTATE: the next mode of the free turn
