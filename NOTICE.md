@@ -120,8 +120,7 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 ## The place of the IP address of WEATHER (ipwho.is)
 
 - **Files:** `apps/weather/wx_data.inc` asks the free endpoint of ipwhois.io (https://ipwho.is, HTTPS, no key) for the
-  place of the internet address of the board (MY PLACE): one request at each open of the app. `apps/weather/wx_roots.inc`
-  has the root certificates of that host (GTS Root R1 and R4, ISRG Root X1 and X2, from the Mozilla list).
+  place of the internet address of the board (MY PLACE): one request at each open of the app.
 - **Source:** [ipwhois.io](https://ipwhois.io); the app does not keep the data in this repo.
 - **Terms:** the free endpoint allows commercial use, with no key, at 1000 requests a day for each client IP address
   and with no SLA (https://ipwhois.io/documentation). When the request fails, the app uses Tel Aviv, and the user can
@@ -164,15 +163,9 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 - **Source:** [Box2D](https://github.com/erincatto/box2d) by Erin Catto.
 - **Licence:** the MIT License, Copyright (c) 2023 Erin Catto.
 
-## The root certificates of tfnet
-
-- **File:** `libs/tfnet/tn_roots.inc` (14 root certificates in PEM, made by a tool that is not in this tree).
-- **Source:** the list of public root certificates of Mozilla, as curl publishes it (https://curl.se/ca/cacert.pem).
-- **Licence:** the list is under the Mozilla Public License 2.0; the certificates are public data of their authorities.
-
 ## The root certificates of STANDBY
 
-- **File:** `main/standby_roots.inc` (ISRG Root X1 and X2, GTS Root R1 and R4 in PEM: a copy of the roots of WEATHER).
+- **File:** `main/standby_roots.inc` (ISRG Root X1 and X2, GTS Root R1 and R4 in PEM).
 - **Source:** the list of public root certificates of Mozilla, as curl publishes it (https://curl.se/ca/cacert.pem).
 - **Licence:** the list is under the Mozilla Public License 2.0; the certificates are public data of their authorities.
 

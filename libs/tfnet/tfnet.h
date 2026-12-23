@@ -2,8 +2,8 @@
 // tfnet: a small HTTP and HTTPS client for the apps (WEATHER, MQTT and more).
 // A module of the firmware: its functions are ABI names (the network functions need the permission "net"). An app in
 // the repo includes "../../libs/tfnet/tfnet.h"; an app in its own folder includes "tfnet/tfnet.h" of the SDK package.
-// The HTTPS part has its own root certificates (tn_roots.inc: the shared list), or the list that the app gives
-// (tn_url_t.roots, tn_fetch_ca). Plain C. Call it only from a task of the app (each call can wait some seconds). Each
+// The HTTPS part takes the certificate bundle of ESP-IDF, or the list of roots that the app gives (tn_url_t.roots,
+// tn_fetch_ca). Plain C. Call it only from a task of the app (each call can wait some seconds). Each
 // wait stops early when *cancel is true.
 // A small JSON reader is at the end (for the answers of the weather and station APIs).
 #include <stdbool.h>
@@ -15,8 +15,8 @@ typedef struct {
     int port;
     char host[96];
     char path[1024];
-    // The root certificates of a TLS link: PEM text with a 0 at its end, or NULL = the shared list (14 roots). Each
-    // root costs about 2 KB of internal RAM while the link is open: an app with few hosts gives only their roots.
+    // The root certificates of a TLS link: PEM text with a 0 at its end, or NULL = the bundle of ESP-IDF (it reads only
+    // the root that signs the host). Each root of a list costs about 2 KB of internal RAM while the link is open.
     // tn_url_parse sets NULL.
     const char *roots;
 } tn_url_t;
@@ -74,7 +74,7 @@ int tn_get(const char *url, char *buf, int max, int timeout_ms, volatile bool *c
 int tn_fetch(const char *method, const char *url, const char *extra, const void *body, int nbody, char *buf, int max,
              int timeout_ms, volatile bool *cancel, int *status);
 // The same as tn_fetch, with the root certificates of the app for the TLS links (roots: as tn_url_t.roots; NULL = the
-// shared list). The redirects use the same roots.
+// bundle). The redirects use the same roots.
 int tn_fetch_ca(const char *roots, const char *method, const char *url, const char *extra, const void *body, int nbody,
                 char *buf, int max, int timeout_ms, volatile bool *cancel, int *status);
 // A short name of an error, for the screen (English)

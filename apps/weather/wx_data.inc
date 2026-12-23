@@ -3,7 +3,6 @@
 // The task: the fetch task "wxnet" (core 0) does the network and the JSON (never a file); the app task reads and
 // writes the cache file.
 // The memory: the file statics; the answer buffer (PSRAM) comes with the fetch task and goes at task_stop.
-#include "wx_roots.inc"  // (the roots of ipwho.is: GTS Root R1/R4, ISRG Root X1/X2)
 #define NPLACE_MAX 8
 #define NH         48  // the hours from the start of this hour
 #define ND         10  // the days
@@ -440,13 +439,12 @@ static int geocode(const char *q, bool he, geo_t *out, int max)
 // The place of the IP address: the free endpoint of ipwhois.io (https://ipwho.is). It needs no key, it uses HTTPS,
 // and its free plan allows commercial use (https://ipwhois.io/documentation: 1000 requests a day for each client
 // IP address). The app sends one request at each open. The answer: "success" (true or false), the city, the region,
-// the country, "latitude", "longitude". The TLS link uses the roots of wx_roots.inc (the host is not in the shared
-// list of tfnet).
+// the country, "latitude", "longitude".
 static void do_ip(void)
 {
     int st = 0;
-    int n = tn_fetch_ca(WX_ROOTS, "GET", "https://ipwho.is/?fields=success,city,region,country,latitude,longitude",
-                        NULL, NULL, 0, s_body, BODY_MAX, 8000, &s_rq_cancel, &st);
+    int n = tn_get("https://ipwho.is/?fields=success,city,region,country,latitude,longitude", s_body, BODY_MAX, 8000,
+                   &s_rq_cancel, &st);
     place_t *p = &s_rq.ip;
     memset(p, 0, sizeof *p);
     if (n > 0 && st == 200) {

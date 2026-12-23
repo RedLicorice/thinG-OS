@@ -113,10 +113,8 @@ apps/turning_wood/tw_sfx.c
 apps/turning_wood/tw_sfx.h
 apps/weather/wx_fonts.inc
 apps/weather/wx_icons.inc
-apps/weather/wx_roots.inc
 libs/interfont/ck_fonts.inc
 libs/interfont/stocks_font.inc
-libs/tfnet/tn_roots.inc
 main/apps_all.inc
 main/keeper_font.inc
 main/theme_font.inc

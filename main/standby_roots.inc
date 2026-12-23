@@ -1,6 +1,4 @@
-// STANDBY: the root certificates of its two hosts (a copy of the roots of WEATHER, apps/weather/wx_roots.inc, made
-// by a script from the Mozilla list; do not edit). Each root costs about 2 KB of internal RAM while a link is open,
-// so each host gets only its own roots: api.open-meteo.com (Let's Encrypt: ISRG) and ipwho.is (Google Trust Services).
+// STANDBY: the root certificates of its two hosts (from the Mozilla list; do not edit).
 static const char SB_ROOTS_METEO[] =
     // ISRG Root X1
     "-----BEGIN CERTIFICATE-----\n"

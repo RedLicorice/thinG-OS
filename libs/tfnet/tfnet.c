@@ -12,11 +12,9 @@
 
 #ifdef ESP_PLATFORM
 #include "esp_tls.h"
+#include "esp_crt_bundle.h"  // (after esp_tls.h: it needs the mbedTLS types)
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
-// the shared list of the root certificates (tn_url_t.roots = NULL). Each root costs about 2 KB of internal RAM at
-// each TLS link: an app gives only the roots of its hosts in tn_url_t.roots (a root list tool makes the file).
-#include "tn_roots.inc"
 
 typedef struct {
     int fd;
@@ -105,13 +103,11 @@ void *tn_tr_open(const tn_url_t *u, int timeout_ms, volatile bool *cancel, int *
         return NULL;
     }
     esp_tls_cfg_t cfg = {0};
-    // (the bytes with the 0 at the end: the PEM reader needs it)
     if (u->roots) {
         cfg.cacert_buf = (const unsigned char *)u->roots;
-        cfg.cacert_bytes = strlen(u->roots) + 1;
+        cfg.cacert_bytes = strlen(u->roots) + 1;  // (the 0 at the end too: the PEM reader needs it)
     } else {
-        cfg.cacert_buf = (const unsigned char *)TN_ROOTS;
-        cfg.cacert_bytes = sizeof TN_ROOTS;
+        cfg.crt_bundle_attach = esp_crt_bundle_attach;
     }
     cfg.timeout_ms = timeout_ms;
     if (esp_tls_conn_new_sync(u->host, (int)strlen(u->host), u->port, &cfg, t->tls) != 1) {
