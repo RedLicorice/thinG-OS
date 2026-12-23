@@ -14,7 +14,7 @@
 
 // Refuse each update that has no good signature, and get the updates from your own server (docs/updates.md).
 // #define TFN_OTA_ENFORCE 1
-// #define TFN_UPDATE_URL "http://my-computer.local:8791"
+// #define TFN_UPDATE_URL "http://192.168.1.10:8791"
 
 // The tunnel address of your VPN hub, and an example address of a board for the web pages.
 // #define TFN_VPN_HUB_IP "10.0.0.1"

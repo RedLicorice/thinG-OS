@@ -18,8 +18,11 @@ the home network is enough. `main/updater.h` tells how it works, `main/ota_sig.h
    #pragma once
    #define TFN_OTA_PUBKEY1_BYTES 0x04, ...           // the line of keygen
    #define TFN_OTA_ENFORCE 1                         // refuse an update with no good signature
-   #define TFN_UPDATE_URL "http://my-computer.local:8791"
+   #define TFN_UPDATE_URL "http://192.168.1.10:8791"
    ```
+
+   Use the IP address of the computer and reserve it in the router. A `.local` name works only with a computer that
+   answers the board directly (lwIP does not read the multicast answers of Avahi).
 
 3. Give the folder `~/.local/share/tfn-updates` with a web server that knows range requests (a broken download goes on
    where it stopped). `sdk/tools/tfn-updates.service` is a systemd user unit with the httpd of busybox:
