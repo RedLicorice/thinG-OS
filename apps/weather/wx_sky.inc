@@ -29,9 +29,9 @@ typedef struct {
 static cloud_t s_cl[NCLOUD];
 static part_t s_pt[NPART];
 static struct {
-    uint16_t x;
-    uint8_t y, b, ph;
-} s_star[NSTAR];  // (x: 16 bits, the Tab5 sky is 360 px wide)
+    uint16_t x, y;  // (16 bits: the sky of the big frames is more than 255 px)
+    uint8_t b, ph;
+} s_star[NSTAR];
 #define CLW 112
 #define CLH 52
 static uint8_t s_clm[3][CLW * CLH];  // three soft cloud shapes (alpha)
@@ -120,8 +120,8 @@ static void sky_init(void)
         s_pt[i].ph = frand() * 6.28f;
     }
     for (int i = 0; i < NSTAR; i++) {
-        s_star[i].x = (uint8_t)(frand() * SKW);
-        s_star[i].y = (uint8_t)(frand() * SKH * 0.65f);
+        s_star[i].x = (uint16_t)(frand() * SKW);
+        s_star[i].y = (uint16_t)(frand() * SKH * 0.65f);
         s_star[i].b = (uint8_t)(90 + frand() * 165);
         s_star[i].ph = (uint8_t)(frand() * 255);
     }
@@ -350,13 +350,10 @@ static void sky_stars(int top, float t, float night, float clear)
     }
 }
 
-// the moon in its phase, with a glow (night: 0..1)
-static void sky_moon(int top, float night)
+// the disc of the moon at the age 0..1 with the light vis (0..1)
+static void moon_disc(float mx, float my, float mr, float age, float vis)
 {
-    float mx = SKW * 0.27f, my = top + SKH * 0.2f, mr = 11;
-    float vis = night * (1 - 0.8f * s_sky.cloud);
-    tfd_glow(mx, my, 46, tfd_rgb(120, 130, 170), (int)(70 * vis));
-    float ph = s_sky.moon * 6.2832f, lx = sinf(ph), lz = -cosf(ph);
+    float ph = age * 6.2832f, lx = sinf(ph), lz = -cosf(ph);
     for (int y = (int)(my - mr - 1); y <= (int)(my + mr + 1); y++) {
         for (int x = (int)(mx - mr - 1); x <= (int)(mx + mr + 1); x++) {
             float dx = (x + 0.5f - mx) / mr, dy = (y + 0.5f - my) / mr, q = dx * dx + dy * dy;
@@ -372,6 +369,14 @@ static void sky_moon(int top, float night)
             tfd_px(x, y, c, (int)(edge * vis));
         }
     }
+}
+// the moon in its phase, with a glow (night: 0..1)
+static void sky_moon(int top, float night)
+{
+    float mx = SKW * 0.27f, my = top + SKH * 0.2f;
+    float vis = night * (1 - 0.8f * s_sky.cloud);
+    tfd_glow(mx, my, 46, tfd_rgb(120, 130, 170), (int)(70 * vis));
+    moon_disc(mx, my, 11, s_sky.moon, vis);
 }
 
 // the sun (behind the clouds) at the elevation e

@@ -91,7 +91,7 @@ system changes its look at run time: `main/theme.c` keeps the active theme (SETU
 a name written `THEME_V(classic, ROLE)` takes the colour of the role of that theme. The palette of AMOLED NERO comes
 from the colour tokens of Minerva (`third_party/minerva_theme/palette.json`, copied by `main/theme_gen.py --sync`;
 the build makes the C table from the copy). Its faces (Lato, JetBrains Mono) are in `main/theme_font.inc`
-(`main/theme_fonts.py`). A system screen includes `main/theme_text.h` to draw its text in the face of the theme.
+(`main/theme_fonts.py`). A system screen includes `main/tfn/theme_text.h` to draw its text in the face of the theme.
 
 ### 1.5 libs/ and apps/
 

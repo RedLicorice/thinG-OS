@@ -8,7 +8,7 @@
 #define ND         10  // the days
 #define NM         16  // the quarters of an hour (4 h of rain)
 #define WX_FILE_V  3
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) || defined(TFN_SIMULATOR)
 #define WX_DIR "/data/weather"
 #else
 #define WX_DIR "sandbox/weather"  // (the PC test)
@@ -242,7 +242,6 @@ static struct {
     int place;  // RQ_FORECAST: the index of the place
     float lat, lon;
     char query[64];
-    bool he;
     // the results (the task writes them; the app reads them after done_gen == gen)
     wx_t wx;
     geo_t geo[NRES];
@@ -402,12 +401,12 @@ static void do_forecast(void)
 }
 
 // geocoding: the places with this name (in the language of the app)
-static int geocode(const char *q, bool he, geo_t *out, int max)
+static int geocode(const char *q, geo_t *out, int max)
 {
     char enc[200], url[400];
     url_enc(q, enc, sizeof enc);
-    snprintf(url, sizeof url, "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=%d&language=%s&format=json",
-             enc, max, he ? "he" : "en");
+    snprintf(url, sizeof url, "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=%d&language=en&format=json",
+             enc, max);
     int st = 0;
     int n = tn_get(url, s_body, BODY_MAX, 10000, &s_rq_cancel, &st);
     if (n <= 0 || st != 200) {
@@ -468,18 +467,6 @@ static void do_ip(void)
         s_rq.err = n < 0 ? n : TN_EHTTP;
         return;
     }
-    // the name in Hebrew: the first place of this name in the same country (the geocoding API)
-    if (s_rq.he) {
-        static geo_t g[3];
-        int k = geocode(p->name, true, g, 3);
-        for (int i = 0; i < k; i++) {
-            if (fabsf(g[i].lat - p->lat) < 0.3f && fabsf(g[i].lon - p->lon) < 0.3f) {
-                snprintf(p->name, sizeof p->name, "%s", g[i].name);
-                snprintf(p->sub, sizeof p->sub, "%s", g[i].sub);
-                break;
-            }
-        }
-    }
     s_rq.status = RS_OK;
 }
 
@@ -501,7 +488,7 @@ static void fetch_task(void *arg)
         } else if (s_rq.kind == RQ_IP) {
             do_ip();
         } else if (s_rq.kind == RQ_SEARCH) {
-            int k = geocode(s_rq.query, s_rq.he, s_rq.geo, NRES);
+            int k = geocode(s_rq.query, s_rq.geo, NRES);
             s_rq.ngeo = k > 0 ? k : 0;
             s_rq.err = k < 0 ? k : 0;
             s_rq.status = k >= 0 ? RS_OK : RS_FAIL;

@@ -8,7 +8,7 @@
 #include "board.h"
 #include "kfont.h"
 #include "settings.h"
-#include "frame466.h"
+#include "tfn/frame466.h"
 #include "ble_shutter.h"
 #include "ios_link.h"
 #include "../libs/tficon/tficon.h"

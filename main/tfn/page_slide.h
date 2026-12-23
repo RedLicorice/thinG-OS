@@ -1,6 +1,6 @@
 #pragma once
-// TWO PAGES SIDE BY SIDE ON THE SCREEN (the watch face and its pages, the drawer): two pictures of the frame, one next
-// to the other.
+// TWO PAGES SIDE BY SIDE ON THE SCREEN (the watch face and its pages, the drawer, WEATHER): two pictures of the frame,
+// one next to the other.
 #include <stdint.h>
 #include <string.h>
 #include "gfx.h"
@@ -15,6 +15,15 @@ static inline void page_slide_draw(const uint16_t *left, const uint16_t *right, 
         memcpy(d, &left[y * W + W - o], (size_t)o * 2);
         memcpy(d + o, &right[y * W], (size_t)(W - o) * 2);
     }
+}
+
+// The same for two pages one under the other: the border is at the row o (0..gfx_h).
+static inline void page_slide_draw_v(const uint16_t *top, const uint16_t *bottom, int o)
+{
+    const int W = gfx_w, H = gfx_h;
+    o = o < 0 ? 0 : o > H ? H : o;
+    memcpy(g_fb, &top[(H - o) * W], (size_t)o * W * 2);
+    memcpy(&g_fb[o * W], bottom, (size_t)(H - o) * W * 2);
 }
 
 // The page to go to when the finger lifts: off = the way of the pages now, base = at the press, lim = the way of the

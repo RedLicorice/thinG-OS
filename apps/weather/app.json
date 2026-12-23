@@ -10,7 +10,6 @@
   "app_weather.c"
  ],
  "store": {
-  "en": "Weather with a live sky: its colours follow the sun and the clouds of your place. It shows the weather now, the next 24 hours and 10 days, rain in the next 4 hours, wind, UV and air quality. Up to 8 places. Needs WiFi. English and Hebrew.",
-  "he": "מזג אוויר עם שמיים חיים: הצבעים עוקבים אחרי השמש והעננים במקום שלכם. מציג את המצב עכשיו, את 24 השעות הבאות ואת 10 הימים הבאים, גשם ב-4 השעות הקרובות, רוח, UV ואיכות אוויר. עד 8 מקומות. דורש WiFi. אנגלית ועברית."
+  "en": "Weather with a live sky: its colours follow the sun and the clouds of your place. It shows the weather now, the next 24 hours and 10 days, rain in the next 4 hours, wind, UV and air quality. Up to 8 places. Needs WiFi."
  }
 }

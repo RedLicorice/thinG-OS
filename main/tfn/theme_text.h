@@ -1,9 +1,9 @@
 #pragma once
 // THE TEXT OF A SYSTEM SCREEN IN THE FACE OF THE THEME: after this header, each ui_text, ui_text_c and ui_text_w call
 // of the file takes the face of the active theme for a system face (theme_kf(): Lato in AMOLED NERO, the same face in
-// CLASSIC). Only the system screens of the firmware include this file (the apps keep their faces). With
-// CONFIG_TFN_THEMES off, it changes nothing.
-#include "tfn/theme.h"
+// CLASSIC). The system screens of the firmware and the round WEATHER include this file (the other apps keep their
+// faces). With CONFIG_TFN_THEMES off, it changes nothing.
+#include "theme.h"
 #include "uikit.h"
 
 #if CONFIG_TFN_THEMES

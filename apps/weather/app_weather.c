@@ -25,6 +25,7 @@
 #include "tfn/mfont.h"
 #include "tfn/settings.h"
 #include "tfn/sysui.h"
+#include "tfn/theme.h"
 #include "tfn/uikit.h"
 #include "tfn/wifi.h"
 #include "esp_heap_caps.h"
@@ -47,6 +48,8 @@ static inline void vTaskDelay(int t)
 #else
 #define APP_MKDIR(p) mkdir(p, 0775)
 #endif
+#include "tfn/theme_text.h"  // (before tfdraw.h: its texts take the faces of the theme)
+#include "tfn/frame466.h"
 #include "tfnet/tfnet.h"
 #include "tfdraw/tfdraw.h"
 #include "kscroll/kscroll.h"
@@ -56,9 +59,8 @@ static inline void vTaskDelay(int t)
 static int s_W = 172, s_H = 640, s_lw = 640, s_lh = 172, s_pw = 212, s_dx0 = 470;
 #define W s_W
 #define H s_H
-static int s_he;     // the language: 0 English, 1 Hebrew
 static bool s_land;  // the board on its side: the desk view (640 x 172, or 320 x 240)
-static bool s_rnd;   // the round frame (APP_ROUND_HI): always the page, its parts inside the circle
+static bool s_rnd;   // the round frame (APP_ROUND_HI): its own pages (wx_round.inc)
 static void frame_sizes(void)
 {
     s_rnd = gfx_round();
@@ -122,8 +124,15 @@ static void list_to_top(void)
     ks_jump(&s_lks, 0);
     s_lscroll = 0;
 }
-static int s_lhot = -1, s_add_tab;  // the add screen: 0 Israel, 1 the world, 2 the search results (no WX_IL: 1 or 2)
+static int s_lhot = -1;
+static bool s_results;  // the add screen shows the places of a search (else the search row and the cities)
 static void add_open(void);
+// the round frame (wx_round.inc)
+static void rd_input(const input_event_t *ev);
+static void rd_list_input(const input_event_t *ev);
+static void rd_enter(void);
+static bool rd_update(int64_t t, float dt);
+static void rd_render(int64_t t);
 static int64_t s_hold_t;
 static int s_hold_row = -1;
 static char s_kbuf[48];
@@ -138,6 +147,7 @@ static int s_rq_mine = -1;  // the gen of my last request (-1: none waits)
 static int s_rq_what = RQ_NONE;
 static float s_rq_lat, s_rq_lon;
 static int64_t s_fail_t[NPLACE_MAX];
+static int s_err;                 // TN_E* of the last forecast that failed
 static bool s_force[NPLACE_MAX];  // (an update now: the panel, a pull from the top)
 static int64_t s_ip_tried;
 static bool s_ip_need;
@@ -201,7 +211,7 @@ static int place_add(const char *name, const char *sub, float lat, float lon, bo
         return i;
     }
     if (s_npl >= NPLACE_MAX) {
-        toast(TX(T_FULL));
+        toast(T_FULL);
         return -1;
     }
     i = s_npl++;
@@ -292,19 +302,28 @@ static int rain_soon(const wx_t *w, int64_t now, int *min)
 enum {
     PI_UNIT,
     PI_WIND,
-    PI_LANG,
     PI_MOTION,
     PI_UPDATE
 };
-static const char *const UNIT_NAMES[] = {"CELSIUS", "צלזיוס", "FAHRENHEIT", "פרנהייט"};
+// (the panel takes two languages for each text: both are English)
+#define EN2(s) s, s
+static const char *const UNIT_VALS[] = {EN2("CELSIUS"), EN2("FAHRENHEIT")};
+static const char *const WUNIT_VALS[] = {EN2("KM/H"), EN2("M/S"), EN2("MPH"), EN2("KNOTS")};
+static const char *const MOTION_VALS[] = {EN2("ON"), EN2("OFF")};
 static const pitem_t ITEMS[] = {
-        {PI_PICK, PI_UNIT, 2, 0, {"TEMPERATURE", "טמפרטורה"}, UNIT_NAMES, "weather_unit"},
-        {PI_PICK, PI_WIND, 4, 0, {"WIND", "רוח"}, WUNIT_VALS, "weather_wind"},
-        {PI_PICK, PI_MOTION, 2, 0, {"LIVE SKY", "שמיים חיים"}, MOTION_VALS, "weather_motion"},
-        {PI_PICK, PI_LANG, 2, 0, {"LANGUAGE", "שפה"}, LANG_VALS, "weather_lang"},
-        {PI_ACT, PI_UPDATE, 0, 0, {"UPDATE NOW", "עדכון עכשיו"}, NULL, NULL},
+        {PI_PICK, PI_UNIT, 2, 0, {EN2("TEMPERATURE")}, UNIT_VALS, "weather_unit"},
+        {PI_PICK, PI_WIND, 4, 0, {EN2("WIND")}, WUNIT_VALS, "weather_wind"},
+        {PI_PICK, PI_MOTION, 2, 0, {EN2("LIVE SKY")}, MOTION_VALS, "weather_motion"},
+        {PI_ACT, PI_UPDATE, 0, 0, {EN2("UPDATE NOW")}, NULL, NULL},
 };
 static void bands_reset(void);
+static void update_now(void)  // (the place that shows)
+{
+    if (s_cur < s_npl) {
+        s_force[s_cur] = true;
+        s_fail_t[s_cur] = 0;
+    }
+}
 static void item_set(int id, int v)
 {
     if (id == PI_UNIT) {
@@ -316,12 +335,8 @@ static void item_set(int id, int v)
     if (id == PI_MOTION) {
         s_motion = v == 0;
     }
-    if (id == PI_LANG) {
-        s_he = v == 1;
-    }
-    if (id == PI_UPDATE && s_cur < s_npl) {
-        s_force[s_cur] = true;
-        s_fail_t[s_cur] = 0;
+    if (id == PI_UPDATE) {
+        update_now();
     }
     s_data_ver++;
 }
@@ -329,7 +344,7 @@ static void item_resume(void)
 {
     bands_reset();
 }
-static const pitems_t PANEL = {ITEMS, 5, NULL, NULL, item_set, NULL, item_resume};
+static const pitems_t PANEL = {ITEMS, sizeof ITEMS / sizeof ITEMS[0], NULL, NULL, item_set, NULL, item_resume};
 
 // ---------------------------------------------------------------- the requests (the fetch task)
 static void rq_take(void)
@@ -348,9 +363,10 @@ static void rq_take(void)
         }
         if (!ok) {
             s_fail_t[i] = ms_now();
+            s_err = s_rq.err;
             s_force[i] = false;
             if (i == s_cur && s_sc == SC_PLACE) {
-                toast(TX(T_NOUPD));
+                toast(T_NOUPD);
             }
             s_data_ver++;
             return;
@@ -393,30 +409,21 @@ static void rq_take(void)
                 }
             }
         } else if (!s_npl) {
-#if WX_IL
-            // no place and no answer: Tel Aviv, until the next try
-            int i = place_add(s_he ? PRESETS[0].he : PRESETS[0].en, s_he ? T_ISRAEL[1] : T_ISRAEL[0], PRESETS[0].lat,
-                              PRESETS[0].lon, false);
-            if (i >= 0) {
-                go_place(i, 0);
-            }
-#else
-            // no place and no answer: the add screen (the search and the WORLD list); a later answer adds MY PLACE
+            // no place and no answer: the add screen (the search and the cities); a later answer adds MY PLACE
             if (s_sc == SC_PLACE) {
                 add_open();
             }
-#endif
         }
     } else if (what == RQ_SEARCH) {
         s_searching = false;
         s_nres = ok ? s_rq.ngeo : 0;
         memcpy(s_res, s_rq.geo, sizeof s_res);
-        s_add_tab = 2;
+        s_results = true;
         list_to_top();
         if (!ok) {
-            toast(TX(T_NOUPD));
+            toast(T_NOUPD);
         } else if (!s_nres) {
-            toast(TX(T_NORES));
+            toast(T_NORES);
         }
         s_data_ver++;
     }
@@ -429,7 +436,6 @@ static void rq_next(void)
     int64_t now = unix_now(), ms = ms_now();
     if (s_ip_need && (!s_ip_tried || ms - s_ip_tried > 60000)) {
         s_ip_tried = ms;
-        s_rq.he = s_he;
         if (rq_start(RQ_IP)) {
             s_rq_mine = s_rq.gen;
             s_rq_what = RQ_IP;
@@ -476,7 +482,6 @@ static void enter(int64_t now)
 {
     (void)now;
     tfd_screen();
-    s_he = store_get("weather_lang", 0) == 1;
     s_unit = (int)store_get("weather_unit", 0) & 1;
     s_wunit = (int)store_get("weather_wind", 0) & 3;
     s_motion = store_get("weather_motion", 0) == 0;
@@ -511,13 +516,16 @@ static void enter(int64_t now)
     s_ip_need = here || !s_npl;
     s_touch_ms = s_last_ms = ms_now();
     s_wifi = wifi_state() == WIFI_CONNECTED;
+    if (s_rnd) {
+        rd_enter();
+    }
     sky_init();
     if (s_npl) {
         sky_target(&s_wx[s_cur], &s_pl[s_cur], unix_now());
         s_sky = s_sky_to;
     }
     if (!task_start()) {
-        toast(TX(T_NOUPD));
+        toast(T_NOUPD);
     }
     sysui_panel_items(&PANEL);
     s_data_ver++;
@@ -537,14 +545,14 @@ static void leave(void)
 
 // ---------------------------------------------------------------- the layout of a page (content y; the screen y is
 // the content y minus the scroll)
-#define HERO_H (s_rnd ? H * 360 / 466 : 300)  // (the round frame: the hero fills the circle)
-#define CARD_X (s_rnd ? W * 48 / 466 : 8)
+#define HERO_H 300
+#define CARD_X 8
 #define CARD_W (W - 2 * CARD_X)
 #define HR_H   30                                  // a row of the next hours
 #define EV_H   18                                  // a row of a sunrise or a sunset between the hours
 #define DY_H   44                                  // a row of a day
 #define TILE   (W >= 220 ? (CARD_W - 8) / 2 : 76)  // (a wider page: two wider tiles)
-#define HDR_H  (s_rnd ? H * 96 / 466 : 50)         // the small head when the page scrolled down
+#define HDR_H  50                                  // the small head when the page scrolled down
 typedef struct {
     int rain_y, rain_h, hours_y, hours_h, days_y, days_h, tiles_y, tiles_h, foot_y, total;
 } lay_t;
@@ -584,25 +592,18 @@ static float page_max_scroll(void)
 }
 
 // ---------------------------------------------------------------- the lists: the rows
-#define LIST_Y (s_rnd ? H * 104 / 466 : 56)
-#define LI     (s_rnd ? W * 50 / 466 : 0)  // the inset of the rows of a list (the round frame: inside the circle)
-#define PL_H   72                          // a row of the places
-#define AD_H   54                          // a row of the add screen
+#define LIST_Y 56
+#define PL_H   72  // a row of the places
+#define AD_H   54  // a row of the add screen
 static int list_rows(void)
 {
     if (s_sc == SC_PLACES) {
         return s_npl;
     }
-    if (s_add_tab == 2) {
+    if (s_results) {
         return s_nres;
     }
-    int n = 1;  // (the first row: the search)
-    for (int i = 0; i < NPRESET; i++) {
-        if (PRESETS[i].il == (s_add_tab == 0)) {
-            n++;
-        }
-    }
-    return n;
+    return 1 + NPRESET;  // (the first row: the search)
 }
 static int list_row_h(void)
 {
@@ -610,13 +611,10 @@ static int list_row_h(void)
 }
 static int list_top(void)
 {
-    return s_sc == SC_ADD && WX_IL ? LIST_Y + 50 : LIST_Y;  // (the add screen: under its tabs)
+    return LIST_Y;
 }
 static int list_bottom(void)
 {
-    if (s_rnd) {
-        return s_sc == SC_PLACES ? H - H * 112 / 466 : H - H * 40 / 466;
-    }
     return s_sc == SC_PLACES ? H - 70 : H;
 }
 static float list_max(void)
@@ -624,26 +622,11 @@ static float list_max(void)
     float m = (float)(list_rows() * list_row_h() + 40 - (list_bottom() - list_top()));
     return m > 0 ? m : 0;
 }
-// the preset of a row of the add screen (row 0 is the search)
-static int add_preset(int r)
-{
-    int n = 1;
-    for (int i = 0; i < NPRESET; i++) {
-        if (PRESETS[i].il != (s_add_tab == 0)) {
-            continue;
-        }
-        if (n++ == r) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-// the add screen: the search row and the list of the first tab
+// the add screen: the search row and the cities
 static void add_open(void)
 {
     s_sc = SC_ADD;
-    s_add_tab = WX_IL ? 0 : 1;
+    s_results = false;
     list_to_top();
 }
 
@@ -656,7 +639,7 @@ static void search_open(void)
     if (!s_rnd) {
         gfx_set_orient(imu_upright(true, ORIENT_LAND_A, 0.5f));
     }
-    kbd_open(TX(T_TYPE), s_kbuf, 40, false);
+    kbd_open(T_TYPE, s_kbuf, 40, false);
     kbd_set_ok_question(NULL);
 }
 static void search_done(bool ok)
@@ -674,64 +657,35 @@ static void search_done(bool ok)
         s_rq_cancel = true;
     }
     snprintf(s_rq.query, sizeof s_rq.query, "%s", s_kbuf);
-    s_rq.he = s_he;
     s_searching = true;
     s_nres = 0;
-    s_add_tab = 2;
+    s_results = true;
 }
 
 // ---------------------------------------------------------------- input
 static bool back_hit(int x, int y)
 {
-    if (s_rnd) {  // (the back key at the top of the circle)
-        return y < LIST_Y - 30 && x > W / 2 - 70 && x < W / 2 + 70;
-    }
-    return y < LIST_Y - 4 && (s_he ? x > W - 52 : x < 52);
+    return y < LIST_Y - 4 && x < 52;
 }
-static void list_tap(int x, int y)
+static void list_back(void)
 {
-    if (back_hit(x, y)) {
-        sfx_play(SFX_BACK);
-        if (!WX_IL && s_sc == SC_ADD && s_add_tab == 2) {
-            s_add_tab = 1;  // (the search results: back to the WORLD list, the screen with no tabs)
-        } else if (s_sc == SC_ADD) {
-            s_sc = s_npl ? SC_PLACES : SC_PLACE;
-        } else {
-            s_sc = SC_PLACE;
-        }
-        list_to_top();
-        return;
+    if (s_sc == SC_ADD && s_results) {
+        s_results = false;
+    } else if (s_sc == SC_ADD) {
+        s_sc = s_npl ? SC_PLACES : SC_PLACE;
+    } else {
+        s_sc = SC_PLACE;
     }
-    const bool add_y = s_rnd ? y >= list_bottom() && y < H - H * 40 / 466 : y >= H - 62 && y < H - 6;
-    if (s_sc == SC_PLACES && add_y) {  // + ADD A PLACE
-        sfx_play(SFX_CLICK);
-        add_open();
-        return;
-    }
-    if (WX_IL && s_sc == SC_ADD && y >= LIST_Y + 4 && y < LIST_Y + 44) {  // the tabs
-        int tab = (x < W / 2) != (s_he != 0) ? 0 : 1;
-        if (tab != s_add_tab) {
-            s_add_tab = tab;
-            list_to_top();
-            sfx_play(SFX_CLICK);
-        }
-        return;
-    }
-    int top = list_top();
-    if (y < top || y >= list_bottom()) {
-        return;
-    }
-    int r = (int)((y - top + s_lscroll) / list_row_h());
-    if (r < 0 || r >= list_rows()) {
-        return;
-    }
-    sfx_play(SFX_CLICK);
+    list_to_top();
+}
+static void list_pick(int r)  // (a row of the open list)
+{
     if (s_sc == SC_PLACES) {
         go_place(r, 0);
         s_sc = SC_PLACE;
         return;
     }
-    if (s_add_tab == 2) {
+    if (s_results) {
         int i = place_add(s_res[r].name, s_res[r].sub, s_res[r].lat, s_res[r].lon, false);
         if (i >= 0) {
             go_place(i, 0);
@@ -743,20 +697,35 @@ static void list_tap(int x, int y)
         search_open();
         return;
     }
-    int p = add_preset(r);
-    if (p < 0) {
-        return;
-    }
-#if WX_IL
-    const char *sub = PRESETS[p].il ? TX(T_ISRAEL) : "";
-#else
-    const char *sub = "";
-#endif
-    int i = place_add(s_he ? PRESETS[p].he : PRESETS[p].en, sub, PRESETS[p].lat, PRESETS[p].lon, false);
+    const preset_t *p = &PRESETS[r - 1];
+    int i = place_add(p->name, "", p->lat, p->lon, false);
     if (i >= 0) {
         go_place(i, 0);
         s_sc = SC_PLACE;
     }
+}
+static void list_tap(int x, int y)
+{
+    if (back_hit(x, y)) {
+        sfx_play(SFX_BACK);
+        list_back();
+        return;
+    }
+    if (s_sc == SC_PLACES && y >= H - 62 && y < H - 6) {  // + ADD A PLACE
+        sfx_play(SFX_CLICK);
+        add_open();
+        return;
+    }
+    int top = list_top();
+    if (y < top || y >= list_bottom()) {
+        return;
+    }
+    int r = (int)((y - top + s_lscroll) / list_row_h());
+    if (r < 0 || r >= list_rows()) {
+        return;
+    }
+    sfx_play(SFX_CLICK);
+    list_pick(r);
 }
 
 static void input_list(const input_event_t *ev)
@@ -815,10 +784,7 @@ static bool list_btn_hit(int x, int y)
     if (s_land) {
         return x < 48 && y < 48;
     }
-    if (s_rnd) {  // (the key of the places in the top of the circle, at the start side)
-        return y < H * 80 / 466 && (s_he ? x > W / 2 && x < W / 2 + 100 : x < W / 2 && x > W / 2 - 100);
-    }
-    return y < 54 && (s_he ? x > W - 50 : x < 50);
+    return y < 54 && x < 50;
 }
 
 static void input_page(const input_event_t *ev)
@@ -869,11 +835,8 @@ static void input_page(const input_event_t *ev)
             ks_up(&s_pks, ev->t_ms);
         }
         if (s_drag && s_hdrag) {
-            // a swipe: the next place (to the left) or the one before; in Hebrew the order turns
+            // a swipe: the next place (to the left) or the one before
             int dir = s_xoff < -50 ? 1 : s_xoff > 50 ? -1 : 0;
-            if (s_he) {
-                dir = -dir;
-            }
             int ni = s_cur + dir;
             if (dir && ni >= 0 && ni < s_npl) {
                 go_place(ni, s_xoff < 0 ? 1 : -1);
@@ -888,10 +851,7 @@ static void input_page(const input_event_t *ev)
                 s_eat_tap = true;
             }
         } else if (s_drag && s_pull) {
-            if (s_cur < s_npl) {
-                s_force[s_cur] = true;
-                s_fail_t[s_cur] = 0;
-            }
+            update_now();
             sfx_tone(500, 800, 50, W_SINE, 20);
         }
         s_drag = false;
@@ -918,6 +878,14 @@ static void input(const input_event_t *ev)
             search_done(true);
         } else if (r == KBD_CANCEL) {
             search_done(false);
+        }
+        return;
+    }
+    if (s_rnd) {
+        if (s_sc == SC_PLACE) {
+            rd_input(ev);
+        } else {
+            rd_list_input(ev);
         }
         return;
     }
@@ -1011,8 +979,12 @@ static void update(int64_t now)
         s_flash = 0;
         s_bolt_t = -1;
     }
+    bool still = true;
+    if (s_rnd) {
+        still = !rd_update(t, dt);
+    }
     // the page: the momentum scroll (the rubber band at the top is the pull to update), the slide of a new page
-    if (s_sc == SC_PLACE && !s_land) {
+    if (!s_rnd && s_sc == SC_PLACE && !s_land) {
         ks_set_max(&s_pks,
                    fmaxf(page_max_scroll(), 1.0f));  // (1 px at least: a short page can still be pulled to update)
         ks_update(&s_pks, t);
@@ -1025,7 +997,7 @@ static void update(int64_t now)
             s_xoff = 0;
         }
     }
-    if (s_sc == SC_PLACES || s_sc == SC_ADD) {
+    if (!s_rnd && (s_sc == SC_PLACES || s_sc == SC_ADD)) {
         ks_set_view(&s_lks, (float)(list_bottom() - list_top()));
         ks_set_max(&s_lks, list_max());
         ks_update(&s_lks, t);
@@ -1038,7 +1010,9 @@ static void update(int64_t now)
         }
     }
     // the battery: the live sky draws at about 25 frames a second; with no motion only a change draws
-    bool still = (!s_drag && !ks_moving(&s_pks) && s_xoff == 0) || s_sc != SC_PLACE;
+    if (!s_rnd) {
+        still = (!s_drag && !ks_moving(&s_pks) && s_xoff == 0) || s_sc != SC_PLACE;
+    }
     if (still && t - s_touch_ms > 3000) {
         bool dark = !strcmp(app_screen_state(), "off");
         vTaskDelay(pdMS_TO_TICKS(dark ? 250 : s_motion ? 30 : 120));
@@ -1046,6 +1020,7 @@ static void update(int64_t now)
 }
 
 #include "wx_draw.inc"
+#include "wx_round.inc"
 
 static bool awake(void)
 {
@@ -1055,7 +1030,7 @@ static bool awake(void)
 const app_t app_weather = {
         .name = "WEATHER",
         .landscape = false,
-        .round = APP_ROUND_HI,  // (the round boards: the page in the circle, s_rnd)
+        .round = APP_ROUND_HI,  // (the round boards: wx_round.inc)
         .enter = enter,
         .leave = leave,
         .input = input,

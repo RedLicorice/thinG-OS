@@ -24,7 +24,7 @@ The steps of a script (the points are in the view of the app, as smoke.py gives 
   ["key", "PWR" | "BOOT", ms]   a push of a key
   ["tilt", tx, ty]              the tilt of the board (-1..1), as the sliders of the window
 The keys of a screen: "name", "steps", "lang" ("en" or "he": SETUP > APP LANGUAGE), "nvs" (more NVS keys of the
-namespace arcade, u32 values), "frame" (the board of simulator/build.py --frame: "lcd349", the default; "cores3", the 320
+namespace arcade, u32 values), "weather" (true: WEATHER has places with a forecast, weather_data.py), "frame" (the board of simulator/build.py --frame: "lcd349", the default; "cores3", the 320
 x 240 frame; "watcher" and "am175", the round boards; "tab5", the tablet UI). The points of a script are points of the
 view (as the user sees the panel): a round board has a square view (the Watcher 412 x 412, the AMOLED-1.75C 466 x 466),
 the Tab5 a view of 720 x 1280 (1280 x 720 in landscape).
@@ -50,6 +50,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "simulator"))
 import build as B          # noqa: E402
 import tfnsim as T         # noqa: E402
+import weather_data        # noqa: E402
 
 OUT = HERE / "out"
 SEED = 20261103
@@ -160,6 +161,8 @@ def make_data(name, screen):
     os.environ["FILES_HOST"] = FILES_HOST
     if screen:
         preset_nvs(data, screen)
+        if screen.get("weather"):
+            weather_data.write(data / "data" / "weather", T.FIXED_EPOCH)
     return data
 
 

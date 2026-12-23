@@ -123,8 +123,8 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
   place of the internet address of the board (MY PLACE): one request at each open of the app.
 - **Source:** [ipwhois.io](https://ipwhois.io); the app does not keep the data in this repo.
 - **Terms:** the free endpoint allows commercial use, with no key, at 1000 requests a day for each client IP address
-  and with no SLA (https://ipwhois.io/documentation). When the request fails, the app uses Tel Aviv, and the user can
-  choose a city (ADD A PLACE: the lists or SEARCH).
+  and with no SLA (https://ipwhois.io/documentation). When the request fails, the user
+  chooses a city (ADD A PLACE: the list or SEARCH).
 
 ## minimp3 (the MP3 decoder)
 

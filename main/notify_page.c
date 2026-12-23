@@ -2,7 +2,7 @@
 // (libs/kscroll); each switch is a pill that a tap moves to its next value (36 px high: 4.6 mm or more on each board).
 #include "notify_page.h"
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include <stdio.h>
 #include <string.h>
 #include "alarm.h"

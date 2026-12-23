@@ -4,7 +4,7 @@
 // For the system pages of a round panel: the settings of a watch face (watchface.c), SETUP > UPDATES (updater_page.c).
 // Include it after theme_text.h.
 #include "clockcore/cclist.h"
-#include "theme_text.h"
+#include "tfn/theme_text.h"
 
 static inline void round_row(const ccl_t *l, int i, const char *name, const char *val, uint16_t sw)
 {

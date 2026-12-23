@@ -23,12 +23,12 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "notify.h"
-#include "page_slide.h"
+#include "tfn/page_slide.h"
 #include "standby.h"
 #include "standby_priv.h"
 #include "sysui.h"
 #include "tfn_util.h"
-#include "theme_text.h"
+#include "tfn/theme_text.h"
 #include "roundrow.h"
 
 static const char *TAG = "watchface";

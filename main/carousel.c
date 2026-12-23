@@ -10,7 +10,7 @@
 #include "kfont.h"
 #include "uikit.h"
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 
 // the glide after a swipe: the speed of the finger at the release (items/s) goes on and slows down
 #define CAR_GLIDE_MIN   2.5f   // a slower release: no glide (the row stops at the nearest item)

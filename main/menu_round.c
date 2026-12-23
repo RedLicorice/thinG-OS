@@ -23,7 +23,7 @@
 #include "alarm.h"
 #include "tz.h"
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "haptic.h"
 #include "carousel.h"
 // the path of the parents fits in the circle at R_UP_BASE

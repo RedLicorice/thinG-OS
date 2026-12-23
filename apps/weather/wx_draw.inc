@@ -164,38 +164,19 @@ static void stext_c(const kfont_t *f, int cx, int base, const char *s, uint16_t 
     tfd_text_c(f, cx + 1, base + 1, s, tfd_rgb(10, 16, 30), w);
     tfd_text_c(f, cx, base, s, c, w);
 }
-// the start of a row (the left end in English, the right end in Hebrew) and its end
-static int sx(int x)
-{
-    return s_he ? W - x : x;
-}
 static void text_at(const kfont_t *f, int x0, int x1, int base, const char *s, uint16_t c)
 {
-    // (x0 .. x1 in the frame of the English layout; in Hebrew the line turns)
-    if (s_he) {
-        tfd_text_s(f, W - x1, W - x0, base, s, c, true);
-    } else {
-        tfd_text_s(f, x0, x1, base, s, c, false);
-    }
+    tfd_text_l(f, x0, base, s, c, x1 - x0);
 }
-// a number (an mfont: Inter) at the end side: right-aligned at x in English, left-aligned at W - x in Hebrew
+// a number (an mfont: Inter) right-aligned at x
 static void num_end(const mfont_t *f, int x, int base, const char *s, uint16_t c)
 {
     int w = mf_width(f, s, 0);
-    if (s_he) {
-        mf_text(f, W - x, base, s, c, 255, 0);
-    } else {
-        mf_text(f, x - w, base, s, c, 255, 0);
-    }
+    mf_text(f, x - w, base, s, c, 255, 0);
 }
 static void num_at(const mfont_t *f, int x, int base, const char *s, uint16_t c)
 {
-    int w = mf_width(f, s, 0);
-    if (s_he) {
-        mf_text(f, W - x - w, base, s, c, 255, 0);
-    } else {
-        mf_text(f, x, base, s, c, 255, 0);
-    }
+    mf_text(f, x, base, s, c, 255, 0);
 }
 static void card(int y, int h, uint16_t page)
 {
@@ -207,7 +188,7 @@ static void card(int y, int h, uint16_t page)
 static void card_head(int y, const char *label, int ic)
 {
     // a small mark and the label
-    int mx = sx(CARD_X + 16);
+    int mx = CARD_X + 16;
     if (ic == 0) {
         tfd_ring((float)mx, (float)y + 17, 5, 1.6f, C_DIM, 256);
         tfd_line(mx, y + 17, mx, y + 14, 1.4f, C_DIM, 256);
@@ -262,12 +243,12 @@ static int no_wifi(int cx, int y, int w)
     tfd_disc((float)cx, sy, 3.4f, C_TEXT, 256);
     tfd_line((float)cx - 18, sy - 28, (float)cx + 14, sy + 2, 3.6f, tfd_rgb(10, 16, 30), 200);
     tfd_line((float)cx - 17, sy - 30, (float)cx + 15, sy, 3.0f, tfd_rgb(255, 128, 104), 256);
-    stext_c(&WK_PLACE, cx, y + 64, TX(T_NOWIFI), C_TEXT, w);
+    stext_c(&WK_PLACE, cx, y + 64, T_NOWIFI, C_TEXT, w);
     if (w < 150) {
         return y + 70;
     }
-    stext_c(&WK_LABEL, cx, y + 84, TX(T_WIFI1), C_TEXT, w);
-    stext_c(&WK_LABEL, cx, y + 101, TX(T_WIFI2), C_TEXT, w);
+    stext_c(&WK_LABEL, cx, y + 84, T_WIFI1, C_TEXT, w);
+    stext_c(&WK_LABEL, cx, y + 101, T_WIFI2, C_TEXT, w);
     return y + 106;
 }
 
@@ -301,7 +282,7 @@ static void draw_hours(const wx_t *w, int64_t now, int y)
     int ev;
     int n = hours_rows(w, now, &ev);
     card(y, 34 + n * HR_H + ev * EV_H + 6, s_page_c);
-    card_head(y, TX(T_HOURS), 0);
+    card_head(y, T_HOURS, 0);
     if (!n) {
         return;
     }
@@ -323,7 +304,7 @@ static void draw_hours(const wx_t *w, int64_t now, int y)
                 int hh, mm;
                 hm_of(et, w->off, &hh, &mm);
                 char b[48];
-                snprintf(b, sizeof b, "%s  %02d:%02d", e ? TX(T_SET) : TX(T_RISE), hh, mm);
+                snprintf(b, sizeof b, "%s  %02d:%02d", e ? T_SET : T_RISE, hh, mm);
                 tfd_rect(CARD_X + 12, ry + EV_H / 2, CARD_W - 24, 1, C_GOLD, 90);
                 int tw = ui_text_w(&WK_LABEL, b);
                 tfd_rect(W / 2 - tw / 2 - 6, ry + 2, tw + 12, EV_H - 4, s_page_c, 256);
@@ -339,17 +320,17 @@ static void draw_hours(const wx_t *w, int64_t now, int y)
         char b[16];
         uint16_t tc = C_TEXT;
         if (k == 0) {
-            text_at(&WK_TEXT, CARD_X + 8, CARD_X + 46, ry + 20, TX(T_NOW), tc);
+            text_at(&WK_TEXT, CARD_X + 8, CARD_X + 46, ry + 20, T_NOW, tc);
         } else {
             snprintf(b, sizeof b, "%02d:00", hh);
             num_at(&WF_SMALL, CARD_X + 8, ry + 20, b, C_DIM);
         }
         const int hdx = W >= 300 ? 22 : 0;  // (the wide page of the Tab5: the icon clear of the hour)
-        wicon(icon_of(w->hcode[i], w->hday[i]), 26, sx(CARD_X + 64 + hdx), ry + 15);
+        wicon(icon_of(w->hcode[i], w->hday[i]), 26, CARD_X + 64 + hdx, ry + 15);
         float pop = w->hpop[i];
         if (!isnan(pop) && pop >= 20) {
             snprintf(b, sizeof b, "%d", (int)pop);
-            int bx = sx(CARD_X + 82 + hdx);
+            int bx = CARD_X + 82 + hdx;
             tfd_disc((float)bx, (float)ry + 17, 2.6f, C_RAIN, 256);
             tfd_line(bx, ry + 11, bx - 2, ry + 16, 1.6f, C_RAIN, 256);
             tfd_line(bx, ry + 11, bx + 2, ry + 16, 1.6f, C_RAIN, 256);
@@ -358,7 +339,7 @@ static void draw_hours(const wx_t *w, int64_t now, int y)
         t_str(b, sizeof b, w->ht[i]);
         num_end(&WF_NUM, CARD_X + CARD_W - 14, ry + 22, b, C_TEXT);
         // the strip of the temperature at the end of the row
-        tfd_rect(sx(CARD_X + CARD_W - 9) - (s_he ? 3 : 0), ry + 2, 3, HR_H - 1, temp_col(w->ht[i]), 230);
+        tfd_rect(CARD_X + CARD_W - 9 - (0), ry + 2, 3, HR_H - 1, temp_col(w->ht[i]), 230);
         ry += HR_H;
     }
 }
@@ -367,7 +348,7 @@ static void draw_hours(const wx_t *w, int64_t now, int y)
 static void draw_days(const wx_t *w, int64_t now, int y)
 {
     card(y, 34 + w->nd * DY_H + 6, s_page_c);
-    card_head(y, TX(T_DAYS), 1);
+    card_head(y, T_DAYS, 1);
     float lo = 1e9f, hi = -1e9f;
     for (int d = 0; d < w->nd; d++) {
         if (!isnan(w->dmin[d]) && w->dmin[d] < lo) {
@@ -389,7 +370,7 @@ static void draw_days(const wx_t *w, int64_t now, int y)
         if (ry + DY_H < tfd_cy0 - 40) {
             continue;
         }
-        const char *dn = d == 0 ? TX(T_TODAY) : TX(DAYS[wday_of(w->dt[d] + 43200, 0)]);
+        const char *dn = d == 0 ? T_TODAY : DAYS[wday_of(w->dt[d] + 43200, 0)];
         text_at(tfd_pick(&WK_TEXT, &WK_TINY, dn, 36), CARD_X + 6, CARD_X + 42, ry + 20, dn, C_TEXT);
         float pop = w->dpop[d];
         char b[16];
@@ -397,7 +378,7 @@ static void draw_days(const wx_t *w, int64_t now, int y)
             snprintf(b, sizeof b, "%d%%", (int)pop);
             num_at(&WF_TINY, CARD_X + 6, ry + 37, b, C_RAIN);
         }
-        wicon(w->dcode[d] ? icon_of(w->dcode[d], true) : IC_SUN, 26, sx(CARD_X + 54), ry + 22);
+        wicon(w->dcode[d] ? icon_of(w->dcode[d], true) : IC_SUN, 26, CARD_X + 54, ry + 22);
         // the range of the day on the range of the ten days, in the colours of the temperatures
         int bx0 = CARD_X + 95, bx1 = CARD_X + CARD_W - 31, by = ry + 21;
         int a = bx0 + (int)((w->dmin[d] - lo) / (hi - lo) * (bx1 - bx0)),
@@ -405,19 +386,16 @@ static void draw_days(const wx_t *w, int64_t now, int y)
         if (z < a + 6) {
             z = a + 6;
         }
-        int ra = s_he ? W - z : a, rz = s_he ? W - a : z;
-        tfd_rrect(s_he ? W - bx1 : bx0, by - 2, bx1 - bx0, 4, 2, tfd_rgb(255, 255, 255), 30);
+        int ra = a, rz = z;
+        tfd_rrect(bx0, by - 2, bx1 - bx0, 4, 2, tfd_rgb(255, 255, 255), 30);
         for (int x = ra; x < rz; x++) {
-            float tt = w->dmin[d] + (w->dmax[d] - w->dmin[d]) * (float)(s_he ? rz - x : x - ra) / (float)(rz - ra);
+            float tt = w->dmin[d] + (w->dmax[d] - w->dmin[d]) * (float)(x - ra) / (float)(rz - ra);
             tfd_rect(x, by - 2, 1, 4, temp_col(tt), 256);
         }
-        tfd_disc((float)ra + 1.5f, (float)by, 2, temp_col(s_he ? w->dmax[d] : w->dmin[d]), 256);
-        tfd_disc((float)rz - 1.5f, (float)by, 2, temp_col(s_he ? w->dmin[d] : w->dmax[d]), 256);
+        tfd_disc((float)ra + 1.5f, (float)by, 2, temp_col(w->dmin[d]), 256);
+        tfd_disc((float)rz - 1.5f, (float)by, 2, temp_col(w->dmax[d]), 256);
         if (d == 0 && !isnan(w->t)) {
             int nx = bx0 + (int)((w->t - lo) / (hi - lo) * (bx1 - bx0));
-            if (s_he) {
-                nx = W - nx;
-            }
             tfd_disc((float)nx, (float)by, 4.5f, s_page_c, 256);
             tfd_disc((float)nx, (float)by, 3, tfd_rgb(255, 255, 255), 256);
         }
@@ -435,16 +413,16 @@ static void draw_days(const wx_t *w, int64_t now, int y)
 static void draw_rain(const wx_t *w, int64_t now, int y)
 {
     card(y, 124, s_page_c);
-    card_head(y, TX(T_RAIN), 2);
+    card_head(y, T_RAIN, 2);
     int m;
     int rs = rain_soon(w, now, &m);
     char b[64];
     if (rs == 1) {
-        snprintf(b, sizeof b, TX(T_RAININ), m);
+        snprintf(b, sizeof b, T_RAININ, m);
     } else if (rs == 2) {
-        snprintf(b, sizeof b, TX(T_RAINSTOP), m);
+        snprintf(b, sizeof b, T_RAINSTOP, m);
     } else {
-        snprintf(b, sizeof b, "%s", TX(rs == 3 ? T_RAINLONG : T_NORAIN));
+        snprintf(b, sizeof b, "%s", rs == 3 ? T_RAINLONG : T_NORAIN);
     }
     tfd_text_c(&WK_TEXT, W / 2, y + 54, b, C_TEXT, CARD_W - 16);
     // the bars of the quarters of an hour (4 hours)
@@ -458,7 +436,7 @@ static void draw_rain(const wx_t *w, int64_t now, int y)
     for (int i = 0; i < w->nm; i++) {
         float v = isnan(w->mpr[i]) ? 0 : w->mpr[i];
         int h = (int)(v / mx * 36);
-        int x = s_he ? W - bx0 - (i + 1) * bw : bx0 + i * bw;
+        int x = bx0 + i * bw;
         tfd_rrect(x + 1, base - 36, bw - 2, 36, 2, tfd_rgb(255, 255, 255), 14);
         if (h > 0) {
             tfd_rrect(x + 1, base - h, bw - 2, h, 2, C_RAIN, 230);
@@ -472,9 +450,6 @@ static void draw_rain(const wx_t *w, int64_t now, int y)
         hm_of(w->m0 + (int64_t)k * 3600, w->off, &hh, &mmn);
         snprintf(b, sizeof b, "%02d:%02d", hh, mmn);
         int x = bx0 + k * 4 * bw;
-        if (s_he) {
-            x = W - x;
-        }
         int tw = mf_width(&WF_TINY, b, 0);
         int xx = x - tw / 2;
         if (xx < CARD_X + 6) {
@@ -493,17 +468,13 @@ static void tile_box(int x, int y, const char *label)
     int r, g, b;
     tfd_unrgb(s_page_c, &r, &g, &b);
     tfd_rrect(x, y, TILE, TILE, 12, tfd_rgb(r + 18, g + 20, b + 26), 256);
-    if (s_he) {
-        tfd_text_r(&WK_LABEL, x + TILE - 7, y + 16, label, C_DIM, TILE - 10);
-    } else {
-        tfd_text_l(&WK_LABEL, x + 7, y + 16, label, C_DIM, TILE - 10);
-    }
+    tfd_text_l(&WK_LABEL, x + 7, y + 16, label, C_DIM, TILE - 10);
 }
 // the wind: a compass, the speed, the unit
 static void tile_wind(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_WIND));
+    tile_box(x, yy, T_WIND);
     float cx = x + TILE / 2.0f, cy = yy + 42, r = 18;
     tfd_ring(cx, cy, r, 1.6f, C_FAINT, 256);
     for (int k = 0; k < 8; k++) {
@@ -523,31 +494,30 @@ static void tile_wind(const wx_t *w, int x, int yy)
     tfd_disc(cx, cy, 10, tfd_rgb(30, 40, 58), 230);
     snprintf(b, sizeof b, "%d", isnan(w->wind) ? 0 : (int)(w_disp(w->wind) + 0.5f));
     mf_text_c(&WF_SMALL, (int)cx, (int)cy + 5, b, C_TEXT, 255, 0);
-    tfd_text_c(&WK_LABEL, (int)cx, yy + TILE - 4, TX(WUNIT_SHORT[s_wunit & 3]), C_DIM, TILE - 6);
+    tfd_text_c(&WK_LABEL, (int)cx, yy + TILE - 4, WUNIT_SHORT[s_wunit & 3], C_DIM, TILE - 6);
 }
 
 // the UV index: the value, its level, a bar of colours with a mark
 static void tile_uv(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_UV));
+    tile_box(x, yy, T_UV);
     float uv = isnan(w->uv) ? 0 : w->uv;
     snprintf(b, sizeof b, "%d", (int)(uv + 0.5f));
-    num_at(&WF_MID, s_he ? W - x - TILE + 9 : x + 9, yy + 50, b, C_TEXT);
+    num_at(&WF_MID, x + 9, yy + 50, b, C_TEXT);
     int lv = uv < 3 ? 0 : uv < 6 ? 1 : uv < 8 ? 2 : uv < 11 ? 3 : 4;
-    tfd_text_s(tfd_pick(&WK_LABEL, &WK_TINY, TX(UVL[lv]), TILE - 10), x + 6, x + TILE - 4, yy + 61, TX(UVL[lv]), C_DIM,
-               s_he);
+    text_at(tfd_pick(&WK_LABEL, &WK_TINY, UVL[lv], TILE - 10), x + 6, x + TILE - 4, yy + 61, UVL[lv], C_DIM);
     for (int k = 0; k < TILE - 16; k++) {
         float f = (float)k / (TILE - 16);
         int r = (int)(f < 0.5f ? 90 + f * 2 * 160 : 250), g = (int)(f < 0.5f ? 210 : 210 - (f - 0.5f) * 2 * 160),
             bb = 80 + (int)(f * 60);
-        tfd_rect(s_he ? x + TILE - 8 - k : x + 8 + k, yy + 67, 1, 4, tfd_rgb(r, g, bb), 256);
+        tfd_rect(x + 8 + k, yy + 67, 1, 4, tfd_rgb(r, g, bb), 256);
     }
     float f = uv / 11;
     if (f > 1) {
         f = 1;
     }
-    int mx = s_he ? x + TILE - 8 - (int)(f * (TILE - 16)) : x + 8 + (int)(f * (TILE - 16));
+    int mx = x + 8 + (int)(f * (TILE - 16));
     tfd_disc((float)mx, (float)yy + 69, 3.5f, tfd_rgb(255, 255, 255), 256);
 }
 
@@ -555,7 +525,7 @@ static void tile_uv(const wx_t *w, int x, int yy)
 static void tile_sun(const wx_t *w, int64_t now, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_SUN));
+    tile_box(x, yy, T_SUN);
     int d = 0;
     int64_t day0 = now - ((now + w->off) % 86400 + 86400) % 86400;
     for (int k = 0; k < w->nd; k++) {
@@ -571,9 +541,6 @@ static void tile_sun(const wx_t *w, int64_t now, int x, int yy)
         float f = (float)(now - r0) / (float)(r1 - r0);
         float ff = f < 0 ? 0 : f > 1 ? 1 : f;
         float a = 3.14159f + ff * 3.14159f;
-        if (s_he) {
-            a = 6.2832f - ff * 3.14159f;
-        }
         float px = cx + cosf(a) * rr, py = cy + sinf(a) * rr;
         if (f > 0 && f < 1) {
             tfd_glow(px, py, 9, C_GOLD, 120);
@@ -583,10 +550,10 @@ static void tile_sun(const wx_t *w, int64_t now, int x, int yy)
         }
     }
     int hh, mm;
-    hm_of(s_he ? r1 : r0, w->off, &hh, &mm);
+    hm_of(r0, w->off, &hh, &mm);
     snprintf(b, sizeof b, "%02d:%02d", hh, mm);
     mf_text(&WF_TINY, x + 6, yy + TILE - 6, b, C_DIM, 255, 0);
-    hm_of(s_he ? r0 : r1, w->off, &hh, &mm);
+    hm_of(r1, w->off, &hh, &mm);
     snprintf(b, sizeof b, "%02d:%02d", hh, mm);
     mf_text(&WF_TINY, x + TILE - 6 - mf_width(&WF_TINY, b, 0), yy + TILE - 6, b, C_DIM, 255, 0);
 }
@@ -594,26 +561,11 @@ static void tile_sun(const wx_t *w, int64_t now, int x, int yy)
 // the moon: its phase and its name
 static void tile_moon(int64_t now, int x, int yy)
 {
-    tile_box(x, yy, TX(T_MOON));
+    tile_box(x, yy, T_MOON);
     float age = moon_age(now);
     float cx = x + TILE / 2.0f, cy = yy + 40, mr = 14;
-    float ph = age * 6.2832f, lx = sinf(ph), lz = -cosf(ph);
-    for (int py = (int)(cy - mr - 1); py <= (int)(cy + mr + 1); py++) {
-        for (int px = (int)(cx - mr - 1); px <= (int)(cx + mr + 1); px++) {
-            float dx = (px + 0.5f - cx) / mr, dy = (py + 0.5f - cy) / mr, q = dx * dx + dy * dy;
-            if (q >= 1.08f) {
-                continue;
-            }
-            float nz = q < 1 ? sqrtf(1 - q) : 0;
-            float lit = dx * lx + nz * lz;
-            int edge = q > 1 ? (int)((1.08f - q) / 0.08f * 256) : 256;
-            uint16_t c = lit > 0.06f    ? tfd_rgb(240, 236, 214)
-                         : lit > -0.06f ? tfd_rgb(150, 150, 142)
-                                        : tfd_rgb(46, 52, 70);
-            tfd_px(px, py, c, edge);
-        }
-    }
-    const char *nm = TX(MOONS[moon_phase8(age)]);
+    moon_disc(cx, cy, mr, age, 1);
+    const char *nm = MOONS[moon_phase8(age)];
     char l1[32], l2[32];
     snprintf(l1, sizeof l1, "%s", nm);
     l2[0] = 0;
@@ -632,20 +584,20 @@ static void tile_moon(int64_t now, int x, int yy)
 static void tile_humid(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_HUMID));
+    tile_box(x, yy, T_HUMID);
     snprintf(b, sizeof b, "%d%%", isnan(w->hum) ? 0 : (int)(w->hum + 0.5f));
-    num_at(&WF_MID, s_he ? W - x - TILE + 9 : x + 9, yy + 50, b, C_TEXT);
+    num_at(&WF_MID, x + 9, yy + 50, b, C_TEXT);
     char d[24];
     t_str_u(d, sizeof d, w->dew);
-    snprintf(b, sizeof b, "%s %s", TX(T_DEW), d);
-    tfd_text_s(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, b, C_DIM, s_he);
+    snprintf(b, sizeof b, "%s %s", T_DEW, d);
+    text_at(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, b, C_DIM);
 }
 
 // the pressure: a gauge from 980 to 1040 hPa
 static void tile_press(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_PRESS));
+    tile_box(x, yy, T_PRESS);
     float p = isnan(w->press) ? 1013 : w->press;
     float cx = x + TILE / 2.0f, cy = yy + 52, r = 22;
     tfd_arc(cx, cy, r, 3, 3.6652f, 5.7596f, C_FAINT, 200);
@@ -662,32 +614,32 @@ static void tile_press(const wx_t *w, int x, int yy)
 static void tile_vis(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_VIS));
+    tile_box(x, yy, T_VIS);
     float v = isnan(w->vis) ? 0 : w->vis / 1000;
     if (v >= 10) {
         snprintf(b, sizeof b, "%d", (int)(v + 0.5f));
     } else {
         snprintf(b, sizeof b, "%d.%d", (int)v, (int)(v * 10) % 10);
     }
-    num_at(&WF_MID, s_he ? W - x - TILE + 9 : x + 9, yy + 50, b, C_TEXT);
-    tfd_text_s(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, TX(T_KM), C_DIM, s_he);
+    num_at(&WF_MID, x + 9, yy + 50, b, C_TEXT);
+    text_at(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, T_KM, C_DIM);
 }
 
 // the air (US AQI)
 static void tile_air(const wx_t *w, int x, int yy)
 {
     char b[48];
-    tile_box(x, yy, TX(T_AIR));
+    tile_box(x, yy, T_AIR);
     if (w->aqi >= 0) {
         int q = w->aqi;
         int lv = q <= 50 ? 0 : q <= 100 ? 1 : q <= 150 ? 2 : q <= 200 ? 3 : q <= 300 ? 4 : 5;
         static const uint8_t AC[6][3] = {{90, 210, 110}, {240, 210, 70}, {255, 150, 60},
                                          {240, 80, 70},  {170, 90, 200}, {140, 40, 60}};
         snprintf(b, sizeof b, "%d", q);
-        num_at(&WF_MID, s_he ? W - x - TILE + 9 : x + 9, yy + 50, b, C_TEXT);
-        int dx = s_he ? x + 12 : x + TILE - 12;
+        num_at(&WF_MID, x + 9, yy + 50, b, C_TEXT);
+        int dx = x + TILE - 12;
         tfd_disc((float)dx, (float)yy + 38, 5, tfd_rgb(AC[lv][0], AC[lv][1], AC[lv][2]), 256);
-        tfd_text_s(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, TX(AQL[lv]), C_DIM, s_he);
+        text_at(&WK_LABEL, x + 8, x + TILE - 6, yy + 68, AQL[lv], C_DIM);
     } else {
         mf_text_c(&WF_MID, x + TILE / 2, yy + 50, "--", C_FAINT, 255, 0);
     }
@@ -696,11 +648,6 @@ static void tile_air(const wx_t *w, int x, int yy)
 static void draw_tiles(const wx_t *w, int64_t now, int y)
 {
     int xa = CARD_X, xb = CARD_X + CARD_W - TILE;
-    if (s_he) {
-        int k = xa;
-        xa = xb;
-        xb = k;
-    }
     tile_wind(w, xa, y);
     tile_uv(w, xb, y);
     y += TILE + 8;
@@ -718,17 +665,14 @@ static void draw_tiles(const wx_t *w, int64_t now, int y)
 static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, int64_t t)
 {
     int cx = W / 2 + (int)s_xoff;
-    const int nw = s_rnd ? W - 150 : W - 84;  // (the round frame: the chord at the line of the place)
-    if (s_rnd) {
-        top += H * 60 / 466;
-    }
+    const int nw = W - 84;
     // the place, with a pin for MY PLACE
     char nb[64];
     snprintf(nb, sizeof nb, "%s", pl->name);
     const kfont_t *nf = tfd_pick(&WK_PLACE, tfd_pick(&WK_COND, &WK_TEXT, nb, nw), nb, nw);
     stext_c(nf, cx, top + 36, nb, C_TEXT, nw);
     if (pl->here) {
-        int px = cx + (s_he ? 1 : -1) * ((ui_text_w(nf, nb) < nw ? ui_text_w(nf, nb) : nw) / 2 + 10);
+        int px = cx + (-1) * ((ui_text_w(nf, nb) < nw ? ui_text_w(nf, nb) : nw) / 2 + 10);
         tfd_disc((float)px, (float)top + 24, 4.5f, C_TEXT, 256);
         tfd_line(px - 3.5f, top + 26.5f, px, top + 33, 2, C_TEXT, 256);
         tfd_line(px + 3.5f, top + 26.5f, px, top + 33, 2, C_TEXT, 256);
@@ -738,7 +682,7 @@ static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, in
     if (s_npl > 1) {
         int dw = 10, x0 = W / 2 - (s_npl - 1) * dw / 2;
         for (int i = 0; i < s_npl; i++) {
-            int k = s_he ? s_npl - 1 - i : i;
+            int k = i;
             tfd_disc((float)(x0 + k * dw), (float)top + 52, i == s_cur ? 3 : 2.2f, tfd_rgb(255, 255, 255),
                      i == s_cur ? 256 : 110);
         }
@@ -746,9 +690,9 @@ static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, in
     if (!w->fetched) {
         if (updating(s_cur) || s_ip_need) {
             spinner(cx, top + 150, 16, t, C_TEXT);
-            stext_c(&WK_TEXT, cx, top + 200, TX(s_ip_need && !s_npl ? T_FINDING : T_LOADING), C_TEXT, W - 16);
+            stext_c(&WK_TEXT, cx, top + 200, s_ip_need && !s_npl ? T_FINDING : T_LOADING, C_TEXT, W - 16);
         } else if (s_wifi) {
-            stext_c(&WK_TEXT, cx, top + 160, TX(T_NOUPD), C_TEXT, W - 16);
+            stext_c(&WK_TEXT, cx, top + 160, T_NOUPD, C_TEXT, W - 16);
         } else {
             no_wifi(cx, top + 100, W - 16);
         }
@@ -768,20 +712,20 @@ static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, in
     tfd_ring(dgx, dgy, 6.5f, 2.6f, C_TEXT, 256);
     const cond_t *c = cond_of(w->code);
     bool day = s_sky_to.elev > -0.8f;
-    stext_c(&WK_COND, cx, top + 202, s_he ? c->he : (day ? c->en : c->en_n), C_TEXT, W - 12);
+    stext_c(&WK_COND, cx, top + 202, (day ? c->en : c->en_n), C_TEXT, W - 12);
     char hl[64], a1[16], a2[16];
     t_str_u(a1, sizeof a1, w->nd ? w->dmax[0] : NAN);
     t_str_u(a2, sizeof a2, w->nd ? w->dmin[0] : NAN);
-    snprintf(hl, sizeof hl, "%s %s   %s %s", TX(T_HIGH), a1, TX(T_LOW), a2);
+    snprintf(hl, sizeof hl, "%s %s   %s %s", T_HIGH, a1, T_LOW, a2);
     stext_c(&WK_TEXT, cx, top + 228, hl, C_TEXT, W - 12);
     t_str_u(a1, sizeof a1, w->feels);
-    snprintf(hl, sizeof hl, "%s %s", TX(T_FEELS), a1);
-    stext_c(s_rnd ? &WK_TEXT : &WK_LABEL, cx, top + 248 + (s_rnd ? 4 : 0), hl, C_DIM, W - 12);
+    snprintf(hl, sizeof hl, "%s %s", T_FEELS, a1);
+    stext_c(&WK_LABEL, cx, top + 248, hl, C_DIM, W - 12);
     // the rain soon: a small sign
     int m;
     int rs = rain_soon(w, now, &m);
     if (rs == 1 || rs == 2) {
-        snprintf(hl, sizeof hl, rs == 1 ? TX(T_RAININ) : TX(T_RAINSTOP), m);
+        snprintf(hl, sizeof hl, rs == 1 ? T_RAININ : T_RAINSTOP, m);
         int pw = ui_text_w(&WK_LABEL, hl) + 22;
         if (pw > W - 16) {
             pw = W - 16;
@@ -795,13 +739,13 @@ static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, in
 // the button of the places (the start side of the top) and the state (the other side)
 static void draw_top_buttons(int64_t t, int top)
 {
-    int bx = sx(s_rnd ? W / 2 - 46 : 24), by = top + (s_rnd ? H * 40 / 466 : 28);
+    int bx = 24, by = top + 28;
     tfd_disc((float)bx, (float)by, 17, tfd_rgb(0, 0, 0), 60);
     for (int k = 0; k < 3; k++) {
         tfd_disc((float)bx - 6, (float)by - 6 + k * 6, 1.4f, C_TEXT, 256);
         tfd_rrect(bx - 3, by - 7 + k * 6, 10, 2, 1, C_TEXT, 256);
     }
-    int ox = sx(s_rnd ? W / 2 + 46 : W - 24);
+    int ox = W - 24;
     if (updating(s_cur) || (s_rq_mine >= 0 && s_rq_what == RQ_IP)) {
         spinner(ox, by, 8, t, C_TEXT);
     } else if (!s_wifi) {
@@ -840,14 +784,14 @@ static void draw_page(int64_t t)
 {
     int64_t now = unix_now();
     s_skw = W;
-    s_skh = s_rnd ? H : 360;  // (the round frame: the sky fills the circle)
+    s_skh = 360;
     if (s_cur >= s_npl) {
         // no place yet: the sky and "finding your place"
         if (band(RG_TOP, kmix(1, (int)(t / 33)), 0, H)) {
             sky_draw(0, 0, H, (float)t / 1000.0f);
             if (s_wifi) {
                 spinner(W / 2, 220, 16, t, C_TEXT);
-                stext_c(&WK_TEXT, W / 2, 270, TX(T_FINDING), C_TEXT, W - 16);
+                stext_c(&WK_TEXT, W / 2, 270, T_FINDING, C_TEXT, W - 16);
             } else {
                 no_wifi(W / 2, 190, W - 16);
             }
@@ -864,8 +808,7 @@ static void draw_page(int64_t t)
     int cards_y = HERO_H - sc;  // (the screen row of the first card)
     int tb = cards_y < HDR_H ? HDR_H : cards_y > H ? H : cards_y;
     bool compact = cards_y < HDR_H + 60;
-    uint32_t pk =
-            kmix(kmix(kmix(kmix(kmix(11, sc), (int)s_xoff), s_cur), s_data_ver), s_unit * 16 + s_wunit * 2 + s_he);
+    uint32_t pk = kmix(kmix(kmix(kmix(kmix(11, sc), (int)s_xoff), s_cur), s_data_ver), s_unit * 16 + s_wunit * 2);
     pk = kmix(kmix(pk, (int)(now / 60)), toast_key());
     pk = kmix(pk, s_pull);
     sky_page();
@@ -896,7 +839,7 @@ static void draw_page(int64_t t)
                 int hh, mm;
                 hm_of(w->fetched, w->off, &hh, &mm);
                 char b[64];
-                snprintf(b, sizeof b, "%s %02d:%02d", TX(T_UPD), hh, mm);
+                snprintf(b, sizeof b, "%s %02d:%02d", T_UPD, hh, mm);
                 tfd_text_c(&WK_LABEL, W / 2, fy + 24, b, C_FAINT, W - 16);
                 credit(&WK_LABEL, W / 2, fy + 42, 16, W - 16, C_FAINT, false);
             }
@@ -920,21 +863,12 @@ static void draw_page(int64_t t)
             // the small head: the place and the temperature now
             char tt[16];
             t_str(tt, sizeof tt, w->t);
-            if (s_rnd) {  // (the round frame: both in the middle of the cap, under the keys)
-                stext_c(tfd_pick(&WK_COND, &WK_TEXT, pl->name, W / 2), W / 2, HDR_H - 12, pl->name, C_TEXT, W / 2);
-                tfd_rect(0, HDR_H - 1, W, 1, tfd_rgb(255, 255, 255), 30);
-                if (w->fetched) {
-                    const int nw2 = mf_width(&WF_NUM, tt, 0), nx = W / 2 + (s_he ? -1 : 1) * (W / 4 + 10);
-                    mf_text(&WF_NUM, nx - nw2 / 2, HDR_H - 11, tt, C_TEXT, 255, 0);
-                }
-            } else {
-                stext_c(tfd_pick(&WK_COND, tfd_pick(&WK_TEXT, &WK_LABEL, pl->name, W - 100), pl->name, W - 100),
-                        W / 2 - (s_he ? -8 : 8), 33, pl->name, C_TEXT, W - 100);
-                if (w->fetched) {
-                    num_end(&WF_NUM, W - 10, 34, tt, C_TEXT);
-                }
-                tfd_rect(0, HDR_H - 1, W, 1, tfd_rgb(255, 255, 255), 30);
+            stext_c(tfd_pick(&WK_COND, tfd_pick(&WK_TEXT, &WK_LABEL, pl->name, W - 100), pl->name, W - 100),
+                    W / 2 - (8), 33, pl->name, C_TEXT, W - 100);
+            if (w->fetched) {
+                num_end(&WF_NUM, W - 10, 34, tt, C_TEXT);
             }
+            tfd_rect(0, HDR_H - 1, W, 1, tfd_rgb(255, 255, 255), 30);
         }
         draw_top_buttons(t, compact ? 0 : -sc);
         band_end(0, tb);
@@ -950,10 +884,6 @@ static void draw_page(int64_t t)
 #define LNARROW (LH > 200)               // the narrow desk, 320 x 240 (and the big desk of the Tab5, 640 x 360)
 #define LBIG    (LH > 200 && LW >= 400)  // the big desk of the Tab5: the narrow layout, a taller chart
 #define LDY     (LNARROW ? (LH - 172) / 2 : 0)  // (the hero of the narrow desk: lower, in the middle of its panel)
-static int lx(int x0, int x1, int x)
-{
-    return s_he ? x0 + x1 - x : x;
-}  // (a mirror inside a column in Hebrew)
 static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_t t)
 {
     int ox = (int)s_xoff;
@@ -974,7 +904,7 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
     if (s_npl > 1) {
         int x0 = ncx - (s_npl - 1) * 5;
         for (int i = 0; i < s_npl; i++) {
-            int k = s_he ? s_npl - 1 - i : i;
+            int k = i;
             tfd_disc((float)(x0 + k * 10), 40, i == s_cur ? 2.6f : 2, tfd_rgb(255, 255, 255), i == s_cur ? 256 : 110);
         }
     }
@@ -989,9 +919,9 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
             spinner(cx, 92 + LDY, 14, t, C_TEXT);
         }
         stext_c(&WK_TEXT, cx, 130 + LDY,
-                TX(s_ip_need && !s_npl ? T_FINDING
-                   : s_wifi            ? T_LOADING
-                                       : T_NOWIFI),
+                s_ip_need && !s_npl ? T_FINDING
+                : s_wifi            ? T_LOADING
+                                    : T_NOWIFI,
                 C_TEXT, PW - 16);
         return;
     }
@@ -1004,16 +934,16 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
     tfd_ring((float)(tx + tw + 7), 59 + LDY, 4.5f, 2, C_TEXT, 256);
     const cond_t *c = cond_of(w->code);
     bool day = s_sky_to.elev > -0.8f;
-    stext_c(&WK_TEXT, cx, 124 + LDY - up / 2, s_he ? c->he : (day ? c->en : c->en_n), C_TEXT, PW - 12);
+    stext_c(&WK_TEXT, cx, 124 + LDY - up / 2, (day ? c->en : c->en_n), C_TEXT, PW - 12);
     char hl[64], a1[16], a2[16];
     t_str_u(a1, sizeof a1, w->nd ? w->dmax[0] : NAN);
     t_str_u(a2, sizeof a2, w->nd ? w->dmin[0] : NAN);
-    snprintf(hl, sizeof hl, "%s %s   %s %s", TX(T_HIGH), a1, TX(T_LOW), a2);
+    snprintf(hl, sizeof hl, "%s %s   %s %s", T_HIGH, a1, T_LOW, a2);
     stext_c(&WK_LABEL, cx, 143 + LDY - up / 2, hl, C_TEXT, PW - 12);
     int m;
     int rs = rain_soon(w, now, &m);
     if (rs == 1 || rs == 2) {
-        snprintf(hl, sizeof hl, rs == 1 ? TX(T_RAININ) : TX(T_RAINSTOP), m);
+        snprintf(hl, sizeof hl, rs == 1 ? T_RAININ : T_RAINSTOP, m);
         int pw = ui_text_w(&WK_TINY, hl) + 18;
         if (pw > PW - 12) {
             pw = PW - 12;
@@ -1022,7 +952,7 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
         tfd_text_c(&WK_TINY, cx, 163 + LDY - up, hl, tfd_rgb(200, 226, 255), pw - 8);
     } else {
         t_str_u(a1, sizeof a1, w->feels);
-        snprintf(hl, sizeof hl, "%s %s", TX(T_FEELS), a1);
+        snprintf(hl, sizeof hl, "%s %s", T_FEELS, a1);
         stext_c(&WK_TINY, cx, 162 + LDY - up, hl, C_DIM, PW - 12);
     }
     // the credit of the data: at the bottom of the panel of the sky
@@ -1067,7 +997,7 @@ static void draw_chart(const wx_t *w, int64_t now)
         hi += 1.5f;
         lo -= 1.5f;
     }
-#define CXK(k) (s_he ? x1 - (k) * dx : x0 + (k) * dx)
+#define CXK(k) (x0 + (k) * dx)
 // (the narrow chart: the curve a little lower and flatter, its labels under the title)
 #define CYV(v)                                                                                                         \
     (LBIG ? CR(86) - ((v) - lo) / (hi - lo) * CR(50)                                                                   \
@@ -1085,11 +1015,7 @@ static void draw_chart(const wx_t *w, int64_t now)
         }
         tfd_rect(a, CR(22), b - a, CR(132), tfd_rgb(0, 0, 0), 46);
     }
-    if (s_he) {
-        tfd_text_r(&WK_LABEL, DX0 - 10, 15, TX(T_HOURS), C_DIM, DX0 - PW - 20);
-    } else {
-        tfd_text_l(&WK_LABEL, PW + 12, 15, TX(T_HOURS), C_DIM, DX0 - PW - 20);
-    }
+    tfd_text_l(&WK_LABEL, PW + 12, 15, T_HOURS, C_DIM, DX0 - PW - 20);
     // the sunrise and the sunset: a gold line
     int64_t t0 = w->h0 + (int64_t)i0 * 3600;
     for (int d = 0; d < w->nd; d++) {
@@ -1138,7 +1064,7 @@ static void draw_chart(const wx_t *w, int64_t now)
             int hh, mm;
             hm_of(t0 + (int64_t)k * 3600, w->off, &hh, &mm);
             if (k == 0) {
-                tfd_text_c(&WK_TINY, (int)x, CR(168), TX(T_NOW), C_TEXT, 40);
+                tfd_text_c(&WK_TINY, (int)x, CR(168), T_NOW, C_TEXT, 40);
             } else {
                 snprintf(b, sizeof b, "%02d:00", hh);
                 mf_text_c(&WF_TINY, (int)x, CR(168), b, C_DIM, 255, 0);
@@ -1162,11 +1088,7 @@ static void draw_days4(const wx_t *w, int64_t now)
     }
     int c0 = xd + 10, c1 = LW - 10;
     if (!LNARROW) {
-        if (s_he) {
-            tfd_text_r(&WK_LABEL, c1, 15, TX(T_NEXTDAYS), C_DIM, c1 - c0);
-        } else {
-            tfd_text_l(&WK_LABEL, c0, 15, TX(T_NEXTDAYS), C_DIM, c1 - c0);
-        }
+        tfd_text_l(&WK_LABEL, c0, 15, T_NEXTDAYS, C_DIM, c1 - c0);
     }
     char b[16];
     for (int d = 0; d < 4 && d < w->nd; d++) {
@@ -1174,21 +1096,17 @@ static void draw_days4(const wx_t *w, int64_t now)
         if (d) {
             tfd_rect(c0, y, c1 - c0, 1, tfd_rgb(255, 255, 255), 16);
         }
-        const char *dn = d == 0 ? TX(T_TODAY) : TX(DAYS[wday_of(w->dt[d] + 43200, 0)]);
+        const char *dn = d == 0 ? T_TODAY : DAYS[wday_of(w->dt[d] + 43200, 0)];
         const kfont_t *f = tfd_pick(&WK_TEXT, &WK_TINY, dn, 46);
-        if (s_he) {
-            tfd_text_r(f, lx(xd, LW, c0), y + 23, dn, C_TEXT, 46);
-        } else {
-            tfd_text_l(f, c0, y + 23, dn, C_TEXT, 46);
-        }
-        wicon(w->dcode[d] ? icon_of(w->dcode[d], true) : IC_SUN, 26, lx(xd, LW, c0 + 60), y + 18);
+        tfd_text_l(f, c0, y + 23, dn, C_TEXT, 46);
+        wicon(w->dcode[d] ? icon_of(w->dcode[d], true) : IC_SUN, 26, c0 + 60, y + 18);
         t_str(b, sizeof b, w->dmax[d]);
         int mw = mf_width(&WF_SMALL, b, 0);
         const int xm = LBIG ? c1 - 80 : c0 + 110;  // (the big desk: the high near the low, at the end side)
-        mf_text(&WF_SMALL, s_he ? lx(xd, LW, xm) : xm - mw, y + 24, b, C_TEXT, 255, 0);
+        mf_text(&WF_SMALL, xm - mw, y + 24, b, C_TEXT, 255, 0);
         t_str(b, sizeof b, w->dmin[d]);
         mw = mf_width(&WF_SMALL, b, 0);
-        mf_text(&WF_SMALL, s_he ? lx(xd, LW, c1) : c1 - mw, y + 24, b, C_DIM, 255, 0);
+        mf_text(&WF_SMALL, c1 - mw, y + 24, b, C_DIM, 255, 0);
     }
 }
 static void draw_page_land(int64_t t)
@@ -1203,7 +1121,7 @@ static void draw_page_land(int64_t t)
             sky_draw(0, 0, LH, (float)t / 1000.0f);
             if (s_wifi) {
                 spinner(PW / 2, 80, 14, t, C_TEXT);
-                tfd_text_c(&WK_TEXT, (PW + LW) / 2, 92, TX(T_FINDING), C_TEXT, LW - PW - 20);
+                tfd_text_c(&WK_TEXT, (PW + LW) / 2, 92, T_FINDING, C_TEXT, LW - PW - 20);
             } else {
                 no_wifi((PW + LW) / 2, (LH - 106) / 2, LW - PW - 20);  // (in the page: the room of the text)
             }
@@ -1213,7 +1131,7 @@ static void draw_page_land(int64_t t)
     }
     const wx_t *w = &s_wx[s_cur];
     const place_t *pl = &s_pl[s_cur];
-    uint32_t base = kmix(kmix(kmix(kmix(31, s_cur), s_data_ver), s_unit * 16 + s_wunit * 2 + s_he), (int)(now / 60));
+    uint32_t base = kmix(kmix(kmix(kmix(31, s_cur), s_data_ver), s_unit * 16 + s_wunit * 2), (int)(now / 60));
     base = kmix(base, s_page_c);
     if (band_r(RG_PAGE, base, PW, 0, LW, LH)) {
         tfd_rect(PW, 0, LW - PW, LH, s_page_c, 256);
@@ -1222,9 +1140,9 @@ static void draw_page_land(int64_t t)
             draw_days4(w, now);
         } else {
             tfd_text_c(&WK_TEXT, (PW + LW) / 2, 92,
-                       TX(updating(s_cur) ? T_LOADING
-                          : s_wifi        ? T_NOUPD
-                                          : T_NOWIFI),
+                       updating(s_cur) ? T_LOADING
+                       : s_wifi        ? T_NOUPD
+                                       : T_NOWIFI,
                        C_DIM, LW - PW - 20);
         }
         band_end_r(PW, 0, LW, LH);
@@ -1264,21 +1182,14 @@ static void chevron(int cx, int cy, bool left, uint16_t c)
 static void list_head(const char *title)
 {
     tfd_rect(0, 0, W, LIST_Y, tfd_rgb(16, 22, 34), 256);
-    if (s_rnd) {  // (the round frame: the back key at the top, the title under it)
-        tfd_rect(0, LIST_Y - 1, W, 1, tfd_rgb(255, 255, 255), 30);
-        tfd_disc((float)W / 2, (float)LIST_Y * 40 / 104, 22, tfd_rgb(40, 52, 76), 256);
-        chevron(W / 2, LIST_Y * 40 / 104, !s_he, C_TEXT);
-        tfd_text_c(tfd_pick(&WK_PLACE, &WK_COND, title, W - 140), W / 2, LIST_Y - 14, title, C_TEXT, W - 140);
-        return;
-    }
     tfd_rect(0, LIST_Y - 1, W, 1, tfd_rgb(255, 255, 255), 30);
-    chevron(s_he ? W - 24 : 24, 28, !s_he, C_TEXT);
+    chevron(24, 28, true, C_TEXT);
     const kfont_t *f = tfd_pick(&WK_PLACE, &WK_COND, title, W - 60);
-    tfd_text_s(f, s_he ? 8 : 48, s_he ? W - 48 : W - 8, 36, title, C_TEXT, s_he);
+    text_at(f, 48, W - 8, 36, title, C_TEXT);
 }
 static void draw_lists(int64_t t)
 {
-    uint32_t k = kmix(kmix(kmix(kmix(kmix(21, (int)s_lscroll), s_lhot), s_sc * 8 + s_add_tab), s_data_ver), s_he);
+    uint32_t k = kmix(kmix(kmix(kmix(21, (int)s_lscroll), s_lhot), s_sc * 8 + s_results), s_data_ver);
     k = kmix(kmix(kmix(k, s_hold_row >= 0 ? (int)((t - s_hold_t) / 40) : -1), toast_key()),
              s_searching ? (int)(t / 50) : 0);
     k = kmix(k, (int)(unix_now() / 60));
@@ -1296,9 +1207,9 @@ static void draw_lists(int64_t t)
             break;
         }
         if (r == s_lhot) {
-            tfd_rect(LI, y, W - 2 * LI, rh, tfd_rgb(255, 255, 255), 20);
+            tfd_rect(0, y, W, rh, tfd_rgb(255, 255, 255), 20);
         }
-        tfd_rect(12 + LI, y + rh - 1, W - 24 - 2 * LI, 1, tfd_rgb(255, 255, 255), 18);
+        tfd_rect(12, y + rh - 1, W - 24, 1, tfd_rgb(255, 255, 255), 18);
         if (s_sc == SC_PLACES) {
             const place_t *pl = &s_pl[r];
             const wx_t *w = &s_wx[r];
@@ -1307,7 +1218,7 @@ static void draw_lists(int64_t t)
             float el = un ? sun_elev(pl->lat, pl->lon, un) : 30;
             uint16_t c0 = el > 6 ? tfd_rgb(50, 120, 210) : el > -6 ? tfd_rgb(200, 120, 100) : tfd_rgb(20, 28, 64);
             uint16_t c1 = el > 6 ? tfd_rgb(140, 190, 240) : el > -6 ? tfd_rgb(250, 170, 110) : tfd_rgb(40, 50, 96);
-            int wx0 = s_he ? W - 50 - LI : 8 + LI;
+            int wx0 = 8;
             for (int j = 0; j < 42; j++) {
                 tfd_hspan(wx0 + (j < 5 || j > 36 ? 3 : 0), wx0 + 42 - (j < 5 || j > 36 ? 3 : 0), y + 15 + j,
                           tfd_mix(c0, c1, j * 256 / 41), 256);
@@ -1316,18 +1227,17 @@ static void draw_lists(int64_t t)
             if (w->fetched) {
                 wicon(icon_of(w->code, el > -0.8f), 26, wx0 + 21, y + 36);
             }
-            int nx0 = s_he ? 44 + LI : 56 + LI, nx1 = s_he ? W - 56 - LI : W - 44 - LI;
+            int nx0 = 56, nx1 = W - 44;
             char nb[64];
             snprintf(nb, sizeof nb, "%s%s", pl->here ? "\xe2\x80\xa2 " : "", pl->name);
             const kfont_t *f =
                     tfd_pick(&WK_COND, tfd_pick(&WK_TEXT, &WK_LABEL, pl->name, nx1 - nx0), pl->name, nx1 - nx0);
-            tfd_text_s(f, nx0, nx1, y + 32, pl->name, r == s_cur ? C_GOLD : C_TEXT, s_he || tfd_heb(pl->name));
-            tfd_text_s(&WK_LABEL, nx0, nx1, y + 52, pl->here ? TX(T_MYPLACE) : pl->sub, pl->here ? C_GOLD : C_DIM,
-                       s_he || tfd_heb(pl->sub));
+            text_at(f, nx0, nx1, y + 32, pl->name, r == s_cur ? C_GOLD : C_TEXT);
+            text_at(&WK_LABEL, nx0, nx1, y + 52, pl->here ? T_MYPLACE : pl->sub, pl->here ? C_GOLD : C_DIM);
             if (w->fetched) {
                 char b[16];
                 t_str(b, sizeof b, w->t);
-                num_end(&WF_NUM, W - 12 - LI, y + 42, b, C_TEXT);
+                num_end(&WF_NUM, W - 12, y + 42, b, C_TEXT);
             }
             if (s_hold_row == r) {
                 float kk = (float)(t - s_hold_t) / 1000.0f;
@@ -1336,12 +1246,12 @@ static void draw_lists(int64_t t)
                             C_GOLD, 256);
                 }
             }
-        } else if (s_add_tab == 2) {
+        } else if (s_results) {
             const geo_t *g = &s_res[r];
-            text_at(&WK_COND, 16 + LI, W - 44 - LI, y + 25, g->name, C_TEXT);
-            text_at(&WK_LABEL, 16 + LI, W - 44 - LI, y + 44, g->sub, C_DIM);
+            text_at(&WK_COND, 16, W - 44, y + 25, g->name, C_TEXT);
+            text_at(&WK_LABEL, 16, W - 44, y + 44, g->sub, C_DIM);
             bool have = place_find(g->lat, g->lon) >= 0;
-            int px = sx(W - 24 - LI);
+            int px = W - 24;
             if (have) {
                 tfd_line(px - 6, y + 27, px - 1, y + 32, 2.2f, C_GOLD, 256);
                 tfd_line(px - 1, y + 32, px + 7, y + 21, 2.2f, C_GOLD, 256);
@@ -1352,19 +1262,16 @@ static void draw_lists(int64_t t)
             }
         } else if (r == 0) {
             // the search row: a field with a lens
-            tfd_rrect(10 + LI, y + 8, W - 20 - 2 * LI, rh - 16, 12, tfd_rgb(32, 42, 60), 256);
-            int lx = sx(28 + LI);
+            tfd_rrect(10, y + 8, W - 20, rh - 16, 12, tfd_rgb(32, 42, 60), 256);
+            int lx = 28;
             tfd_ring((float)lx - 1, (float)y + 25, 6, 1.8f, C_DIM, 256);
             tfd_line(lx + 3, y + 29, lx + 8, y + 34, 2.2f, C_DIM, 256);
-            text_at(&WK_TEXT, 42 + LI, W - 14 - LI, y + 32, TX(T_SEARCH), C_DIM);
+            text_at(&WK_TEXT, 42, W - 14, y + 32, T_SEARCH, C_DIM);
         } else {
-            int p = add_preset(r);
-            if (p < 0) {
-                continue;
-            }
-            text_at(&WK_COND, 16 + LI, W - 44 - LI, y + 34, s_he ? PRESETS[p].he : PRESETS[p].en, C_TEXT);
-            bool have = place_find(PRESETS[p].lat, PRESETS[p].lon) >= 0;
-            int px = sx(W - 24 - LI);
+            const preset_t *p = &PRESETS[r - 1];
+            text_at(&WK_COND, 16, W - 44, y + 34, p->name, C_TEXT);
+            bool have = place_find(p->lat, p->lon) >= 0;
+            int px = W - 24;
             if (have) {
                 tfd_line(px - 6, y + 27, px - 1, y + 32, 2.2f, C_GOLD, 256);
                 tfd_line(px - 1, y + 32, px + 7, y + 21, 2.2f, C_GOLD, 256);
@@ -1378,41 +1285,20 @@ static void draw_lists(int64_t t)
     tfd_noclip();
     if (s_sc == SC_ADD && s_searching) {
         spinner(W / 2, 260, 16, t, C_TEXT);
-        tfd_text_c(&WK_TEXT, W / 2, 306, TX(T_SEARCHING), C_DIM, W - 20);
+        tfd_text_c(&WK_TEXT, W / 2, 306, T_SEARCHING, C_DIM, W - 20);
     }
     // the head, the tabs, the bottom (after the rows: a row that scrolls goes under them)
     if (s_sc == SC_PLACES) {
-        list_head(TX(T_PLACES));
-        if (s_rnd) {  // (the round frame: the key in the bottom cap, the hint over it)
-            const int by = list_bottom() + 6, bw = W * 220 / 466;
-            tfd_rect(0, list_bottom(), W, H - list_bottom(), bg, 256);
-            tfd_rrect(W / 2 - bw / 2, by, bw, 50, 25, tfd_rgb(46, 92, 170), 256);
-            tfd_text_c(&WK_TEXT, W / 2, by + 32, TX(T_ADD), C_TEXT, bw - 20);
-            if (s_npl > 1) {
-                tfd_text_c(&WK_LABEL, W / 2, list_bottom() - 6, TX(T_HOLD), C_FAINT, W - 120);
-            }
-        } else {
-            tfd_rect(0, H - 70, W, 70, bg, 256);
-            tfd_rrect(14, H - 60, W - 28, 46, 23, tfd_rgb(46, 92, 170), 256);
-            tfd_rrect(14, H - 60, W - 28, 1, 0, tfd_rgb(255, 255, 255), 60);
-            tfd_text_c(&WK_TEXT, W / 2, H - 31, TX(T_ADD), C_TEXT, W - 40);
-            if (s_npl > 1) {
-                tfd_text_c(&WK_LABEL, W / 2, H - 76, TX(T_HOLD), C_FAINT, W - 16);
-            }
+        list_head(T_PLACES);
+        tfd_rect(0, H - 70, W, 70, bg, 256);
+        tfd_rrect(14, H - 60, W - 28, 46, 23, tfd_rgb(46, 92, 170), 256);
+        tfd_rrect(14, H - 60, W - 28, 1, 0, tfd_rgb(255, 255, 255), 60);
+        tfd_text_c(&WK_TEXT, W / 2, H - 31, T_ADD, C_TEXT, W - 40);
+        if (s_npl > 1) {
+            tfd_text_c(&WK_LABEL, W / 2, H - 76, T_HOLD, C_FAINT, W - 16);
         }
     } else {
-        list_head(s_add_tab == 2 ? TX(T_SEARCH) : TX(T_ADD));
-#if WX_IL
-        tfd_rect(0, LIST_Y, W, 50, bg, 256);
-        for (int k = 0; k < 2; k++) {
-            int x0 = (k == 0) != (s_he != 0) ? 10 + LI : W / 2 + 2, ww = W / 2 - 12 - LI;
-            bool on = s_add_tab == k;
-            tfd_rrect(x0, LIST_Y + 8, ww, 34, 17, on ? tfd_rgb(46, 92, 170) : tfd_rgb(30, 38, 54), 256);
-            const char *lab = TX(k == 0 ? T_ISRAEL : T_WORLD);
-            tfd_text_c(tfd_pick(&WK_TEXT, &WK_LABEL, lab, ww - 10), x0 + ww / 2, LIST_Y + 30, lab, on ? C_TEXT : C_DIM,
-                       ww - 8);
-        }
-#endif
+        list_head(s_results ? T_SEARCH : T_ADD);
     }
     draw_toast(H - 100);
     band_end(0, H);
@@ -1439,7 +1325,9 @@ static void render(int64_t now)
         kbd_render(now);
         return;
     }
-    if (s_sc == SC_PLACE) {
+    if (s_rnd) {
+        rd_render(t);
+    } else if (s_sc == SC_PLACE) {
         if (s_land) {
             draw_page_land(t);
         } else {

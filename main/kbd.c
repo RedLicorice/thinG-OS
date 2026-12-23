@@ -22,7 +22,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include <string.h>
 #include "audio.h"
 #include "board.h"

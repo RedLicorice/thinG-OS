@@ -19,7 +19,7 @@
 #include "notify.h"
 #include "standby.h"
 #include "tfn_util.h"
-#include "theme_text.h"
+#include "tfn/theme_text.h"
 #include "clockcore/cclist.h"
 
 #define ARM_MS 3000

@@ -1,7 +1,7 @@
 // The menu: the group looks (the colours and the symbols), the group tile, the WiFi, the battery, the badge.
 #include "app_menu_priv.h"
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 
 // ---------------------------------------------------------------- drawing
 

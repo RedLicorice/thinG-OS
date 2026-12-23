@@ -23,7 +23,7 @@
 #include "stocks.h"
 #include "tfn/mfont.h"
 #include "uikit.h"
-#include "theme_text.h"  // (AMOLED NERO: the words in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the words in Lato)
 #include "interfont/sb_fonts.inc"
 
 enum {

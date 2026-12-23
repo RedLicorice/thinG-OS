@@ -5,7 +5,7 @@
 #include "app_settings_priv.h"
 #include "carousel.h"
 #include "theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "../libs/tficon/tficon.h"
 
 static car_t s_car;  // the round carousel of the categories

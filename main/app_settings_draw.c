@@ -1,7 +1,7 @@
 // SETUP: the drawing of the main list (the controls, each row, the scroll bar) and the Tab5 text.
 #include "app_settings_priv.h"
 #include "theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 #include "tfn_id.h"
 
 #ifdef CONFIG_TFN_REGION_IL

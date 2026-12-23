@@ -10,11 +10,11 @@
 // THE FRAME: the sheet is always drawn in the 466 frame. An app with another frame gets it back at the close; it is not
 // drawn while the drawer shows (an app with app_t.run goes on, its picture stands still).
 #include "clock_text.h"
-#include "frame466.h"
+#include "tfn/frame466.h"
 #include "ios_link.h"
 #include "media_symbol.h"
 #include "notify_round.h"
-#include "page_slide.h"
+#include "tfn/page_slide.h"
 #include "rndlay/rndlay.h"
 #include "standby.h"
 #include "tfn_util.h"

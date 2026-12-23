@@ -2,7 +2,7 @@
 // wheel, the drawing of the panel and the grip (the layouts of each frame kind: sysui_layout.c).
 #include "sysui_priv.h"
 #include "tfn/theme.h"
-#include "theme_text.h"  // (AMOLED NERO: the text in Lato)
+#include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 
 // ---------------------------------------------------------------- the settings panel
 // sysui.h. A pull from the zone (input.c holds a new finger there; a move down is a pull) brings the panel: it follows the

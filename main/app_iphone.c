@@ -12,7 +12,7 @@
 #include "kfont.h"
 #include "uikit.h"
 #include "tfn/theme.h"
-#include "frame466.h"
+#include "tfn/frame466.h"
 #include "ios_link.h"
 #include "media_symbol.h"
 #include "../libs/tficon/tficon.h"

@@ -50,7 +50,7 @@
 #include "ota_flow.h"
 #include "ota_sig.h"
 #include "tfn_defaults.h"
-#include "theme_text.h"
+#include "tfn/theme_text.h"
 
 static const char *TAG = "ota";
 

@@ -5,7 +5,7 @@
 #include <math.h>
 #include "gfx.h"
 #include "uikit.h"
-#include "tfn/theme.h"
+#include "theme.h"
 
 static float s_k;       // the scale: the frame of 466 px into the frame of this panel
 static int s_x0, s_y0;  // the top left of the 466 square
