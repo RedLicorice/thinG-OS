@@ -37,7 +37,7 @@ The board starts and wakes with the watch face. It is the home screen:
 | A swipe to the right | The notices. A tap on one opens its page: the text, its buttons, OPEN for an app of the board. A swipe of a notice to the right removes it; a swipe to the left goes back to the face |
 | A swipe to the left | The menu. A swipe to the right at its first item goes back to the face |
 | A long press, then a swipe | The other faces: DIGITAL, RETRO LCD, CHRONOGRAPH. A tap takes a face. The key under it opens its settings: the colour, the icons, the hours, the seconds, the next alarm, the line at the bottom |
-| A pull from the top | The settings panel |
+| A pull from the top | The drawer (below) |
 | PWR | On the face: the screen off. In an app, the menu or the notices: back to the face |
 
 In each app and in SETUP, two swipes that start at the edge of the screen (a pill at the edge gets gold when a lift acts;
@@ -49,6 +49,16 @@ a finger that goes back to the edge stops the swipe). A swipe that starts elsewh
 | From the bottom edge up | HOME: the watch face (also from the menu) |
 
 TOUCH LAB and a TENNIS match of two players on one board keep the edges.
+
+**The drawer** is the settings panel (section 3) of this board: a pull down from the top edge, over each app and the
+watch face. It opens at its controls:
+
+- the left rim is BRIGHTNESS, the right rim is VOLUME: move a finger along the rim, or tap it;
+- WIFI, NOTIFY (the sound of the notices) and SOUND (all sounds) go on and off with a tap;
+- the music keys of the iPhone (section 10.1), SETTINGS (opens SETUP) and MENU (opens the app menu).
+
+A swipe to the right brings the notices. An app with items of its own (a game: RESTART, THE TITLE, ZOOM) has them on a
+third page: a swipe to the left. A swipe up closes the drawer (in the notices, start at the bottom); so does PWR.
 
 The icons on the face: the notices that are not read, the iPhone link, the WiFi and the battery. CLOCK has the world clock,
 the alarms, the timers and the stopwatch (the hands of CHRONOGRAPH show it). This board has no STANDBY.

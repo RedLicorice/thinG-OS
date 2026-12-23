@@ -65,6 +65,9 @@ bool notify_wake(const char *app);
 void notify_set_wake(const char *app, bool on);
 bool notify_sound(const char *app);
 void notify_set_sound(const char *app, bool on);
+bool notify_ping(void);  // the ping of the notices (the drawer); an alert of an app keeps its own sound
+void notify_set_ping(bool on);
+void notify_read_all(void);
 bool notify_all_on(void);
 void notify_set_all(bool on);
 int notify_dnd(void);  // 0 = 23:00-07:00 (the default), 1 = 22:00-08:00, 2 = OFF

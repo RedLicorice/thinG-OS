@@ -14,6 +14,7 @@
 #include "tfn/theme.h"
 #include "frame466.h"
 #include "ios_link.h"
+#include "media_symbol.h"
 #include "../libs/tficon/tficon.h"
 
 // the keys (the hit boxes of the last frame)
@@ -60,25 +61,12 @@ static int key_at(int x, int y)
 // the symbol of a key (the 466 frame, centre cx, cy)
 static void key_symbol(int k, float cx, float cy, bool playing, uint16_t c)
 {
-    const float u = s_k;
-    const float x = s_x0 + cx * u, y = s_y0 + cy * u;
-    if (k == K_PLAY && playing) {  // pause: two bars
-        tfd_rect((int)(x - 15 * u), (int)(y - 17 * u), (int)(10 * u), (int)(34 * u), c, 256);
-        tfd_rect((int)(x + 5 * u), (int)(y - 17 * u), (int)(10 * u), (int)(34 * u), c, 256);
-    } else if (k == K_PLAY) {
-        const float p[6] = {x - 11 * u, y - 19 * u, x - 11 * u, y + 19 * u, x + 20 * u, y};
-        tfd_poly(p, 3, c, 256);
-    } else if (k == K_PREV || k == K_NEXT) {
-        const float d = k == K_NEXT ? 1.0f : -1.0f;  // (next: the triangles point right)
-        for (int i = 0; i < 2; i++) {
-            const float o = (i ? 2 : -14) * u * d;
-            const float p[6] = {x + o - 8 * u * d, y - 12 * u, x + o - 8 * u * d, y + 12 * u, x + o + 10 * u * d, y};
-            tfd_poly(p, 3, c, 256);
-        }
-        tfd_rect((int)(x + d * 14 * u - 2 * u), (int)(y - 12 * u), (int)(4 * u) + 1, (int)(24 * u), c, 256);
-    } else {
-        ui_text_c(theme_kf(&KF_TEXT), (int)x, (int)(y + KF_TEXT.asc / 2), k == K_VUP ? "VOL +" : "VOL -", c);
+    if (k == K_VUP || k == K_VDOWN) {
+        ui_text_c(theme_kf(&KF_TEXT), X(cx), (int)(s_y0 + cy * s_k + KF_TEXT.asc / 2), k == K_VUP ? "VOL +" : "VOL -",
+                  c);
+        return;
     }
+    media_symbol(KEY_CMD[k], s_x0 + cx * s_k, s_y0 + cy * s_k, s_k, playing, c);
 }
 
 static void draw_keys(const ams_now_t *m, bool on, int64_t now)

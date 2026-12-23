@@ -1,4 +1,5 @@
 // The menu on a round panel: the carousel of the Watcher and the 1.75C.
+#include "clock_text.h"
 #include "app_menu_priv.h"
 
 // The menu on a round panel (gfx_round(): the SenseCAP Watcher).
@@ -215,13 +216,7 @@ void men_round_render(int64_t now)
             clock_sync();
         }
         if (clock_time_ok()) {
-            char tz[64];
-            alarm_tz_get(tz, sizeof tz);
-            tz_rule_t z;
-            const int64_t utc = (int64_t)time(NULL);
-            const int64_t l = utc + (tz_parse(tz, &z) ? tz_offset(&z, utc, NULL) : 0);
-            const int m = (int)(((l / 60) % 1440 + 1440) % 1440);
-            snprintf(s_rclock, sizeof s_rclock, "%02d:%02d", m / 60, m % 60);
+            clock_text(s_rclock, sizeof s_rclock);
         }
     }
     ui_text_c(theme_kf_num(&KF_TITLE), cx, R_TIME_Y, s_rclock, THEME_MENU_ROUND_TEXT);

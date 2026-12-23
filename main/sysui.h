@@ -1,6 +1,14 @@
 #pragma once
 // The OS part of this header: the public part (the API of the apps) is in tfn/sysui.h.
 #include "tfn/sysui.h"
+#include "sdkconfig.h"
+
+// 1 = the settings panel is the drawer of the watch (drawer_round.inc): it fills the screen and hides the app
+#if CONFIG_TFN_WATCHFACE
+#define SYSUI_DRAWER 1
+#else
+#define SYSUI_DRAWER 0
+#endif
 
 #include <stdbool.h>
 #include <stdint.h>

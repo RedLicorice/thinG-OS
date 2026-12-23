@@ -32,6 +32,7 @@ bool standby_back(void);         // BACK on the layer: the edit mode ends; false
 // the face comes back with a slide over the menu (at its top level) or the notices; false = an app is under them
 bool standby_return(bool from_menu);
 bool standby_grab(bool from_menu, const input_event_t *ev);  // the same, held by the finger of ev
+void standby_menu_next(void);  // the next standby_home() shows the menu, not the face (MENU of the drawer)
 #else
 static inline void standby_home(int64_t now)
 {

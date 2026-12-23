@@ -116,6 +116,14 @@ bool notify_sound(const char *app)
 {
     return !(app_bits(app) & 8);
 }
+bool notify_ping(void)
+{
+    return store_get("nt_ping", 1) != 0;
+}
+void notify_set_ping(bool on)
+{
+    store_set("nt_ping", on);
+}
 void notify_set_sound(const char *app, bool on)
 {
     app_bits_set(app, 8, on ? 0 : 8);
@@ -792,7 +800,7 @@ bool notify_banner_on(void)
 // fades fast at first and then slowly, as a small bell does; a quiet octave gives the bright start.
 static void chime(const char *app)
 {
-    if (!notify_sound(app)) {
+    if (!notify_ping() || !notify_sound(app)) {
         return;
     }
     s_chime_mono = mono_ms();
@@ -925,11 +933,16 @@ void notify_center_open(void)
     if (s_b_id) {
         banner_end();
     }
+    notify_read_all();  // (the center shows them all)
+}
+
+void notify_read_all(void)
+{
     LOCK();
     bool any = false;
     for (int i = 0; i < s_cnt; i++) {
         if (!s_n[i].read) {
-            s_n[i].read = 1, any = true;  // (the center shows them all)
+            s_n[i].read = 1, any = true;
         }
     }
     if (any) {

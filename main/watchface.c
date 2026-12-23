@@ -23,6 +23,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "notify.h"
+#include "page_slide.h"
 #include "standby.h"
 #include "standby_priv.h"
 #include "sysui.h"
@@ -193,20 +194,11 @@ static void slide_step(int64_t now, float dt)
 }
 static void slide_draw(void)
 {
-    int o = (int)lroundf(s.off);
-    const int W = gfx_w;
-    o = o > W ? W : o < -W ? -W : o;
-    const uint16_t *a = s.pic_face, *b = s.pic_other;
+    const int o = (int)lroundf(s.off);
     if (o < 0) {  // (the face is at the left of the other page)
-        o += W;
-        a = s.pic_other;
-        b = s.pic_face;
-    }
-    // the first o columns: the end of the page b; then the start of the page a
-    for (int y = 0; y < gfx_h; y++) {
-        uint16_t *d = &g_fb[y * W];
-        memcpy(d, &b[y * W + W - o], (size_t)o * 2);
-        memcpy(d + o, &a[y * W], (size_t)(W - o) * 2);
+        page_slide_draw(s.pic_face, s.pic_other, o + gfx_w);
+    } else {
+        page_slide_draw(s.pic_other, s.pic_face, o);
     }
 }
 // the finger moves the pages; the limits: the face and the page at its side
@@ -219,13 +211,7 @@ static void slide_move(float dx)
 static void slide_release(void)
 {
     const float lim = page_x(s.other);
-    bool page = fabsf(s.off) > gfx_w / 2.0f;
-    if (fabsf(s.vel) > FLING) {
-        page = s.vel * lim > 0;
-    } else if (fabsf(s.off - s.base) > gfx_w * 0.3f) {  // (a slow move of a third of the screen goes on too)
-        page = (s.off - s.base) * lim > 0;
-    }
-    s.to = page ? lim : 0;
+    s.to = page_slide_goes(s.off, s.base, lim, s.vel) ? lim : 0;
     if (s.to != s.base) {
         sfx_ui(SFX_TICK);
     }
@@ -622,9 +608,19 @@ void standby_wake(int64_t now)
     }
 }
 
+static bool s_menu_next;
+void standby_menu_next(void)
+{
+    s_menu_next = true;
+}
 void standby_home(int64_t now)
 {
-    standby_show(now);
+    if (s_menu_next) {
+        standby_hide();
+    } else {
+        standby_show(now);
+    }
+    s_menu_next = false;
 }
 
 bool standby_busy(void)

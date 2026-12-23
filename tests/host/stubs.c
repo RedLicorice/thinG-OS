@@ -194,6 +194,10 @@ int notify_mode(const char *app) { return (int)(nt_bits(app) & 3) % 3; }
 void notify_set_mode(const char *app, int m) { nt_bits_set(app, 3, (uint32_t)m); }
 bool notify_wake(const char *app) { return (nt_bits(app) & 4) != 0; }
 void notify_set_wake(const char *app, bool on) { nt_bits_set(app, 4, on ? 4 : 0); }
+static bool s_ping = true;
+bool notify_ping(void) { return s_ping; }
+void notify_set_ping(bool on) { s_ping = on; }
+void notify_read_all(void) {}
 bool notify_sound(const char *app) { return !(nt_bits(app) & 8); }
 void notify_set_sound(const char *app, bool on) { nt_bits_set(app, 8, on ? 0 : 8); }
 bool notify_all_on(void) { return store_get("nt_off", 0) == 0; }

@@ -290,8 +290,8 @@ bool mai_go_back(void)
         notify_center_back();  // (the PWR key closes the notification center)
     } else if (sysui_ask_back()) {
         sfx_ui(SFX_BACK);  // a closable question (the hold question of the menu) goes
-    } else if (standby_on() && sysui_panel_on()) {
-        sysui_panel_key(SK_BOOT);  // the settings panel over the watch face: it closes
+    } else if ((standby_on() || SYSUI_DRAWER) && sysui_panel_on()) {
+        sysui_panel_key(SK_BOOT);  // the settings panel over the watch face, the drawer: it closes
     } else if (standby_on()) {
         if (!standby_back()) {  // STANDBY: the menu; the watch face: nothing to go back from
             return false;

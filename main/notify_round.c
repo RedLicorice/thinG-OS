@@ -37,6 +37,12 @@ static struct {
     int x0, y0;
 } s = {.out = -1, .press = -1};
 
+static void (*s_left)(const input_event_t *ev);
+void nround_host(void (*left)(const input_event_t *ev))
+{
+    s_left = left;
+}
+
 static int top_y(void)
 {
     return gfx_h * 19 / 100;
@@ -225,7 +231,9 @@ static void list_input(const input_event_t *ev)
     const int r = ccl_input(&s.list, ev);
     if (ev->kind == IN_MOVE && s.list.side && ev->x < s.list.x0) {
         s.list.touch = s.list.side = false;
-        if (!standby_grab(false, ev)) {
+        if (s_left) {
+            s_left(ev);
+        } else if (!standby_grab(false, ev)) {
             notify_center_close();  // (the notices over an app: the app again)
         }
     } else if (r == CCL_SWIPE_R && row >= 0 && s.out < 0) {

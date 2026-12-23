@@ -371,10 +371,13 @@ static void panel_start(int64_t t)
         mai_app->input(&up);
         s_own = OWN_DROP;
     }
-    if (!mai_app_runs()) {
-        gfx_hi_frame(false);  // (the Tab5: the copy under the panel needs the normal frame)
+    const bool stops = !mai_app_runs();
+    if (stops || SYSUI_DRAWER) {  // (the drawer of the watch draws over a still picture of each app)
+        gfx_hi_frame(false);      // (the Tab5: the copy under the panel needs the normal frame)
         under_panel(t, t - s_frozen_ms);
         sysui_panel_snap();
+    }
+    if (stops) {
         audio_drone(0, 0, 0, W_SAW);
         audio_drone(1, 0, 0, W_SAW);
     }
@@ -753,7 +756,8 @@ static void frame_layers(int64_t t, int64_t at, bool frozen)
 #endif
     if (sysui_panel_on()) {
         const bool redraw = sysui_panel_redraw();
-        if (!frozen) {
+        if (SYSUI_DRAWER) {  // (the drawer hides the app)
+        } else if (!frozen) {
             mai_app->render(at);  // (an app that runs: its live frame under the panel)
         } else if (redraw) {      // (an item of the panel changed the app: the picture under it again)
             under_panel(t, at);

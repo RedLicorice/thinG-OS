@@ -237,9 +237,11 @@ static const pdef_t *lay_raw(void)
     s_L = SUI_PDEF[k];
     s_ni = 0;
     int vis[17], m = 0;
+#if !CONFIG_TFN_WATCHFACE  // (the drawer has the notices on a page of its own)
     if (notify_count() > 0) {
         vis[m++] = CHIP_NOTE;  // (the board keeps notices: the first chip opens the center)
     }
+#endif
     if (s_items) {
         for (int i = 0; i < s_items->n && m < 17; i++) {
             if (item_shown(i)) {
@@ -250,7 +252,21 @@ static const pdef_t *lay_raw(void)
     if (!m) {
         return &s_L;
     }
+#if CONFIG_TFN_WATCHFACE
+    // the page of the items in the drawer (drawer_round.inc; 412 px, sui_rs)
+    static const pdefi_t DRAWER = {.H = 412,
+                                   .fb = 3,
+                                   .nslot = 6,
+                                   .slot = {{66, 90, 136, 68},
+                                            {210, 90, 136, 68},
+                                            {66, 166, 136, 68},
+                                            {210, 166, 136, 68},
+                                            {66, 242, 136, 68},
+                                            {210, 242, 136, 68}}};
+    const pdefi_t *q = &DRAWER;
+#else
     const pdefi_t *q = &SUI_PDEFI[k];
+#endif
     s_L.H = q->H;
     s_L.tx0 = q->tx0;
     s_L.tx1 = q->tx1;
@@ -421,6 +437,12 @@ static void panel_menu(void)
         app_open(&app_menu);
     }
 }
+#if CONFIG_TFN_WATCHFACE
+static bool in_pbox(const pbox_t *b, int x, int y, int m);
+static void chip_act(int c, int64_t held, bool wheel);
+static void draw_chip(const pdef_t *d, int c, int oy);
+#include "drawer_round.inc"  // the drawer of the watch: the look, the pages and the touches of the panel
+#endif
 // the panel went away (or an app opens): the save, the memory, the grip
 static void panel_gone(int64_t now, bool save)
 {
@@ -438,6 +460,9 @@ static void panel_gone(int64_t now, bool save)
     s_focus = -1;
     heap_caps_free(s_psnap);
     s_psnap = NULL;
+#if CONFIG_TFN_WATCHFACE
+    dw_end();
+#endif
     s_grip_until = now + 4000;
     s_tab_until = 0;
     // (the wheel of the Watcher is a tilt in an app that does not read it: imu_wheel_shift() keeps that tilt still
@@ -515,7 +540,13 @@ int sysui_panel_tick(int64_t now, bool allow)
     if (s_pst == PS_DRAG && got) {
         int lx, ly;
         gfx_touch_to_logical(p.x, p.y, &lx, &ly);
-        float pan = (float)(ly - s_drag_y0 + 24) / d->H;
+#if CONFIG_TFN_WATCHFACE
+        const float H = (float)gfx_h;  // (the drawer fills the panel)
+        (void)d;
+#else
+        const float H = (float)d->H;
+#endif
+        float pan = (float)(ly - s_drag_y0 + 24) / H;
         s_pan = pan < 0 ? 0 : pan > 1 ? 1 : pan;
         if (!p.down) {
             // a release past 35 %, or a flick down (50 mm/s in the last 80 ms or more), opens it
@@ -643,7 +674,11 @@ bool sysui_panel_key(int key)
         return true;
     }
     if (key == SK_BOOT) {
+#if CONFIG_TFN_WATCHFACE
+        dw_back();
+#else
         panel_close();
+#endif
     } else if (key == SK_HOLD) {
         if (s_pmenu) {
             panel_close();
@@ -684,6 +719,10 @@ bool sysui_panel_input(const input_event_t *ev)
         return true;  // (it moves: no control yet)
     }
     const pdef_t *d = lay();
+#if CONFIG_TFN_WATCHFACE
+    dw_input(ev);
+    return true;
+#endif
     const int x = ev->x, y = ev->y;
     switch (ev->kind) {
     case IN_DOWN:
@@ -778,14 +817,14 @@ void sysui_panel_snap(void)
     s_psnap = heap_caps_malloc(n * 2, MALLOC_CAP_SPIRAM);
     s_psnap_w = gfx_w;
     s_psnap_h = gfx_h;
-    if (!s_psnap) {
-        return;
-    }
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0; s_psnap && i < n; i++) {
         uint16_t v = sw16(g_fb[i]);
         v = (uint16_t)((v >> 1) & 0x7BEF);  // half of the light
         s_psnap[i] = sw16(v);
     }
+#if CONFIG_TFN_WATCHFACE
+    dw_begin();
+#endif
 }
 
 // ---- the drawing
@@ -1008,6 +1047,12 @@ void sysui_panel_draw(bool live)
     if (s_pst == PS_OFF) {
         return;
     }
+#if CONFIG_TFN_WATCHFACE
+    (void)live;
+    lay();
+    dw_draw();
+    return;
+#endif
     const pdef_t *d = lay();
     const int H = d->H, shown = (int)lroundf(s_pan * H), oy = shown - H;
     // under the panel: the frozen picture (half the light), or the live frame of an app that runs (half the light)
