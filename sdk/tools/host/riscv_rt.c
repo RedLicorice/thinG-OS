@@ -1,4 +1,4 @@
-// TFN OS SDK: the small helpers that the RISC-V compiler (the Tab5, ESP32-P4) calls in an app file. The firmware does
+// TFN OS SDK: the small helpers that the RISC-V compiler (the Tab5, ESP32-P4; the JC3636F318, ESP32-S31) calls in an app file. The firmware does
 // not give them to the app files (they are not names of the ABI), so mk_app.py links this file into each RISC-V app
 // file. The Xtensa apps do not need them.
 #include <stdint.h>
@@ -22,4 +22,12 @@ int __ctzsi2(uint32_t a)
         n++;
     }
     return n;
+}
+
+// the bytes of a word in the other order (libgcc)
+uint32_t __bswapsi2(uint32_t a)
+{
+    a = ((a >> 8) & 0x00FF00FFu) | ((a & 0x00FF00FFu) << 8);
+    __asm__("" : "+r"(a));  // (else the compiler sees a byte swap in these lines and calls this function again)
+    return a >> 16 | a << 16;
 }

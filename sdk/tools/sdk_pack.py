@@ -43,7 +43,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 import tfn_pkg  # noqa: E402
 
-KINDS = ('lcd349', 'cores3', 'am18', 'watcher', 'tab5', 'am175')
+KINDS = ('lcd349', 'cores3', 'am18', 'watcher', 'tab5', 'am175', 'f318')
 HEADER_LIBS = ('tfdraw', 'tficon', 'kscroll', 'jingle', 'quest_tilt', 't5view', 'sndrel', 'rndlay', 'tf3d', 'rndout',
                'rndview', 'advhint', 'slowtap', 'tapui', 'hebcal', 'aatext', 'bidi', 'qeng', 'oref', 'trktag',
                'clockcore', 'clockfaces')

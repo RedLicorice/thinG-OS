@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 40: 1567 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 41: 1620 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -2095,7 +2095,7 @@ int64_t pad_log_until(void);
 
 ### `gatt.h`
 
-#### `tfn_gatt_on_write` *(only: am175)*
+#### `tfn_gatt_on_write` *(only: am175, f318)*
 
 ```c
 bool tfn_gatt_on_write(void (*cb)(const uint8_t *d, int n));
@@ -2103,7 +2103,7 @@ bool tfn_gatt_on_write(void (*cb)(const uint8_t *d, int n));
 
 The writes of the phone to rx: cb(data, n) runs on the task of the Bluetooth host for each write (n: 1 .. 512). Copy the data and return quickly (no wait, no draw). NULL: no more calls. false: no service for this app.
 
-#### `tfn_gatt_notify` *(only: am175)*
+#### `tfn_gatt_notify` *(only: am175, f318)*
 
 ```c
 int tfn_gatt_notify(const uint8_t *d, int n);
@@ -2111,7 +2111,7 @@ int tfn_gatt_notify(const uint8_t *d, int n);
 
 Send n bytes to the phone (a notification of tx): 0 = sent to the radio, < 0 = TFN_GATT_E_*.
 
-#### `tfn_gatt_connected` *(only: am175)*
+#### `tfn_gatt_connected` *(only: am175, f318)*
 
 ```c
 bool tfn_gatt_connected(void);
@@ -2119,7 +2119,7 @@ bool tfn_gatt_connected(void);
 
 A central uses the service (it subscribed to tx, or wrote to rx), and is still connected.
 
-#### `tfn_gatt_mtu` *(only: am175)*
+#### `tfn_gatt_mtu` *(only: am175, f318)*
 
 ```c
 int tfn_gatt_mtu(void);
@@ -2127,7 +2127,7 @@ int tfn_gatt_mtu(void);
 
 The ATT MTU of that link (a notification has at most MTU - 3 bytes); 0 = no central.
 
-#### `tfn_gatt_rssi` *(only: am175)*
+#### `tfn_gatt_rssi` *(only: am175, f318)*
 
 ```c
 int8_t tfn_gatt_rssi(void);
@@ -2135,7 +2135,7 @@ int8_t tfn_gatt_rssi(void);
 
 The signal of that central in dBm; 127 = no central (or not known).
 
-#### `tfn_gatt_adv_data` *(only: am175)*
+#### `tfn_gatt_adv_data` *(only: am175, f318)*
 
 ```c
 void tfn_gatt_adv_data(const uint8_t *d, int n);
@@ -2143,7 +2143,7 @@ void tfn_gatt_adv_data(const uint8_t *d, int n);
 
 The manufacturer data of the advertising (company 0xFFFF): up to 10 bytes (more are cut; n 0 = none). It stays until the next call or the restart of the board, also after the app closes.
 
-#### `tfn_gatt_busy` *(only: am175)*
+#### `tfn_gatt_busy` *(only: am175, f318)*
 
 ```c
 const char *tfn_gatt_busy(void);
@@ -4728,7 +4728,7 @@ Stop the effects (a short fade), stop the loader and free the memory (the leave(
 
 ### `theme.h`
 
-#### `theme_id` *(only: am175)*
+#### `theme_id` *(only: am175, f318)*
 
 ```c
 theme_id_t theme_id(void);
@@ -4736,7 +4736,7 @@ theme_id_t theme_id(void);
 
 the active theme
 
-#### `theme_name` *(only: am175)*
+#### `theme_name` *(only: am175, f318)*
 
 ```c
 const char *theme_name(theme_id_t t);
@@ -4744,7 +4744,7 @@ const char *theme_name(theme_id_t t);
 
 the name of a theme ("CLASSIC", "AMOLED NERO")
 
-#### `theme_glass` *(only: am175)*
+#### `theme_glass` *(only: am175, f318)*
 
 ```c
 bool theme_glass(void);
@@ -4752,7 +4752,7 @@ bool theme_glass(void);
 
 true when the active theme draws glass on black (AMOLED NERO)
 
-#### `theme_col` *(only: am175)*
+#### `theme_col` *(only: am175, f318)*
 
 ```c
 uint16_t theme_col(uint16_t classic, int role);
@@ -4760,7 +4760,7 @@ uint16_t theme_col(uint16_t classic, int role);
 
 the colour of a THEME_V name: classic in CLASSIC, else the colour of the role of the active theme
 
-#### `theme_role` *(only: am175)*
+#### `theme_role` *(only: am175, f318)*
 
 ```c
 uint16_t theme_role(int role);
@@ -4768,7 +4768,7 @@ uint16_t theme_role(int role);
 
 the colour of a role (THEME_R_*) in the active theme
 
-#### `theme_role_dim` *(only: am175)*
+#### `theme_role_dim` *(only: am175, f318)*
 
 ```c
 uint16_t theme_role_dim(int role);
@@ -4776,7 +4776,7 @@ uint16_t theme_role_dim(int role);
 
 the same, the always-on variant: less light (the standby at night). CLASSIC: the role colour
 
-#### `theme_glass_box` *(only: am175)*
+#### `theme_glass_box` *(only: am175, f318)*
 
 ```c
 void theme_glass_box(int x, int y, int w, int h, int r, int kind);
@@ -4784,7 +4784,7 @@ void theme_glass_box(int x, int y, int w, int h, int r, int kind);
 
 a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass over black). CLASSIC: a plain box in the role colours
 
-#### `theme_glass_ring` *(only: am175)*
+#### `theme_glass_ring` *(only: am175, f318)*
 
 ```c
 void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
@@ -4792,7 +4792,7 @@ void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int 
 
 a soft ring of t px round the box x, y, w x h whose corners have the radius r (out of the box), colour c at alpha a (0..255): the gold edge and the glow of a selected thing
 
-#### `theme_kf` *(only: am175)*
+#### `theme_kf` *(only: am175, f318)*
 
 ```c
 const kfont_t *theme_kf(const kfont_t *f);
@@ -4800,7 +4800,7 @@ const kfont_t *theme_kf(const kfont_t *f);
 
 the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in AMOLED NERO; the same height of the capitals. Another face, or CLASSIC: f
 
-#### `theme_kf_num` *(only: am175)*
+#### `theme_kf_num` *(only: am175, f318)*
 
 ```c
 const kfont_t *theme_kf_num(const kfont_t *f);
@@ -4808,7 +4808,7 @@ const kfont_t *theme_kf_num(const kfont_t *f);
 
 the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in AMOLED NERO. CLASSIC: f
 
-#### `theme_mono` *(only: am175)*
+#### `theme_mono` *(only: am175, f318)*
 
 ```c
 const mfont_t *theme_mono(int size);
@@ -4816,7 +4816,7 @@ const mfont_t *theme_mono(int size);
 
 the big figures THEME_MONO_* (JetBrains Mono: digits, ':', '-', '+', '%', ' ', the degree 0xB0); NULL in CLASSIC
 
-#### `theme_id` *(only: am175)*
+#### `theme_id` *(only: am175, f318)*
 
 ```c
 static inline theme_id_t theme_id(void);
@@ -4824,7 +4824,7 @@ static inline theme_id_t theme_id(void);
 
 (The comment of the declarations above applies.)
 
-#### `theme_glass` *(only: am175)*
+#### `theme_glass` *(only: am175, f318)*
 
 ```c
 static inline bool theme_glass(void);
@@ -4832,7 +4832,7 @@ static inline bool theme_glass(void);
 
 (The comment of the declarations above applies.)
 
-#### `theme_role` *(only: am175)*
+#### `theme_role` *(only: am175, f318)*
 
 ```c
 static inline uint16_t theme_role(int role);
@@ -4840,7 +4840,7 @@ static inline uint16_t theme_role(int role);
 
 (The comment of the declarations above applies.)
 
-#### `theme_role_dim` *(only: am175)*
+#### `theme_role_dim` *(only: am175, f318)*
 
 ```c
 static inline uint16_t theme_role_dim(int role);
@@ -4848,7 +4848,7 @@ static inline uint16_t theme_role_dim(int role);
 
 (The comment of the declarations above applies.)
 
-#### `theme_glass_box` *(only: am175)*
+#### `theme_glass_box` *(only: am175, f318)*
 
 ```c
 static inline void theme_glass_box(int x, int y, int w, int h, int r, int kind);
@@ -4856,7 +4856,7 @@ static inline void theme_glass_box(int x, int y, int w, int h, int r, int kind);
 
 (The comment of the declarations above applies.)
 
-#### `theme_glass_ring` *(only: am175)*
+#### `theme_glass_ring` *(only: am175, f318)*
 
 ```c
 static inline void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
@@ -4864,7 +4864,7 @@ static inline void theme_glass_ring(int x, int y, int w, int h, int r, int t, ui
 
 (The comment of the declarations above applies.)
 
-#### `theme_kf` *(only: am175)*
+#### `theme_kf` *(only: am175, f318)*
 
 ```c
 static inline const kfont_t *theme_kf(const kfont_t *f);
@@ -4872,7 +4872,7 @@ static inline const kfont_t *theme_kf(const kfont_t *f);
 
 (The comment of the declarations above applies.)
 
-#### `theme_kf_num` *(only: am175)*
+#### `theme_kf_num` *(only: am175, f318)*
 
 ```c
 static inline const kfont_t *theme_kf_num(const kfont_t *f);
@@ -4880,7 +4880,7 @@ static inline const kfont_t *theme_kf_num(const kfont_t *f);
 
 (The comment of the declarations above applies.)
 
-#### `theme_mono` *(only: am175)*
+#### `theme_mono` *(only: am175, f318)*
 
 ```c
 static inline const mfont_t *theme_mono(int size);
@@ -5074,44 +5074,44 @@ ESP-IDF functions that no built-in app calls. They come from `main/tfn_abi_extra
 
 | Name | Permission class | Rev | Why |
 | --- | --- | --- | --- |
-| `__ledf2` | none | 11 | the compare of two doubles (a <= b): the code of gcc for any app with double math |
-| `_uart_set_pin6` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `ceil` | none | 11 | the math of the C library (double): the SDR app |
-| `esp_wifi_clear_ap_list` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: frees the list of a scan that the app does not read |
-| `esp_wifi_get_channel` | none | 1 | the WIFI SCAN example: the channel of the board now (only a read) |
-| `esp_wifi_scan_get_ap_num` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: the number of networks of the last scan |
-| `esp_wifi_scan_get_ap_records` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: the networks of the last scan |
-| `esp_wifi_scan_start` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: a scan of all channels or of one channel |
-| `esp_wifi_scan_stop` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: stops a scan in leave() |
-| `esp_wifi_sta_get_ap_info` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 1 | the WIFI SCAN example: the network that the board uses now |
-| `exp` | none | 11 | the math of the C library (double) |
-| `fabs` | none | 11 | the math of the C library (double): the SDR app |
-| `i2c_del_master_bus` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 15 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
-| `i2c_master_get_bus_handle` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 15 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
-| `i2c_master_probe` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 15 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
-| `i2c_new_master_bus` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 2 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
-| `llround` | none | 11 | the math of the C library (double): the SDR app (the frequencies in Hz) |
-| `log10` | none | 11 | the math of the C library (double): the SDR app (the frequency marks) |
-| `lround` | none | 11 | the math of the C library (double): the SDR app (the points of the frequencies) |
-| `net2_peer_info` | none | 33 | a core app as an app file on a kind with a small app slot: the name and the state of the friend in a duel |
-| `pow` | none | 11 | the math of the C library (double): the SDR app (the frequency marks) |
-| `uart_driver_delete` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_driver_install` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_flush_input` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_get_baudrate` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_get_buffered_data_len` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_is_driver_installed` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_param_config` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_read_bytes` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_baudrate` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_line_inverse` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_loop_back` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_parity` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_rx_timeout` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_stop_bits` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_set_word_length` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_wait_tx_done` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
-| `uart_write_bytes` | `gpio` (USE THE PINS OF THE BOARD) | 14 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `__ledf2` | none | 41 | the compare of two doubles (a <= b): the code of gcc for any app with double math |
+| `_uart_set_pin6` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `ceil` | none | 41 | the math of the C library (double): the SDR app |
+| `esp_wifi_clear_ap_list` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: frees the list of a scan that the app does not read |
+| `esp_wifi_get_channel` | none | 41 | the WIFI SCAN example: the channel of the board now (only a read) |
+| `esp_wifi_scan_get_ap_num` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: the number of networks of the last scan |
+| `esp_wifi_scan_get_ap_records` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: the networks of the last scan |
+| `esp_wifi_scan_start` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: a scan of all channels or of one channel |
+| `esp_wifi_scan_stop` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: stops a scan in leave() |
+| `esp_wifi_sta_get_ap_info` | `wifi.scan` (SCAN THE WIFI NETWORKS) | 41 | the WIFI SCAN example: the network that the board uses now |
+| `exp` | none | 41 | the math of the C library (double) |
+| `fabs` | none | 41 | the math of the C library (double): the SDR app |
+| `i2c_del_master_bus` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 41 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
+| `i2c_master_get_bus_handle` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 41 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
+| `i2c_master_probe` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 41 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
+| `i2c_new_master_bus` | `bus` (USE THE I2C AND SPI BUSES OF THE BOARD) | 41 | the I2C master driver of ESP-IDF: the I2C SCANNER app (a probe of each address; the bus of the system by its handle, or a bus of its own on a free port) |
+| `llround` | none | 41 | the math of the C library (double): the SDR app (the frequencies in Hz) |
+| `log10` | none | 41 | the math of the C library (double): the SDR app (the frequency marks) |
+| `lround` | none | 41 | the math of the C library (double): the SDR app (the points of the frequencies) |
+| `net2_peer_info` | none | 41 | a core app as an app file on a kind with a small app slot: the name and the state of the friend in a duel |
+| `pow` | none | 41 | the math of the C library (double): the SDR app (the frequency marks) |
+| `uart_driver_delete` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_driver_install` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_flush_input` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_get_baudrate` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_get_buffered_data_len` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_is_driver_installed` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_param_config` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_read_bytes` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_baudrate` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_line_inverse` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_loop_back` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_parity` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_rx_timeout` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_stop_bits` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_set_word_length` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_wait_tx_done` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
+| `uart_write_bytes` | `gpio` (USE THE PINS OF THE BOARD) | 41 | the UART driver of ESP-IDF: the SERIAL MONITOR app (a serial device on the free pins; the app deletes the driver in leave) |
 
 ## Compiler runtime (automatic)
 
@@ -5148,9 +5148,9 @@ The task and queue functions of FreeRTOS. A task of an app must end before the a
 - `pvTaskGetThreadLocalStoragePointer`
 - `uxQueueMessagesWaiting`
 - `uxQueueSpacesAvailable`
-- `uxTaskGetNumberOfTasks` *(only: am175)*
+- `uxTaskGetNumberOfTasks` *(only: am175, f318)*
 - `uxTaskGetStackHighWaterMark`
-- `uxTaskGetSystemState` *(only: am175)*
+- `uxTaskGetSystemState` *(only: am175, f318)*
 - `uxTaskPriorityGet`
 - `vPortExitCritical`
 - `vPortExitCriticalMultiCore` *(only: tab5)*
@@ -5160,8 +5160,8 @@ The task and queue functions of FreeRTOS. A task of an app must end before the a
 - `vTaskDelay`
 - `vTaskDelete`: the system notes the tasks of an app file; while one runs, the code of the app stays in memory
 - `vTaskDeleteWithCaps`: the system notes the tasks of an app file; while one runs, the code of the app stays in memory
-- `vTaskGetInfo` *(only: am175)*
-- `vTaskSetTimeOutState` *(only: am175, am18, cores3, crow7, lcd349, tab5)*
+- `vTaskGetInfo` *(only: am175, f318)*
+- `vTaskSetTimeOutState` *(only: am175, am18, cores3, crow7, f318, lcd349, tab5)*
 - `vTaskSuspendAll`
 - `xPortEnterCriticalTimeout`
 - `xQueueCreateCountingSemaphore`
@@ -5176,6 +5176,7 @@ The task and queue functions of FreeRTOS. A task of an app must end before the a
 - `xQueueGenericSend`
 - `xQueueGetMutexHolder`
 - `xQueueGiveMutexRecursive`
+- `xQueuePeek` *(only: f318)*
 - `xQueueReceive`
 - `xQueueSemaphoreTake`
 - `xQueueTakeMutexRecursive`
@@ -5185,9 +5186,12 @@ The task and queue functions of FreeRTOS. A task of an app must end before the a
 - `xTaskCreatePinnedToCoreWithCaps`: the system notes the tasks of an app file; while one runs, the code of the app stays in memory
 - `xTaskDelayUntil`
 - `xTaskGenericNotify`
+- `xTaskGenericNotifyStateClear` *(only: f318)*
+- `xTaskGenericNotifyWait` *(only: f318)*
 - `xTaskGetCoreID`
 - `xTaskGetCurrentTaskHandle`
 - `xTaskGetCurrentTaskHandleForCore`
+- `xTaskGetHandle` *(only: f318)*
 - `xTaskGetSchedulerState`
 - `xTaskGetStaticBuffers`
 - `xTaskGetTickCount`
@@ -5210,13 +5214,17 @@ The ESP-IDF functions that apps can call (time, log, random numbers, memory, the
 - `esp_http_client_get_content_length`
 - `esp_http_client_get_status_code`
 - `esp_http_client_init`
+- `esp_http_client_open` *(only: f318)*
 - `esp_http_client_perform`
 - `esp_http_client_prepare`
+- `esp_http_client_read` *(only: f318)*
+- `esp_http_client_read_response` *(only: f318)*
 - `esp_http_client_request_send`
 - `esp_http_client_set_header`
 - `esp_http_client_set_post_field`
 - `esp_http_client_set_redirection`
 - `esp_http_client_set_url`
+- `esp_http_client_set_user_data` *(only: f318)*
 - `esp_http_client_write`
 - `esp_log`
 - `esp_log_buffer_hex_internal` *(only: cores3, crow7, watcher)*
@@ -5306,6 +5314,7 @@ The ESP-IDF functions that apps can call (time, log, random numbers, memory, the
 - `esp_transport_tcp_init`
 - `esp_transport_tcp_set_interface_name`
 - `esp_transport_tcp_set_keep_alive`
+- `esp_transport_translate_error` *(only: f318)*
 - `esp_transport_utils_ms_to_timeval`
 - `esp_transport_write`
 - `esp_transport_ws_get_read_opcode`
@@ -5333,9 +5342,9 @@ The ESP-IDF functions that apps can call (time, log, random numbers, memory, the
 - `heap_caps_get_info`
 - `heap_caps_get_largest_free_block`
 - `heap_caps_get_minimum_free_size`
-- `heap_caps_get_total_size` *(only: am175, cores3, crow7, lcd349)*
+- `heap_caps_get_total_size` *(only: am175, cores3, crow7, f318, lcd349)*
 - `heap_caps_malloc`: the system notes each block of an app file and frees it when the app closes
-- `heap_caps_print_heap_info` *(only: am175)*
+- `heap_caps_print_heap_info` *(only: am175, f318)*
 - `httpd_query_key_value`
 - `httpd_register_uri_handler`
 - `httpd_req_get_url_query_len`
@@ -5425,10 +5434,10 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `adc_cali_create_scheme_curve_fitting` *(only: cores3, crow7, lcd349, watcher)*
 - `adc_cali_delete_scheme_curve_fitting` *(only: cores3, crow7, lcd349)*
 - `adc_cali_raw_to_voltage` *(only: cores3, crow7, lcd349, watcher)*
-- `adc_oneshot_config_channel` *(only: cores3, crow7, lcd349, watcher)*
+- `adc_oneshot_config_channel` *(only: cores3, crow7, f318, lcd349, watcher)*
 - `adc_oneshot_del_unit` *(only: cores3, crow7, lcd349)*
-- `adc_oneshot_new_unit` *(only: cores3, crow7, lcd349, watcher)*
-- `adc_oneshot_read` *(only: cores3, crow7, lcd349, watcher)*
+- `adc_oneshot_new_unit` *(only: cores3, crow7, f318, lcd349, watcher)*
+- `adc_oneshot_read` *(only: cores3, crow7, f318, lcd349, watcher)*
 - `asinf`
 - `atan2f`
 - `atanf`
@@ -5441,21 +5450,36 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `ble_gap_adv_stop`
 - `ble_gap_conn_active`
 - `ble_gap_conn_find`
+- `ble_gap_disc` *(only: f318)*
 - `ble_gap_disc_active`
+- `ble_gap_disc_cancel` *(only: f318)*
+- `ble_gap_read_le_phy` *(only: f318)*
 - `ble_gap_security_initiate`
+- `ble_gap_set_data_len` *(only: f318)*
+- `ble_gap_set_prefered_le_phy` *(only: f318)*
 - `ble_gap_terminate`
 - `ble_gap_unpair`
 - `ble_gap_update_params`
+- `ble_gattc_disc_all_chrs` *(only: f318)*
+- `ble_gattc_disc_all_dscs` *(only: f318)*
+- `ble_gattc_disc_all_svcs` *(only: f318)*
+- `ble_gattc_read` *(only: f318)*
+- `ble_gattc_read_by_uuid` *(only: f318)*
+- `ble_gattc_write` *(only: f318)*
+- `ble_gattc_write_flat` *(only: f318)*
 - `ble_gatts_chr_updated`
 - `ble_gatts_indicate`
 - `ble_gatts_indicate_custom`
 - `ble_gatts_notify`
 - `ble_gatts_notify_custom`
+- `ble_hs_adv_parse_fields` *(only: f318)*
 - `ble_hs_id_copy_addr`
+- `ble_hs_id_infer_auto` *(only: f318)*
 - `ble_uuid_cmp`
 - `ble_uuid_flat`
 - `ble_uuid_init_from_buf`
 - `ble_uuid_length`
+- `ble_uuid_to_str` *(only: f318)*
 - `ble_uuid_u16`
 - `ceilf`
 - `cos`
@@ -5470,7 +5494,7 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `fprintf` *(only: tab5)*
 - `fputc` *(only: tab5)*
 - `gpio_config`
-- `gpio_config_as_analog` *(only: cores3, crow7, lcd349, watcher)*
+- `gpio_config_as_analog` *(only: cores3, crow7, f318, lcd349, watcher)*
 - `gpio_func_sel`
 - `gpio_get_level`
 - `gpio_input_enable`
@@ -5487,26 +5511,27 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `gpio_pullup_dis`
 - `gpio_pullup_en`
 - `gpio_reset_pin`
-- `gpio_set_direction` *(only: am175, am18, cores3, crow7, lcd349, tab5)*
-- `gpio_set_drive_capability` *(only: am175, am18, cores3, crow7, lcd349, tab5)*
+- `gpio_set_direction` *(only: am175, am18, cores3, crow7, f318, lcd349, tab5)*
+- `gpio_set_drive_capability` *(only: am175, am18, cores3, crow7, f318, lcd349, tab5)*
 - `gpio_set_intr_type`
 - `gpio_set_level`
-- `gpio_set_pull_mode` *(only: am175, cores3, crow7, lcd349, tab5, watcher)*
+- `gpio_set_pull_mode` *(only: am175, cores3, crow7, f318, lcd349, tab5, watcher)*
 - `hypotf`
 - `i2c_master_bus_add_device`
 - `i2c_master_bus_rm_device`
 - `i2c_master_multi_buffer_transmit`
-- `i2c_master_receive` *(only: am175, cores3, crow7, watcher)*
+- `i2c_master_receive` *(only: am175, cores3, crow7, f318, watcher)*
 - `i2c_master_transmit`
 - `i2c_master_transmit_receive`
-- `ledc_bind_channel_timer` *(only: lcd349, tab5, watcher)*
-- `ledc_channel_config` *(only: lcd349, tab5, watcher)*
-- `ledc_set_duty` *(only: lcd349, tab5, watcher)*
-- `ledc_set_duty_with_hpoint` *(only: lcd349, tab5, watcher)*
-- `ledc_timer_config` *(only: lcd349, tab5, watcher)*
-- `ledc_timer_resume` *(only: lcd349, tab5, watcher)*
-- `ledc_timer_rst` *(only: lcd349, tab5, watcher)*
-- `ledc_update_duty` *(only: lcd349, tab5, watcher)*
+- `ledc_bind_channel_timer` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_channel_config` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_set_duty` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_set_duty_with_hpoint` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_stop` *(only: f318)*
+- `ledc_timer_config` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_timer_resume` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_timer_rst` *(only: f318, lcd349, tab5, watcher)*
+- `ledc_update_duty` *(only: f318, lcd349, tab5, watcher)*
 - `log10f`
 - `log2f`
 - `logf`
@@ -5585,6 +5610,20 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `mbedtls_ccm_starts`
 - `mbedtls_ccm_update`
 - `mbedtls_ccm_update_ad`
+- `mbedtls_chacha20_free` *(only: f318)*
+- `mbedtls_chacha20_init` *(only: f318)*
+- `mbedtls_chacha20_setkey` *(only: f318)*
+- `mbedtls_chacha20_starts` *(only: f318)*
+- `mbedtls_chacha20_update` *(only: f318)*
+- `mbedtls_chachapoly_auth_decrypt` *(only: f318)*
+- `mbedtls_chachapoly_encrypt_and_tag` *(only: f318)*
+- `mbedtls_chachapoly_finish` *(only: f318)*
+- `mbedtls_chachapoly_free` *(only: f318)*
+- `mbedtls_chachapoly_init` *(only: f318)*
+- `mbedtls_chachapoly_setkey` *(only: f318)*
+- `mbedtls_chachapoly_starts` *(only: f318)*
+- `mbedtls_chachapoly_update` *(only: f318)*
+- `mbedtls_chachapoly_update_aad` *(only: f318)*
 - `mbedtls_cipher_cmac_finish`
 - `mbedtls_cipher_cmac_starts`
 - `mbedtls_cipher_cmac_update`
@@ -5617,6 +5656,7 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `mbedtls_ecdsa_verify_restartable`
 - `mbedtls_ecp_check_privkey`
 - `mbedtls_ecp_check_pubkey`
+- `mbedtls_ecp_check_pubkey_soft` *(only: f318)*
 - `mbedtls_ecp_copy`
 - `mbedtls_ecp_gen_privkey`
 - `mbedtls_ecp_get_type`
@@ -5792,6 +5832,11 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `mbedtls_pkcs5_pbes2_ext`
 - `mbedtls_pkcs5_pbkdf2_hmac_ext`
 - `mbedtls_platform_zeroize`
+- `mbedtls_poly1305_finish` *(only: f318)*
+- `mbedtls_poly1305_free` *(only: f318)*
+- `mbedtls_poly1305_init` *(only: f318)*
+- `mbedtls_poly1305_starts` *(only: f318)*
+- `mbedtls_poly1305_update` *(only: f318)*
 - `mbedtls_psa_aead_abort`
 - `mbedtls_psa_aead_decrypt`
 - `mbedtls_psa_aead_encrypt`
@@ -5998,7 +6043,7 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `nvs_erase_key`
 - `nvs_get_blob`
 - `nvs_get_i8`
-- `nvs_get_stats` *(only: am175)*
+- `nvs_get_stats` *(only: am175, f318)*
 - `nvs_get_str`
 - `nvs_get_u16`
 - `nvs_get_u32`
@@ -6051,6 +6096,7 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `psa_raw_key_agreement`
 - `psa_reset_key_attributes`
 - `psa_sign_hash`
+- `psa_sign_message` *(only: f318)*
 - `psa_verify_hash`
 - `psa_verify_message`
 - `roundf`
@@ -6080,21 +6126,28 @@ The math functions of the C library. Use the `float` versions (`sinf`, `sqrtf`) 
 - `ulTaskGetIdleRunTimeCounterForCore`
 - `vEventGroupDelete`
 - `vRingbufferDelete`
-- `vRingbufferDeleteWithCaps` *(only: am175, cores3, crow7, lcd349, watcher)*
+- `vRingbufferDeleteWithCaps` *(only: am175, cores3, crow7, f318, lcd349, watcher)*
 - `vRingbufferGetInfo`
 - `vRingbufferReturnItem`
+- `vStreamBufferDelete` *(only: f318)*
+- `vStreamBufferGenericDeleteWithCaps` *(only: f318)*
 - `vsnprintf` *(only: tab5)*
 - `xEventGroupClearBits`
 - `xEventGroupCreate`
 - `xEventGroupSetBits`
 - `xEventGroupWaitBits`
-- `xRingbufferCreate` *(only: am175, am18, cores3, crow7, lcd349, tab5)*
-- `xRingbufferCreateStatic` *(only: am175, cores3, crow7, lcd349, watcher)*
-- `xRingbufferCreateWithCaps` *(only: am175, cores3, crow7, lcd349, watcher)*
+- `xRingbufferCreate` *(only: am175, am18, cores3, crow7, f318, lcd349, tab5)*
+- `xRingbufferCreateStatic` *(only: am175, cores3, crow7, f318, lcd349, watcher)*
+- `xRingbufferCreateWithCaps` *(only: am175, cores3, crow7, f318, lcd349, watcher)*
 - `xRingbufferGetCurFreeSize`
-- `xRingbufferReceive` *(only: am175, cores3, crow7, lcd349)*
+- `xRingbufferReceive` *(only: am175, cores3, crow7, f318, lcd349)*
 - `xRingbufferReceiveUpTo`
 - `xRingbufferSend`
+- `xStreamBufferGenericCreateStatic` *(only: f318)*
+- `xStreamBufferGenericCreateWithCaps` *(only: f318)*
+- `xStreamBufferGetStaticBuffers` *(only: f318)*
+- `xStreamBufferReceive` *(only: f318)*
+- `xStreamBufferSend` *(only: f318)*
 - `xTimerCreate` *(only: cores3, crow7)*
 - `xTimerGenericCommand` *(only: cores3, crow7)*
 - `xTimerIsTimerActive` *(only: cores3, crow7)*

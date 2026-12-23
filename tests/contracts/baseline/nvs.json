@@ -1,5 +1,15 @@
 {
  "keys": {
+  "<?>": [
+   "/data/ai_limits.kew",
+   "/data/ai_limits.key",
+   "/data/ai_limits.txt",
+   "ai_limits",
+   "ai_limits_alm",
+   "ai_limits_avol",
+   "ai_limits_ivl",
+   "ai_limits_scr"
+  ],
   "<?ns>": [
    "tz"
   ],
@@ -38,6 +48,7 @@
    "bk_lang",
    "bk_page",
    "bk_sw",
+   "bn_tbl",
    "bright",
    "bt_mapv",
    "btk_speed",
@@ -53,6 +64,7 @@
    "bv_n",
    "bv_snd",
    "bv_speed",
+   "cam_timer",
    "cc_lang",
    "cc_mode",
    "cc_oinc",
@@ -62,6 +74,9 @@
    "ch_lvl",
    "ch_side",
    "ch_tilt",
+   "chg_lim",
+   "ck_dclean",
+   "ck_face",
    "ck_home",
    "ck_l%d",
    "ck_lang",
@@ -129,6 +144,7 @@
    "drm%02d",
    "drm_set",
    "exp_n",
+   "f318_drv",
    "fav_%d",
    "fav_n",
    "fil_root",
@@ -275,6 +291,8 @@
    "nt_dndw",
    "nt_game",
    "nt_off",
+   "oc_mon",
+   "oc_voice",
    "ohm_best",
    "ohm_lvl",
    "ohm_nb",
@@ -321,6 +339,8 @@
    "pads_set2",
    "pads_set3",
    "pb_tilt",
+   "pc_ip",
+   "pc_port",
    "pin_best",
    "pmu_a3off",
    "pong_best",
@@ -375,6 +395,7 @@
    "sb_slots",
    "sb_w",
    "scr_key",
+   "scr_turn",
    "sdr_avg",
    "sdr_c",
    "sdr_cmap",
@@ -399,6 +420,7 @@
    "ser_src",
    "ser_view",
    "ser_wired",
+   "shut_tab",
    "sig_in",
    "sig_ln",
    "sig_lseen",
@@ -473,7 +495,10 @@
    "tn_inst",
    "trivia_snd",
    "trivia_time",
+   "tz_dst",
    "ui_snd",
+   "upd_auto",
+   "upd_night",
    "volume",
    "wake_mv",
    "weather_lang",
@@ -482,6 +507,9 @@
    "weather_unit",
    "weather_wind",
    "wf_%08lx",
+   "wf_col%d",
+   "wf_home",
+   "wf_opt",
    "whk_b%d",
    "whk_lvl",
    "whk_sel",
@@ -558,6 +586,12 @@
    "%s:%s",
    "s%06lx%08lx"
   ],
+  "tfnupd": [
+   "skip",
+   "told",
+   "url",
+   "want"
+  ],
   "vpn": [
    "cfg",
    "priv"
@@ -588,6 +622,7 @@
   "tfnpool",
   "tfnpub",
   "tfnsec",
+  "tfnupd",
   "vpn",
   "webauth",
   "wifi"
@@ -618,6 +653,9 @@
   "nv_get_u32 (main/tfn_pool.c, arg 0)",
   "nv_set (main/tfn_pool.c, arg 0)",
   "nv_set_u32 (main/tfn_pool.c, arg 0)",
-  "put_text (main/pad_config.c, arg 0)"
+  "put_text (main/pad_config.c, arg 0)",
+  "store_del (main/settings.c, arg 0)",
+  "text_get (main/updater.c, arg 0)",
+  "text_set (main/updater.c, arg 0)"
  ]
 }

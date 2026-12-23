@@ -81,6 +81,9 @@
   "GET /api/sweep": [
    "main/web_sys.c"
   ],
+  "GET /api/update": [
+   "main/updater.c"
+  ],
   "GET /api/usbphones": [
    "main/web_sys.c"
   ],
@@ -171,6 +174,9 @@
   "POST /api/splash": [
    "main/web_sys.c"
   ],
+  "POST /api/update": [
+   "main/updater.c"
+  ],
   "POST /app/*": [
    "main/tfn_web.c"
   ],
@@ -212,6 +218,7 @@
   "GET /api/screen",
   "GET /api/splash",
   "GET /api/sweep",
+  "GET /api/update",
   "GET /api/usbphones",
   "GET /api/vpn",
   "GET /api/walkie",
@@ -242,6 +249,7 @@
   "POST /api/pool",
   "POST /api/pub",
   "POST /api/splash",
+  "POST /api/update",
   "POST /app/*",
   "POST /files",
   "POST /login",

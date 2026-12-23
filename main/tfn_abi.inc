@@ -3,7 +3,7 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#define TFN_ABI_REV 40
+#define TFN_ABI_REV 41
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1516,34 +1516,46 @@ ELFSYM(ha_template, 0x4dc76425, 0x71bc0e53)
 ELFSYM(gfx_hi, 0xaa6f936a, 0xcbb154ce)
 ELFSYM(gfx_hi_want, 0xf3f9a511, 0x1df729e8)
 #endif
-#if TFN_KIND_AM175 || TFN_KIND_AM18 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349 || TFN_KIND_TAB5
+#if TFN_KIND_AM175 || TFN_KIND_AM18 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_LCD349 || TFN_KIND_TAB5
 ELFSYM(gpio_set_direction, 0x31fab173, 0xbf30e545)
 ELFSYM(gpio_set_drive_capability, 0xc94e3eb1, 0xe5832c61)
 ELFSYM(vTaskSetTimeOutState, 0x5cdaa0fc, 0x08699074)
 ELFSYM(xRingbufferCreate, 0x84efa1e7, 0x2de4bb14)
 #endif
-#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349 || TFN_KIND_TAB5 || TFN_KIND_WATCHER
+#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_LCD349 || TFN_KIND_TAB5 || TFN_KIND_WATCHER
 ELFSYM(gpio_set_pull_mode, 0x190acc4d, 0xa0e06d9f)
 #endif
-#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349 || TFN_KIND_WATCHER
+#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_LCD349 || TFN_KIND_WATCHER
 ELFSYM(vRingbufferDeleteWithCaps, 0x98d69fb7, 0xcb94eda7)
 ELFSYM(xRingbufferCreateStatic, 0x49be692d, 0xa501571a)
 ELFSYM(xRingbufferCreateWithCaps, 0x8e07d64a, 0x8c34ec27)
 #endif
-#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349
+#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_LCD349
 ELFSYM(heap_caps_get_total_size, 0x8d443325, 0xe25cb1b6)
 ELFSYM(xRingbufferReceive, 0xbff3a254, 0xecc2130c)
 #endif
-#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_WATCHER
+#if TFN_KIND_AM175 || TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_WATCHER
 ELFSYM(i2c_master_receive, 0x27364b6c, 0x194be4f1)
 #endif
-#if TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349 || TFN_KIND_WATCHER
-ELFSYM(adc_cali_create_scheme_curve_fitting, 0xe2c2ec48, 0x5424f422)
-ELFSYM(adc_cali_raw_to_voltage, 0x58e708a1, 0x1398ed30)
+#if TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_F318 || TFN_KIND_LCD349 || TFN_KIND_WATCHER
 ELFSYM(adc_oneshot_config_channel, 0xa4f36b81, 0xb7d57d56)
 ELFSYM(adc_oneshot_new_unit, 0xb21ad03e, 0x829c202d)
 ELFSYM(adc_oneshot_read, 0x65b5a4f3, 0x0df444e7)
 ELFSYM(gpio_config_as_analog, 0xce3836cf, 0x15ccff72)
+#endif
+#if TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349 || TFN_KIND_WATCHER
+ELFSYM(adc_cali_create_scheme_curve_fitting, 0xe2c2ec48, 0x5424f422)
+ELFSYM(adc_cali_raw_to_voltage, 0x58e708a1, 0x1398ed30)
+#endif
+#if TFN_KIND_F318 || TFN_KIND_LCD349 || TFN_KIND_TAB5 || TFN_KIND_WATCHER
+ELFSYM(ledc_bind_channel_timer, 0xef7e8459, 0x02b3fcab)
+ELFSYM(ledc_channel_config, 0x8a5ba26e, 0x4621dc95)
+ELFSYM(ledc_set_duty, 0x881a82d5, 0x4edea102)
+ELFSYM(ledc_set_duty_with_hpoint, 0x23b712e1, 0xa83bd987)
+ELFSYM(ledc_timer_config, 0x27613180, 0x11196eb2)
+ELFSYM(ledc_timer_resume, 0xee32aff1, 0xab44ebc4)
+ELFSYM(ledc_timer_rst, 0xd24ee08b, 0xbb60518d)
+ELFSYM(ledc_update_duty, 0xa6f7e2ba, 0x87ec3cfc)
 #endif
 #if TFN_KIND_CORES3 || TFN_KIND_CROW7 || TFN_KIND_LCD349
 ELFSYM(adc_cali_delete_scheme_curve_fitting, 0x1376fb35, 0xed65c092)
@@ -1554,33 +1566,14 @@ ELFSYM(esp_log_buffer_hex_internal, 0x87d511e5, 0x8e24c4b4)
 ELFSYM(spi_device_get_actual_freq, 0x1e892815, 0xfc090636)
 ELFSYM(spi_device_transmit, 0xb593d459, 0x76199ceb)
 #endif
-#if TFN_KIND_LCD349 || TFN_KIND_TAB5 || TFN_KIND_WATCHER
-ELFSYM(ledc_bind_channel_timer, 0xef7e8459, 0x02b3fcab)
-ELFSYM(ledc_channel_config, 0x8a5ba26e, 0x4621dc95)
-ELFSYM(ledc_set_duty, 0x881a82d5, 0x4edea102)
-ELFSYM(ledc_set_duty_with_hpoint, 0x23b712e1, 0xa83bd987)
-ELFSYM(ledc_timer_config, 0x27613180, 0x11196eb2)
-ELFSYM(ledc_timer_resume, 0xee32aff1, 0xab44ebc4)
-ELFSYM(ledc_timer_rst, 0xd24ee08b, 0xbb60518d)
-ELFSYM(ledc_update_duty, 0xa6f7e2ba, 0x87ec3cfc)
-#endif
-#if TFN_KIND_CORES3 || TFN_KIND_CROW7
-ELFSYM(xTimerCreate, 0x67d5fd18, 0x365415a6)
-ELFSYM(xTimerGenericCommand, 0xdc55718e, 0xf676d427)
-ELFSYM(xTimerIsTimerActive, 0x1c36e21f, 0x59f748ac)
-#endif
-#if TFN_KIND_LCD349 || TFN_KIND_TAB5
-ELFSYM(ble_midi_mtu, 0x4c0a8f65, 0xc83dc016)
-ELFSYM(ble_midi_received, 0xefd2f7d4, 0xb73c3ac4)
-#endif
-#if TFN_KIND_AM175
+#if TFN_KIND_AM175 || TFN_KIND_F318
 ELFSYM(heap_caps_print_heap_info, 0xa25371f1, 0xe71cab2e)
 ELFSYM(nvs_get_stats, 0xcb665e29, 0x848876b0)
 ELFSYM(uxTaskGetNumberOfTasks, 0xcbf7dcdf, 0xe29737e5)
 ELFSYM(uxTaskGetSystemState, 0x6a46d163, 0xf63f2290)
 ELFSYM(vTaskGetInfo, 0xa924bd28, 0xea6321b8)
 #endif
-#if (TFN_KIND_AM175) && (defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT)
+#if (TFN_KIND_AM175 || TFN_KIND_F318) && (defined(CONFIG_TFN_APP_GATT) && CONFIG_TFN_APP_GATT)
 ELFSYM(tfn_gatt_adv_data, 0x1d0fd2ff, 0x247c36b8)
 ELFSYM(tfn_gatt_busy, 0x08a6f1c8, 0x1ebe2b19)
 ELFSYM(tfn_gatt_connected, 0x1d9ee948, 0xed46bdbf)
@@ -1589,7 +1582,7 @@ ELFSYM(tfn_gatt_notify, 0xb8650454, 0x84d53da6)
 ELFSYM(tfn_gatt_on_write, 0x238d242c, 0xfa382890)
 ELFSYM(tfn_gatt_rssi, 0xb322a0d6, 0xeac53490)
 #endif
-#if (TFN_KIND_AM175) && (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
+#if (TFN_KIND_AM175 || TFN_KIND_F318) && (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
 ELFSYM(theme_col, 0x1da8449f, 0x706619ad)
 ELFSYM(theme_glass, 0x98a6e465, 0xb03a2730)
 ELFSYM(theme_glass_box, 0x907c812b, 0xf2dab3ab)
@@ -1601,6 +1594,70 @@ ELFSYM(theme_mono, 0xe1fffc38, 0xed955158)
 ELFSYM(theme_name, 0x38fb51b4, 0x084f8d53)
 ELFSYM(theme_role, 0x385b0783, 0x0fc386ac)
 ELFSYM(theme_role_dim, 0x9e70fa02, 0x47c3f44a)
+#endif
+#if TFN_KIND_CORES3 || TFN_KIND_CROW7
+ELFSYM(xTimerCreate, 0x67d5fd18, 0x365415a6)
+ELFSYM(xTimerGenericCommand, 0xdc55718e, 0xf676d427)
+ELFSYM(xTimerIsTimerActive, 0x1c36e21f, 0x59f748ac)
+#endif
+#if TFN_KIND_LCD349 || TFN_KIND_TAB5
+ELFSYM(ble_midi_mtu, 0x4c0a8f65, 0xc83dc016)
+ELFSYM(ble_midi_received, 0xefd2f7d4, 0xb73c3ac4)
+#endif
+#if TFN_KIND_F318
+ELFSYM(ble_gap_disc, 0x1b875d87, 0xf320d23e)
+ELFSYM(ble_gap_disc_cancel, 0x04606602, 0xa3398739)
+ELFSYM(ble_gap_read_le_phy, 0x9799fd70, 0x1189ecec)
+ELFSYM(ble_gap_set_data_len, 0xcf4727af, 0x35e5c66b)
+ELFSYM(ble_gap_set_prefered_le_phy, 0xd2d2fee6, 0xdf604580)
+ELFSYM(ble_gattc_disc_all_chrs, 0xf62471cd, 0x0fef007a)
+ELFSYM(ble_gattc_disc_all_dscs, 0x115c03d6, 0x91087751)
+ELFSYM(ble_gattc_disc_all_svcs, 0x654e4bf2, 0x737ef9f2)
+ELFSYM(ble_gattc_read, 0x993d27e5, 0x9a4012c4)
+ELFSYM(ble_gattc_read_by_uuid, 0x310aab4b, 0x416cab9e)
+ELFSYM(ble_gattc_write, 0x18470f5c, 0x34edd7d3)
+ELFSYM(ble_gattc_write_flat, 0x6b3ac926, 0x385b7bc1)
+ELFSYM(ble_hs_adv_parse_fields, 0xe037c494, 0x1ad3e404)
+ELFSYM(ble_hs_id_infer_auto, 0x8c381a75, 0xa36158de)
+ELFSYM(ble_uuid_to_str, 0xa0c35218, 0xb8ec2025)
+ELFSYM(esp_http_client_open, 0x2e722dab, 0xf12a4e41)
+ELFSYM(esp_http_client_read, 0x8b19dd8b, 0x45c135ac)
+ELFSYM(esp_http_client_read_response, 0x1d87685b, 0x687c95f3)
+ELFSYM(esp_http_client_set_user_data, 0x4b482022, 0x978da174)
+ELFSYM(esp_transport_translate_error, 0xf8e99339, 0x14bd51a2)
+ELFSYM(ledc_stop, 0x5361ae74, 0x5003236f)
+ELFSYM(mbedtls_chacha20_free, 0x6cb0dd8a, 0x32bbaee2)
+ELFSYM(mbedtls_chacha20_init, 0xf87ff036, 0x161b1440)
+ELFSYM(mbedtls_chacha20_setkey, 0x068453ab, 0x18f3d945)
+ELFSYM(mbedtls_chacha20_starts, 0x696b4731, 0x9cb8757f)
+ELFSYM(mbedtls_chacha20_update, 0x2fc1eb35, 0x56fe8428)
+ELFSYM(mbedtls_chachapoly_auth_decrypt, 0xefa1a310, 0x34951d40)
+ELFSYM(mbedtls_chachapoly_encrypt_and_tag, 0xdbd53c18, 0xf3c499a3)
+ELFSYM(mbedtls_chachapoly_finish, 0x496d9dcb, 0x3ed26aa7)
+ELFSYM(mbedtls_chachapoly_free, 0x6bc7deb2, 0x8fd126ac)
+ELFSYM(mbedtls_chachapoly_init, 0x35a30f8e, 0x80111b82)
+ELFSYM(mbedtls_chachapoly_setkey, 0xeff28fb3, 0x19639b69)
+ELFSYM(mbedtls_chachapoly_starts, 0x49153859, 0xc0a5d039)
+ELFSYM(mbedtls_chachapoly_update, 0x5b34bcdd, 0x8d61d24d)
+ELFSYM(mbedtls_chachapoly_update_aad, 0x43086c78, 0x56935318)
+ELFSYM(mbedtls_ecp_check_pubkey_soft, 0xc8d0aa84, 0xd6f9c80c)
+ELFSYM(mbedtls_poly1305_finish, 0xfe3de1fa, 0xc2f8ae9c)
+ELFSYM(mbedtls_poly1305_free, 0x680a73e3, 0x6e5b7bdf)
+ELFSYM(mbedtls_poly1305_init, 0xe6443eab, 0x06dc86a3)
+ELFSYM(mbedtls_poly1305_starts, 0x9de5302c, 0x4a4a36ee)
+ELFSYM(mbedtls_poly1305_update, 0xb25600fc, 0xe3aca22f)
+ELFSYM(psa_sign_message, 0xad6b8bc1, 0x6021e82b)
+ELFSYM(vStreamBufferDelete, 0x812c9b14, 0x1f6851a6)
+ELFSYM(vStreamBufferGenericDeleteWithCaps, 0x468bda86, 0x065e5c08)
+ELFSYM(xQueuePeek, 0xca81b529, 0xddf899c4)
+ELFSYM(xStreamBufferGenericCreateStatic, 0x640775e4, 0x04e682da)
+ELFSYM(xStreamBufferGenericCreateWithCaps, 0x63bb4153, 0x7d9eee4b)
+ELFSYM(xStreamBufferGetStaticBuffers, 0x33d8cc58, 0x81653487)
+ELFSYM(xStreamBufferReceive, 0xcc66946a, 0xf3c29b35)
+ELFSYM(xStreamBufferSend, 0x29985d27, 0x9bdb761d)
+ELFSYM(xTaskGenericNotifyStateClear, 0xb21b9150, 0x9b2852bb)
+ELFSYM(xTaskGenericNotifyWait, 0x10aaa6ef, 0xf0002e1a)
+ELFSYM(xTaskGetHandle, 0x14d1f484, 0x0ff0eb26)
 #endif
 #if TFN_KIND_TAB5
 ELFSYM(fprintf, 0x608416f6, 0xdec93d1f)
@@ -1652,23 +1709,38 @@ ELFNEED(ble_gap_adv_start, 0x01621920, 0x3e8badab, 6)
 ELFNEED(ble_gap_adv_stop, 0xc77105a4, 0xba52e448, 6)
 ELFNEED(ble_gap_conn_active, 0xe1615a6f, 0x722ea7e2, 6)
 ELFNEED(ble_gap_conn_find, 0x66d8471a, 0x8fea19a0, 6)
+ELFNEED(ble_gap_disc, 0x1b875d87, 0xf320d23e, 6)
 ELFNEED(ble_gap_disc_active, 0x489c0462, 0xbaf05406, 6)
+ELFNEED(ble_gap_disc_cancel, 0x04606602, 0xa3398739, 6)
+ELFNEED(ble_gap_read_le_phy, 0x9799fd70, 0x1189ecec, 6)
 ELFNEED(ble_gap_security_initiate, 0x2ff41706, 0x738b9c9c, 6)
+ELFNEED(ble_gap_set_data_len, 0xcf4727af, 0x35e5c66b, 6)
+ELFNEED(ble_gap_set_prefered_le_phy, 0xd2d2fee6, 0xdf604580, 6)
 ELFNEED(ble_gap_terminate, 0x1d84b31d, 0xc6d65955, 6)
 ELFNEED(ble_gap_unpair, 0x474c0805, 0xbc5e7b79, 6)
 ELFNEED(ble_gap_update_params, 0xd8d359d2, 0xdeb8bfa3, 6)
+ELFNEED(ble_gattc_disc_all_chrs, 0xf62471cd, 0x0fef007a, 6)
+ELFNEED(ble_gattc_disc_all_dscs, 0x115c03d6, 0x91087751, 6)
+ELFNEED(ble_gattc_disc_all_svcs, 0x654e4bf2, 0x737ef9f2, 6)
+ELFNEED(ble_gattc_read, 0x993d27e5, 0x9a4012c4, 6)
+ELFNEED(ble_gattc_read_by_uuid, 0x310aab4b, 0x416cab9e, 6)
+ELFNEED(ble_gattc_write, 0x18470f5c, 0x34edd7d3, 6)
+ELFNEED(ble_gattc_write_flat, 0x6b3ac926, 0x385b7bc1, 6)
 ELFNEED(ble_gatts_chr_updated, 0x68010fac, 0xbb1fb8ef, 6)
 ELFNEED(ble_gatts_indicate, 0xa6a191d6, 0xcf6c0305, 6)
 ELFNEED(ble_gatts_indicate_custom, 0xcbeffef8, 0xa2da6f5e, 6)
 ELFNEED(ble_gatts_notify, 0x9792f70c, 0xdfa2d667, 6)
 ELFNEED(ble_gatts_notify_custom, 0xf8790fe2, 0x2440ada1, 6)
+ELFNEED(ble_hs_adv_parse_fields, 0xe037c494, 0x1ad3e404, 6)
 ELFNEED(ble_hs_id_copy_addr, 0x2e1de68c, 0x0048f82f, 6)
+ELFNEED(ble_hs_id_infer_auto, 0x8c381a75, 0xa36158de, 6)
 ELFNEED(ble_scan_on_adv, 0xb601a798, 0x2b351126, 19)
 ELFNEED(ble_scan_start, 0x4b51eca9, 0x83886da3, 19)
 ELFNEED(ble_uuid_cmp, 0xc90aa383, 0x21bfa314, 6)
 ELFNEED(ble_uuid_flat, 0x4707500e, 0x7a47a67b, 6)
 ELFNEED(ble_uuid_init_from_buf, 0xae6f75da, 0x64bca867, 6)
 ELFNEED(ble_uuid_length, 0x96296f89, 0x348f5c29, 6)
+ELFNEED(ble_uuid_to_str, 0xa0c35218, 0xb8ec2025, 6)
 ELFNEED(ble_uuid_u16, 0x83c3ae23, 0xa7c9ab14, 6)
 ELFNEED(bt_kbd_report, 0x20c89bfe, 0x6ab9b9dc, 15)
 ELFNEED(bt_kbd_tap, 0xe2eadbe1, 0x1cc28498, 15)
@@ -1694,13 +1766,17 @@ ELFNEED(esp_http_client_fetch_headers, 0x4005b810, 0xacdf23ed, 4)
 ELFNEED(esp_http_client_get_content_length, 0x61cccbf8, 0xe0178ae2, 4)
 ELFNEED(esp_http_client_get_status_code, 0xca3ae658, 0x04c64610, 4)
 ELFNEED(esp_http_client_init, 0xd8a0a931, 0x5c3d8675, 4)
+ELFNEED(esp_http_client_open, 0x2e722dab, 0xf12a4e41, 4)
 ELFNEED(esp_http_client_perform, 0x34552df0, 0x3d9c5348, 4)
 ELFNEED(esp_http_client_prepare, 0x12dc8ff2, 0xe1ab7534, 4)
+ELFNEED(esp_http_client_read, 0x8b19dd8b, 0x45c135ac, 4)
+ELFNEED(esp_http_client_read_response, 0x1d87685b, 0x687c95f3, 4)
 ELFNEED(esp_http_client_request_send, 0x795cd22f, 0xc9655af5, 4)
 ELFNEED(esp_http_client_set_header, 0x2dfbede7, 0xfc2f7c78, 4)
 ELFNEED(esp_http_client_set_post_field, 0xf20c9877, 0xd1663fe9, 4)
 ELFNEED(esp_http_client_set_redirection, 0x9c7ea214, 0xde24f9e5, 4)
 ELFNEED(esp_http_client_set_url, 0x93ecd117, 0xb2ef36c7, 4)
+ELFNEED(esp_http_client_set_user_data, 0x4b482022, 0x978da174, 4)
 ELFNEED(esp_http_client_write, 0x0822bb2a, 0x05539e11, 4)
 ELFNEED(esp_now_add_peer, 0x55d744d9, 0x7202735c, 3)
 ELFNEED(esp_now_is_peer_exist, 0x6aee37b6, 0x3893356f, 3)
@@ -1760,6 +1836,7 @@ ELFNEED(esp_transport_ssl_skip_common_name_check, 0xecb85cd3, 0xa85d0d99, 4)
 ELFNEED(esp_transport_tcp_init, 0x4a278538, 0xe4853b5a, 4)
 ELFNEED(esp_transport_tcp_set_interface_name, 0x80c49f70, 0xe5d84cc9, 4)
 ELFNEED(esp_transport_tcp_set_keep_alive, 0xda9427ac, 0xc895141a, 4)
+ELFNEED(esp_transport_translate_error, 0xf8e99339, 0x14bd51a2, 4)
 ELFNEED(esp_transport_utils_ms_to_timeval, 0xfb53c90b, 0xe0e383ab, 4)
 ELFNEED(esp_transport_write, 0xb887a2cd, 0x35e423df, 4)
 ELFNEED(esp_transport_ws_get_read_opcode, 0x4a9b7497, 0x7c192977, 4)
@@ -1822,6 +1899,7 @@ ELFNEED(ledc_bind_channel_timer, 0xef7e8459, 0x02b3fcab, 10)
 ELFNEED(ledc_channel_config, 0x8a5ba26e, 0x4621dc95, 10)
 ELFNEED(ledc_set_duty, 0x881a82d5, 0x4edea102, 10)
 ELFNEED(ledc_set_duty_with_hpoint, 0x23b712e1, 0xa83bd987, 10)
+ELFNEED(ledc_stop, 0x5361ae74, 0x5003236f, 10)
 ELFNEED(ledc_timer_config, 0x27613180, 0x11196eb2, 10)
 ELFNEED(ledc_timer_resume, 0xee32aff1, 0xab44ebc4, 10)
 ELFNEED(ledc_timer_rst, 0xd24ee08b, 0xbb60518d, 10)

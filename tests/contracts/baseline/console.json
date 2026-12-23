@@ -89,6 +89,7 @@
   "wifistat"
  ],
  "handlers": {
+  "ble_net_console": "ble",
   "device_guard_console": "(before the command)",
   "layout_console": "lay",
   "listen_console": "listen",
@@ -115,6 +116,8 @@
   "apps src",
   "apps vpn",
   "ble adv",
+  "ble get",
+  "ble net",
   "clock alarm",
   "clock alarms",
   "clock del",
