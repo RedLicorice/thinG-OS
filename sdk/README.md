@@ -1,6 +1,6 @@
-# TFN OS SDK
+# thinG OS SDK
 
-TFN OS is the system of the arcade boards (TFN: three four nine, the size of the first board). An app is a file that
+thinG OS is the system of the arcade boards (TFN: three four nine, the size of the first board). An app is a file that
 the board installs and removes on demand: from the manager store, from an SD card, or from the board page. This
 folder has all that you need to make one.
 

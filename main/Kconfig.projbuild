@@ -1,4 +1,4 @@
-menu "TFN OS"
+menu "thinG OS"
 
     config TFN_DEVICE_PROTECTION
         bool "Protect credentials and authenticate device administration"
@@ -319,7 +319,7 @@ menu "TFN OS"
             needs BT_NIMBLE_EXT_ADV with 2 more advertising instances). The ABI names tfn_gatt_*
             work only on a board with this option. When it is off, none of this is in the build.
 
-    menu "TFN OS extras"
+    menu "thinG OS extras"
         # The optional features of the core (main/apps.json core.extras). When an extra is off, its files are not
         # in the build, and its hooks in the core are empty.
 

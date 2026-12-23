@@ -27,4 +27,4 @@ void bt_pad_stop(void);
 // service with the MIDI name (the MIDI app is open); off = advertise the gamepad (the
 // default). A connection that is up stays up.
 void bt_pad_adv_midi(bool on);
-const char *bt_pad_midi_name(void);  // "TFN MIDI"
+const char *bt_pad_midi_name(void);  // "G-OS MIDI"

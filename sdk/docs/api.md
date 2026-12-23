@@ -1,4 +1,4 @@
-# TFN OS API reference
+# thinG OS API reference
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
@@ -2177,7 +2177,7 @@ const char *wifi_ip(void);
 const char *wifi_hotspot_ssid(void);
 ```
 
-for example "TFN-2F95"
+for example "G-OS-2F95"
 
 #### `wifi_web_ip`
 
@@ -3292,7 +3292,7 @@ Stop the radio (the list is saved)
 const char *comp_my_name(void);
 ```
 
-The name of this board for a pairing ("TFN 1A2B")
+The name of this board for a pairing ("G-OS 1A2B")
 
 #### `comp_with_role`
 

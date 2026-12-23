@@ -1,6 +1,6 @@
 # The pool manager `poolmgr`
 
-`poolmgr` keeps a POOL of TFN OS boards from one computer (Windows, macOS, Linux or a Raspberry Pi). A pool is a group
+`poolmgr` keeps a POOL of thinG OS boards from one computer (Windows, macOS, Linux or a Raspberry Pi). A pool is a group
 of up to 16 boards that trust each other: the members find each other on the LAN, the games for 2 boards and TALKIE
 work between them, and the packets of other boards do not get in. [pools.md](pools.md) tells how a pool works on the
 boards.
@@ -22,7 +22,7 @@ in place of `python` when your system has no `python` command.
 
 ## 1. What you need
 
-- The boards, with the firmware of a public release of TFN OS, on the same LAN (the same WiFi network) as the
+- The boards, with the firmware of a public release of thinG OS, on the same LAN (the same WiFi network) as the
   computer. The boards send their JOIN packets and their beacons to the LAN broadcast, so the computer must be in the
   same subnet.
 - The web password of a board, when the board has one (SETUP > WEB PASSWORD). `adopt` asks for it, and the board

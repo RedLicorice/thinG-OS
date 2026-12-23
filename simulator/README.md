@@ -1,4 +1,4 @@
-# The TFN OS simulator
+# The thinG OS simulator
 
 The simulator runs the firmware of this repo on a PC (Windows, Linux or macOS), in a window that shows the Waveshare
 ESP32-S3-Touch-LCD-3.49, or with no window for the tests (CI). Use it to try a change before you build a DEV firmware
@@ -67,7 +67,7 @@ movement the screen dims, and 15 s later it goes off. A touch or a key wakes it 
 ## Make a change and try it
 
 1. Start the simulator.
-2. Change the firmware (an app in `apps/<app>/`, TFN OS in `main/`).
+2. Change the firmware (an app in `apps/<app>/`, thinG OS in `main/`).
 3. Push **F5**. The simulator builds the changed files and starts again with the same data (settings, scores, files).
    A compile error shows in a message and in the log; the board that runs stays.
 4. Try the change: the touches, the gestures, the sensors, the sound, both orientations.
@@ -98,7 +98,7 @@ E (15389) fault:   app_chess.c:812 chess_update (tfnsim.dll+0x5d4a14)
 | The motion sensor | Simulated from the position of the board and the controls (gravity, tilt, shake, knocks, flicks, steps, dial) |
 | FreeRTOS | Each task is a thread of the PC; the queues, semaphores and notifications act as on the board |
 | WiFi, the radio link, Bluetooth, the web page, OTA, the VPN | Not there: the stubs of the host fuzz (`tests/host/stubs.c`) answer, so the screens show (for example the WiFi list has test networks) |
-| The installed apps of TFN OS (app files from the store) | Not there: an app file is Xtensa code. Each app of `main/apps.json` is built in instead. The memory calls of an app that a board loads as an app file go through `src/sim_app_mem.c`, as the loader of the board sends them through its own functions: the free first stops each sound that uses the block |
+| The installed apps of thinG OS (app files from the store) | Not there: an app file is Xtensa code. Each app of `main/apps.json` is built in instead. The memory calls of an app that a board loads as an app file go through `src/sim_app_mem.c`, as the loader of the board sends them through its own functions: the free first stops each sound that uses the block |
 | CPU speed, memory limits, the flash layout, the power modes | Not simulated: the PC is much faster and has much more memory |
 
 So the simulator finds faults of the logic, of the layout and of the touch handling early. A test on the board is

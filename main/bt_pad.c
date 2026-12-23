@@ -3,6 +3,7 @@
 // advertises, keeps the connection state and sends the reports. The same table also holds the
 // BLE-MIDI service (ble_midi.c): the MIDI app switches the advertising to MIDI.
 
+#include "tfn/os_name.h"
 #include "sdkconfig.h"
 #if !CONFIG_BT_ENABLED
 // ---------------------------------------------------------------- no Bluetooth (the Tab5: the ESP32-P4 has no radio)
@@ -80,7 +81,7 @@ void bt_pad_adv_midi(bool on)
 }
 const char *bt_pad_midi_name(void)
 {
-    return "TFN MIDI";
+    return OS_SHORT " MIDI";
 }
 #else
 #include <stdio.h>
@@ -108,7 +109,7 @@ const char *bt_pad_midi_name(void)
 
 static const char *TAG = "pad";
 
-#define PAD_NAME     "TFN PAD"
+#define PAD_NAME     OS_SHORT " PAD"
 #define REPORT_ID    1  // the gamepad
 #define REPORT_KBD   2  // the keyboard (BT KEYS)
 #define REPORT_MEDIA 3  // the media keys
@@ -355,7 +356,7 @@ static esp_hid_raw_report_map_t s_maps[] = {
 };
 
 static char s_name[30] = PAD_NAME;
-static const char *const MIDI_NAME = "TFN MIDI";
+static const char *const MIDI_NAME = OS_SHORT " MIDI";
 static volatile bool s_midi_adv;  // advertise the MIDI service (the MIDI app is open)
 
 static esp_hid_device_config_t s_cfg = {

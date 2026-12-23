@@ -1,4 +1,5 @@
 // The menu of a small portrait panel (BOARD_UI_GRID: the AMOLED-1.8): a status bar and a grid of big icons.
+#include "tfn/os_name.h"
 #include "app_menu_priv.h"
 
 #if BOARD_UI_GRID
@@ -892,7 +893,7 @@ static void gr_title(int off)
     char title[24], cnt[24];
     snprintf(title, sizeof title, "%s",
              men_level == LV_FAV ? "FAVORITES"
-             : men_level < 0     ? "TFN OS"
+             : men_level < 0     ? OS_NAME
                                  : men_gname(men_level));
     int napps = 0;
     for (int k = 0; k < s_ngv; k++) {

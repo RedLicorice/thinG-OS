@@ -1,12 +1,12 @@
-# The security model of TFN OS
+# The security model of thinG OS
 
-This page tells what TFN OS protects now, what it does not protect, and the target design. Each part says clearly
+This page tells what thinG OS protects now, what it does not protect, and the target design. Each part says clearly
 what is DONE and what is NOT DONE. To report a fault, read `SECURITY.md`.
 
 ## 1. The trust model now
 
-TFN OS trusts the WiFi network of the board. A device on the same network can reach the web server of the board,
-and a person near the board can reach its radio (ESP-NOW, Bluetooth, the hotspot). Use TFN OS on a network that you
+thinG OS trusts the WiFi network of the board. A device on the same network can reach the web server of the board,
+and a person near the board can reach its radio (ESP-NOW, Bluetooth, the hotspot). Use thinG OS on a network that you
 trust, and set a web password.
 
 | Part | The protection now | State |

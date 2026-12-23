@@ -1,4 +1,5 @@
 // The menu: the group looks (the colours and the symbols), the group tile, the WiFi, the battery, the badge.
+#include "tfn/os_name.h"
 #include "app_menu_priv.h"
 #include "tfn/theme.h"
 #include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
@@ -800,7 +801,7 @@ void men_level_path(int g, bool up, char *o, int n, bool (*fits)(const char *))
     o[0] = 0;
     if (g < 0) {
         if (!up) {
-            snprintf(o, (size_t)n, "TFN OS");
+            snprintf(o, (size_t)n, OS_NAME);
         }
         return;
     }

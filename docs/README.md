@@ -1,4 +1,4 @@
-# The docs of TFN OS
+# The docs of thinG OS
 
 This folder has the docs of the OS. The docs of the app SDK are in `sdk/docs/` (start at `sdk/README.md`).
 
@@ -9,7 +9,7 @@ This folder has the docs of the OS. The docs of the app SDK are in `sdk/docs/` (
 | [user_guide.md](user_guide.md) | The first start, SETUP, the settings panel, the notices, FILES, the STORE, the web page of the board, friends and the games for 2 boards, the hotspot |
 | [pools.md](pools.md) | The pools: JOIN with the 6 digits, LEAVE, RELAXED and STRICT, the beacons, the console `pool`, `/api/pool` |
 | [poolmgr.md](poolmgr.md) | The pool manager `poolmgr` on one computer: install, `init`, `adopt`, the store, the updates, the backup and the recovery, `serve` and `service` |
-| [security.md](security.md) | What TFN OS protects now, what it does not protect, and the target design (pools, keys, signed updates) |
+| [security.md](security.md) | What thinG OS protects now, what it does not protect, and the target design (pools, keys, signed updates) |
 
 ## For the developers of the OS
 

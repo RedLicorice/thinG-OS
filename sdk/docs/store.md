@@ -128,7 +128,7 @@ Only the built-in keys of the firmware sign the permission policy. An added key 
 
 ## 7. The static store (a web host with no server)
 
-The public store of TFN OS is a folder of plain files on a web host (GitHub Pages and the files of each GitHub
+The public store of thinG OS is a folder of plain files on a web host (GitHub Pages and the files of each GitHub
 release): `sdk/tools/store_index.py` makes it, and `.github/workflows/release.yml` makes it for each release.
 
 ```

@@ -3,7 +3,7 @@
 // the USB sound runs in the tasks of main/usb_audio.c.
 // The memory: the file statics of this file; no heap.
 //
-// A USB-C cable to a PC or a Mac: the computer finds the sound input "TFN SOUND" with no driver. The source: the microphone of the board, the sound of
+// A USB-C cable to a PC or a Mac: the computer finds the sound input "G-OS SOUND" with no driver. The source: the microphone of the board, the sound of
 // the board (games, music, ON AIR), or both. The screen: the state of the link, a level meter, the three sources.
 // main/usb_audio.c has the USB part; while the app is open the console port of the board is not on the computer.
 // When the app closes, USB AUDIO closes too, except with the setting SOUND TO USB (then the sound of the board stays).
@@ -27,7 +27,7 @@ static int s_press = -1;     // the button under the finger
 
 static const int SRCS[3] = {UA_SRC_MIC, UA_SRC_BOARD, UA_SRC_MIC | UA_SRC_BOARD};
 static const char *const BTN[3][2] = {{"MIC", "מיקרופון"}, {"BOARD SOUND", "צלילי הלוח"}, {"BOTH", "שניהם"}};
-// (Hebrew: the text engine keeps the order of an English phrase in a Hebrew line, "TFN SOUND": libs/bidi/bidi.h)
+// (Hebrew: the text engine keeps the order of an English phrase in a Hebrew line, "G-OS SOUND": libs/bidi/bidi.h)
 static const char *T(const char *en, const char *he)
 {
     return s_lang ? he : en;
@@ -275,12 +275,12 @@ static void render(int64_t now)
         a = T("CONNECT TO A COMPUTER", "חברו למחשב");
         b = T("A USB-C CABLE TO A PC OR A MAC", "כבל USB-C למחשב PC או Mac");
     } else if (!on) {
-        a = T("READY: TFN SOUND", "מוכן: TFN SOUND");
+        a = T("READY: G-OS SOUND", "מוכן: G-OS SOUND");
         b = T("CHOOSE IT AS THE MICROPHONE ON THE COMPUTER", "בחרו בו כמיקרופון במחשב");
         ca = rgb(150, 230, 170);
     } else {
         a = T("THE COMPUTER HEARS THE BOARD", "המחשב שומע את הלוח");
-        b = T("TFN SOUND IS ON", "TFN SOUND פועל");
+        b = T("G-OS SOUND IS ON", "G-OS SOUND פועל");
         ca = rgb(255, 200, 90);
     }
     if (gfx_round()) {

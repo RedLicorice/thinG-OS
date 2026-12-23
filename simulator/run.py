@@ -96,7 +96,7 @@ class Window:
         # ---- the top bar
         top = ttk.Frame(root, style="Top.TFrame", padding=(10, 8))
         top.pack(fill="x")
-        ttk.Label(top, text="TFN OS", style="Top.TLabel", font=("Segoe UI", 13, "bold")).pack(side="left")
+        ttk.Label(top, text="thinG OS", style="Top.TLabel", font=("Segoe UI", 13, "bold")).pack(side="left")
         ttk.Label(top, text="  Waveshare 3.49  ", style="Top.TLabel", foreground="#8a90a0").pack(side="left")
         for text, key in (("PWR  (Esc)", T.KEY_PWR), ("BOOT  (B)", T.KEY_BOOT)):
             btn = ttk.Button(top, text=text, style="Key.TButton", takefocus=0)

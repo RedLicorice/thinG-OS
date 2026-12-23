@@ -1,4 +1,4 @@
-# TFN OS graphics guide: the ways to make the pictures of a game
+# thinG OS graphics guide: the ways to make the pictures of a game
 
 The games of this repo use nine ways (classes A to I) to make their pictures. The early games draw everything with C
 code in each frame. The newest games show pictures that Blender renders on the PC, and the board draws only the things

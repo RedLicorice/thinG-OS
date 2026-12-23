@@ -447,12 +447,12 @@ The pin numbers of the M5Stack docs: the odd pins in one row, the even pins in t
 | 11 | GND | Ground | 12 | GPIO8 | I2C SCANNER: SDA of the free bus |
 | 13 | (no pin) | | 14 | BAT | v1.0 boards: 5 V IN. NEVER a battery here |
 
-Pins 3 and 5 go through a switch (CH442E): the pin 1 of the M5IOE1 low (the TFN OS default) = UART0 (GPIO43/44),
+Pins 3 and 5 go through a switch (CH442E): the pin 1 of the M5IOE1 low (the thinG OS default) = UART0 (GPIO43/44),
 high = the USB of the chip.
 
 ### The Grove port (HY2.0-4P)
 
-Black GND, red 5 V (the M5PM1 makes it only with its BOOST on: TFN OS leaves it off now), yellow GPIO10, white GPIO11.
+Black GND, red 5 V (the M5PM1 makes it only with its BOOST on: thinG OS leaves it off now), yellow GPIO10, white GPIO11.
 
 ### The internal bus
 

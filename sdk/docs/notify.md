@@ -1,4 +1,4 @@
-# Notifications, background checks, background services and secrets (TFN OS, ABI rev 5 and rev 35)
+# Notifications, background checks, background services and secrets (thinG OS, ABI rev 5 and rev 35)
 
 This guide is for the developer of an app file. It tells how an app sends a notification, how an app checks the
 network in the background, how it runs a short service in the background (an alert that wakes the screen), and how it

@@ -1,7 +1,7 @@
 # Raw ESP-IDF functions in an app
 
 An app file can call only the names of the ABI. The ABI (version 1, revision 21: about 1500 names) has about 800 raw
-ESP-IDF functions in addition to the functions of TFN OS (`gfx_*`, `ui_*`, `sfx_*`, `store_*`): sockets,
+ESP-IDF functions in addition to the functions of thinG OS (`gfx_*`, `ui_*`, `sfx_*`, `store_*`): sockets,
 HTTP, TLS, crypto, NVS, the pins, the serial ports, I2C, SPI, PWM, the analog inputs, BLE, the WiFi radio, FreeRTOS
 and more. A function that
 can do harm has a **permission class**: the store of the board asks the user before the install, and the board links

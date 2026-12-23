@@ -85,7 +85,7 @@ dependencies:
       type: service
     version: 0.1.0~2
   espressif/tinyusb:
-    component_hash: e7f993ae9b1b0eb8779c04dd26b5f8900108a19e5e4534b19946e18f1edd8895
+    component_hash: 95e10bf67a64897daadb95681c032cfbbdc77240931fc23f47709a254a3db290
     dependencies:
     - name: idf
       require: private
@@ -99,9 +99,9 @@ dependencies:
     - esp32p4
     - esp32h4
     - esp32s31
-    version: 0.21.0~4
+    version: 0.21.0~6
   espressif/usb:
-    component_hash: 99eee72ea224d9117d4c342442717a1f20bf8112e2ab5d7d7038b827874f4c92
+    component_hash: aea02ec226fdd661ab7fed4e760436e5409773f23a70a42127df97508040a379
     dependencies:
     - name: idf
       require: private
@@ -116,7 +116,7 @@ dependencies:
     - esp32p4
     - esp32h4
     - linux
-    version: 1.6.0
+    version: 1.7.0
   espressif/usb_host_uac:
     component_hash: 02f7e669b4dae033347e4523acaed4b8c402290a887878d396811c4bee47cc46
     dependencies:
@@ -159,6 +159,6 @@ direct_dependencies:
 - espressif/usb
 - espressif/usb_host_uac
 - idf
-manifest_hash: 12199d24b8a2ad175f8796e42f1be364ec5b9da8ac3239b3a0e4b16af8135be4
+manifest_hash: 6ca96d3b0bf06e98dc958dda5f3fdb5b1c019ceae09d0fffe22ea062ab800a3c
 target: esp32s3
 version: 3.0.0

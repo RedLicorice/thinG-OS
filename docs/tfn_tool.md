@@ -1,6 +1,6 @@
 # The `tfn` tool
 
-`tfn.py` (at the root of the repo) is one tool for the developer work of TFN OS: the check of your computer, the
+`tfn.py` (at the root of the repo) is one tool for the developer work of thinG OS: the check of your computer, the
 firmware build, the USB flash, the console, the host tests, the simulator and the apps. It runs on Windows, Linux and
 macOS with Python 3.9 or newer. It uses only the standard library, plus `esptool` and `pyserial` for the commands that
 use a serial port.

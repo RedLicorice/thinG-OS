@@ -24,6 +24,7 @@
 //   (self_back, ota_sig_back_plan): a restart loop must never occur. minsv changes only after a passed self-test.
 // - The version: version.txt in the project folder (ESP-IDF puts it into the app description). A release
 //   tool makes it one higher for each published build.
+#include "tfn/os_name.h"
 #include "tfn_util.h"
 #include "ota.h"
 #include <errno.h>
@@ -1319,8 +1320,8 @@ static void self_back(const char *why)
     ESP_LOGE(TAG, "the self-test of the new firmware failed: %s. The rollback: %s (ESP-IDF %s, %s %s)", why,
              ota_sig_back_name(plan), can ? "can go back" : "cannot go back", other ? other->label : "no slot",
              !can  ? "not read"
-             : tfn ? "has TFN OS"
-                   : "has no TFN OS of this kind");
+             : tfn ? "has " OS_NAME
+                   : "has no " OS_NAME " of this kind");
     if (plan == OTA_BACK_ROLLBACK) {
         s_self = "back";
         ESP_LOGE(TAG, "the self-test: back to the old firmware in %s (a rollback)", other->label);

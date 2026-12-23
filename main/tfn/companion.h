@@ -19,7 +19,7 @@ bool comp_open(void);
 void comp_poll(void);
 // Stop the radio (the list is saved)
 void comp_close(void);
-// The name of this board for a pairing ("TFN 1A2B")
+// The name of this board for a pairing ("G-OS 1A2B")
 const char *comp_my_name(void);
 // The first companion that has a module of this role in its wiring (TC_R_*), online first; -1: none.
 // *pin = its GPIO.

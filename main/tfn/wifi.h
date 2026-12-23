@@ -17,7 +17,7 @@ typedef enum {
 wifi_state_t wifi_state(void);
 const char *wifi_ip(void);  // "" if not connected
 
-const char *wifi_hotspot_ssid(void);  // for example "TFN-2F95"
+const char *wifi_hotspot_ssid(void);  // for example "G-OS-2F95"
 
 // The address of the web page for the screens: the WiFi address, else the hotspot
 // address, else NULL (no web page now).

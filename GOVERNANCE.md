@@ -1,5 +1,7 @@
 # Governance
 
+> This file comes from TFN OS and describes that project, not its fork thinG OS (README.md).
+
 TFN OS is a small project with one maintainer. This file tells who decides, and how a person becomes a reviewer.
 
 ## The roles

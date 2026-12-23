@@ -2,6 +2,7 @@
 // static state (more than one task can make a request at the same time).
 // The transport (the socket, the TLS) is in the part under ESP_PLATFORM; a PC test gives its own tn_tr_* functions
 // (a fake server), so the HTTP and JSON parts run on the PC too.
+#include "tfn/os_name.h"
 #include "tfnet.h"
 #include <math.h>
 #include <stdio.h>
@@ -531,7 +532,7 @@ static tn_conn_t *request_m(const char *roots, const char *method, const char *u
                          "%s %s HTTP/1.0\r\nHost: %s%s\r\n%sAccept: */*\r\n"
                          "Accept-Encoding: identity\r\nConnection: close\r\n%s%s\r\n",
                          hop ? "GET" : method, m->u.path, m->u.host, port,
-                         ua ? "" : "User-Agent: TFN-OS/1.0 (ESP32-S3)\r\n", extra ? extra : "", clen);
+                         ua ? "" : "User-Agent: " OS_SHORT "/1.0 (ESP32-S3)\r\n", extra ? extra : "", clen);
         if (n >= (int)sizeof m->req || tn_write(c, m->req, n) != n) {
             tn_close(c);
             *err = TN_ECONN;

@@ -1,4 +1,4 @@
-# TFN OS app behaviour
+# thinG OS app behaviour
 
 This document tells how an app works with the system: the `app_t`, the order of the calls, the input, the saves, the
 sound, the screen saver, the settings panel, the language, the battery, the tasks and the memory. The rules for the

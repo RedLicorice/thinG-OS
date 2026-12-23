@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "tfn/os_name.h"
 #include "audio.h"
 #include "settings.h"
 #include "usb_audio.h"
@@ -242,10 +243,10 @@ static const uint8_t CFG[] = {
 };
 static const char *STR[] = {
         (const char[]){0x09, 0x04},  // English
-        "TFN",
-        "TFN SOUND",
+        OS_NAME,
+        OS_SHORT " SOUND",
         "ARC002",
-        "TFN SOUND",
+        OS_SHORT " SOUND",
 };
 
 // the controls that the computer reads and sets (the volume and the mute have no effect: the sound is the board's)

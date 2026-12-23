@@ -1,6 +1,6 @@
-# The user guide of TFN OS
+# The user guide of thinG OS
 
-This guide tells how to use a board with TFN OS: the first start, SETUP, the settings panel, the notices, FILES, the
+This guide tells how to use a board with thinG OS: the first start, SETUP, the settings panel, the notices, FILES, the
 STORE, the web page of the board, friends and the games for 2 boards, and the hotspot.
 
 The names on the screen are in capitals in this guide (for example SETUP > WIFI). A "tap" is a short touch. A "hold"
@@ -8,12 +8,12 @@ is a touch that stays on the glass. The board kinds and their keys are in the [b
 
 ## 1. The first start
 
-1. Install TFN OS on the board by USB (see "Build, flash and test" in the main `README.md`).
+1. Install thinG OS on the board by USB (see "Build, flash and test" in the main `README.md`).
 2. The board starts and shows the menu. The groups of the menu are GAMES, UTIL and SETTINGS.
 3. The board has no WiFi network yet. So the hotspot starts for 2 minutes (section 9): a phone can open the web page
    of the board at once.
 4. Open SETUP > WIFI and join your network (section 2.1). The board saves the network and joins it at each start.
-5. Open SETUP > FRIENDS and give the board a name (section 8). The factory name is "TFN xxxx": xxxx is the end of the
+5. Open SETUP > FRIENDS and give the board a name (section 8). The factory name is "G-OS xxxx": xxxx is the end of the
    MAC address of the board, in hexadecimal.
 
 The keys:
@@ -94,7 +94,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | VOLUME, BRIGHTNESS | A drag on the row sets the value. 100 is the full volume of the codec; 101 to 125 is a boost |
 | SOUND | All sound and music on or off |
 | UI SOUNDS | The ticks and clicks of the menus |
-| SOUND OUT, SOUND TO USB | Where the sound goes: the speaker, a computer by USB ("TFN SOUND"), or USB-C headphones (on the boards with a USB host) |
+| SOUND OUT, SOUND TO USB | Where the sound goes: the speaker, a computer by USB ("G-OS SOUND"), or USB-C headphones (on the boards with a USB host) |
 | AUTO ROTATE | The picture turns with the board |
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |
 | THEME | The look of the system screens: CLASSIC, or AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) |
@@ -343,7 +343,7 @@ The full guide: [poolmgr.md](poolmgr.md).
 
 ## 9. The hotspot
 
-With no WiFi network, the board can make its own open WiFi network. Its name is "TFN-xxxx" (xxxx is the end of the MAC
+With no WiFi network, the board can make its own open WiFi network. Its name is "G-OS-xxxx" (xxxx is the end of the MAC
 address of the board). Join it with a phone, then open `http://192.168.4.1/`.
 
 SETUP > HOTSPOT has three modes:
@@ -360,11 +360,11 @@ password ([security.md](security.md)).
 
 ## 10. Bluetooth and USB
 
-- **GAMEPAD** makes the board a Bluetooth gamepad for a computer or a phone. Its Bluetooth name is "TFN PAD" (change
+- **GAMEPAD** makes the board a Bluetooth gamepad for a computer or a phone. Its Bluetooth name is "G-OS PAD" (change
   it on the page `/pad` or in BT KEYS > DEVICE NAME).
-- **BLE MIDI:** the MIDI apps show the board as "TFN MIDI" on Bluetooth.
-- **USB:** on a computer, the board can be a USB sound input ("TFN SOUND", SETUP > SOUND TO USB) or a USB MIDI device
-  ("TFN MIDI").
+- **BLE MIDI:** the MIDI apps show the board as "G-OS MIDI" on Bluetooth.
+- **USB:** on a computer, the board can be a USB sound input ("G-OS SOUND", SETUP > SOUND TO USB) or a USB MIDI device
+  ("G-OS MIDI").
 
 ### 10.1 The iPhone link
 

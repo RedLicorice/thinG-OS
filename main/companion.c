@@ -1,6 +1,7 @@
 // THE TFN COMPANIONS (tfn/companion.h): the radio glue (the raw frames 'C' 'P' of link.c), the clock and the file of
 // the paired list for the master side of libs/tfncomp (tc_master.c). It runs only between comp_open() and comp_close(),
 // in the task of the app that opened it (no own task: one caller at a time).
+#include "tfn/os_name.h"
 #include "tfn/companion.h"
 #include <stdio.h>
 #include <string.h>
@@ -98,7 +99,7 @@ bool comp_open(void)
     near_stop();  // (the listen of the near companions ends: the app takes the radio)
     uint8_t mac[6];
     link_my_mac(mac);
-    snprintf(s_name, sizeof s_name, "TFN %02X%02X", mac[4], mac[5]);
+    snprintf(s_name, sizeof s_name, OS_SHORT " %02X%02X", mac[4], mac[5]);
     tcm_init(&IO, mac, s_name);
     load();
     if (!link_raw_open(TC_MAGIC0, TC_MAGIC1)) {
@@ -246,7 +247,7 @@ static void near_heard(const uint8_t *mac, const uint8_t *d, int len, int64_t no
     }
     if (!(m.flags & TC_FL_PAIRED)) {
         snprintf(title, sizeof title, "A new companion (%02X%02X)", mac[4], mac[5]);
-        snprintf(text, sizeof text, "%s", "A TFN companion with no board is near. Tap to pair it.");
+        snprintf(text, sizeof text, "%s", "A companion with no board is near. Tap to pair it.");
         near_sound(NS_NEW);
         notify_post("COMPANIONS", title, text, "add");
         ESP_LOGI(TAG, "near: a new companion %02X%02X", mac[4], mac[5]);

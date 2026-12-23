@@ -4,6 +4,13 @@ The [MIT License](LICENSE) applies to the code, the tools and the pixel art of t
 It does not apply to the parts in this file. Each part has its own terms.
 The code of other projects is in `third_party/<name>/`, each folder with its licence file.
 
+## TFN OS
+
+- **Files:** this repo is a fork of TFN OS: most of its code, its apps, its tools and its docs come from there.
+- **Source:** [TFN OS](https://github.com/TFNOS/tfn-os), Copyright (c) 2026 Omer Agmon.
+- **Licence:** the [MIT License](LICENSE); its copyright notice stays in that file. The name TFN OS and the site
+  tfnos.xyz (the folder `site/`) belong to that project; thinG OS is not a release of it.
+
 ## The math font of INTEGRALS
 
 - **File:** `apps/integral/ig_font.c` (the glyph bitmaps, made by `apps/integral/tools/mk_font.py` from the STIX font

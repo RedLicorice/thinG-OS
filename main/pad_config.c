@@ -15,11 +15,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "tfn/os_name.h"
 #include "bt_pad.h"
 #include "settings.h"
 #include "pad_config.h"
 
-#define DEFAULT_BT_NAME "TFN PAD"
+#define DEFAULT_BT_NAME OS_SHORT " PAD"
 #define OLD_BT_NAME     "ARCADE PAD"  // the name of an older firmware: no own name
 #define DATA_VERSION    2
 #define OLD_PROFILES    5  // version 1

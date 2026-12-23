@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "tfn/os_name.h"
 #include "esp_timer.h"
 #include "ble_midi.h"
 
@@ -524,7 +525,7 @@ bm_state_t ble_midi_state(void)
 
 const char *ble_midi_name(void)
 {
-    return "TFN MIDI";
+    return OS_SHORT " MIDI";
 }
 
 void ble_midi_peer(char *buf, int len)

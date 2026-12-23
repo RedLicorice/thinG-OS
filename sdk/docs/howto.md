@@ -1,4 +1,4 @@
-# How to make a game or a utility for TFN OS
+# How to make a game or a utility for thinG OS
 
 This guide tells a new developer how to make each kind of app of this repo, from the first file to the store: a game
 of each graphics class (A to I) and each kind of utility. Each part names the app to copy, the files, the tools, the
@@ -51,9 +51,9 @@ A new app is a folder `apps/<id>/` and one entry in `main/apps.json`. The id has
 | `tools/` | The tools that make the data of the app again (art, music, levels, tables). A `README.md` gives the order. |
 | `store.json` | The store page in English and Hebrew ([store.md](store.md)). No app goes into the store without it. |
 
-Shared code goes into `libs/<module>/`, not into the folder of one app. `main/` is TFN OS only.
+Shared code goes into `libs/<module>/`, not into the folder of one app. `main/` is thinG OS only.
 
-An app includes only the PUBLIC headers of TFN OS: `#include "tfn/gfx.h"` (the folder `main/tfn/`). They have the
+An app includes only the PUBLIC headers of thinG OS: `#include "tfn/gfx.h"` (the folder `main/tfn/`). They have the
 names of the app API (the ABI names, their types and their macros). `main/<name>.h` is the OS view of a header: it adds
 the names that only the OS uses, and an app must not include it. An app also includes no `.c` or `.inc` file of
 `main/`: it calls the ABI names. CI checks it (`tests/style/check_api.py`). If an app needs a name that is not public,
@@ -711,7 +711,7 @@ file thus needs a new ABI name (raw.md section 6) and a firmware release first.
 | Music as notes (MIDI) | `libs/midi_bg` (`midi_bg_init(tracks, n, voices)`, `midi_bg_service()` each frame, `midi_bg_end()` in `leave()`) | `apps/cubby/tools/music`, `apps/murano/tools/music` |
 | Real recorded effects | `libs/tfsfx`: MP3 effects (mono, 24 kHz, 48 kbps), from the SD card or in the app file; the module is in the firmware (ABI rev 22) | [sound.md](sound.md) |
 | Music as MP3 on the card | a task on core 0 decodes the file (minimp3) into a ring; one sample voice plays the ring | `apps/after_hours/ah_stream.inc`, `apps/turning_wood/tw_stream.inc` |
-| The voice of the lines of a quest (English) | `libs/qvoice/qvoice.inc`: `qv_open(id, lines, n)` at the enter, `qv_tick()` each frame, `qv_say(k)` when line k shows, `qv_cut()` at a skip, `qv_close()` at the leave. TFN OS makes the voice of all lines ahead (in the menu, never while a game shows); the game only plays the files. No voice in the app package | `apps/side_b` (`voice_tick`, `voice_line`) |
+| The voice of the lines of a quest (English) | `libs/qvoice/qvoice.inc`: `qv_open(id, lines, n)` at the enter, `qv_tick()` each frame, `qv_say(k)` when line k shows, `qv_cut()` at a skip, `qv_close()` at the leave. thinG OS makes the voice of all lines ahead (in the menu, never while a game shows); the game only plays the files. No voice in the app package | `apps/side_b` (`voice_tick`, `voice_line`) |
 | Voice commands in a quest (English speech) | `libs/qtalk/qtalk.inc` (the talk key, the ears of `tfn/listen.h`, the parse of the codes of a small brain; the PC: the keyboard and the brain in the app) and, for a quest of `libs/qeng`, `libs/qtalk/qt_qeng.inc` (the run of the codes through `go_hot`, the replies, the plate of the feedback): give the code words, the lines, the colors and the own verbs; `qtq_open()` / `qtq_update()` / `qtq_input()` / `qtq_draw()`. The brain is a TNY2 file on the card, trained from the tables of the game | `apps/side_b/sideb_talk.inc`, `apps/last_show/show_talk.inc` |
 
 - A game on the SD card uses MP3 effects. CC0 effects only (Kenney and others); write the source

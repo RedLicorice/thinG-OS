@@ -1,4 +1,4 @@
-# TFN OS checklist: before an app goes to the store
+# thinG OS checklist: before an app goes to the store
 
 Do each step. Write the result (the pictures, the fps, the memory numbers) in the notes of the app. The user tests
 the app on a real board only after this list is complete. The details of each rule are in [visual.md](visual.md) and

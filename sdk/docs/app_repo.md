@@ -1,14 +1,14 @@
 # Your first app in its own folder
 
-An app of TFN OS does not have to be in the TFN OS repo. You can keep it in its own folder or in its own git repo. The
+An app of thinG OS does not have to be in the thinG OS repo. You can keep it in its own folder or in its own git repo. The
 SDK package has all the files that the build needs: the public headers, the libs, the compile options of each board
-kind and the ABI. The build reads only the package, ESP-IDF and the compiler. It reads no file of the TFN OS repo.
+kind and the ABI. The build reads only the package, ESP-IDF and the compiler. It reads no file of the thinG OS repo.
 
 ## 1. What you need
 
 | Part | Where you get it |
 | --- | --- |
-| The SDK package `tfn-sdk.zip` | From the maintainer of TFN OS (section 9 tells how to make it). Put it in a folder of your choice and open it. |
+| The SDK package `tfn-sdk.zip` | From the maintainer of thinG OS (section 9 tells how to make it). Put it in a folder of your choice and open it. |
 | ESP-IDF, the version of the package (`idf` in `kinds/<kind>.flags`, now v6.1) | `git clone -b v6.1 --recursive https://github.com/espressif/esp-idf`. The build uses only its headers. You do not build a firmware. |
 | The compilers: `xtensa-esp32s3-elf-gcc` (the ESP32-S3 kinds) and `riscv32-esp-elf-gcc` (the `tab5` kind), at the version of the package (`toolchain_version` in `kinds/<kind>.flags`) | The ESP-IDF install script: `install.sh esp32s3,esp32p4` (Linux, macOS) or `install.bat esp32s3,esp32p4` (Windows). |
 | Python 3.8 or newer | Only the standard library. The package `cryptography` is necessary only for `--sign-key`. |
@@ -89,7 +89,7 @@ REVIEWED until the store signs it ([store.md](store.md), section 6).
 
 | Include | What it is |
 | --- | --- |
-| `#include "tfn/gfx.h"` (and `app.h`, `input.h`, `audio.h`, `settings.h`, `sysui.h`, `uikit.h` ...) | The public API of TFN OS ([api.md](api.md)). |
+| `#include "tfn/gfx.h"` (and `app.h`, `input.h`, `audio.h`, `settings.h`, `sysui.h`, `uikit.h` ...) | The public API of thinG OS ([api.md](api.md)). |
 | `#include "tfn/board.h"` | The capabilities of the board of the kind (`BOARD_BAR_SCREEN`, `LCD_W`, `LCD_H` ...). |
 | `#include "tfdraw/tfdraw.h"`, `"tficon/tficon.h"`, `"kscroll/kscroll.h"`, `"jingle/jingle.h"`, `"quest_tilt/quest_tilt.h"`, `"t5view/t5view.h"`, `"sndrel/sndrel.h"`, `"rndout/rndout.h"`, `"rndview/rndview.h"`, `"tf3d/tf3d.inc"`, `"advhint/advhint.inc"` | The header libs (`tf3d.inc` and `advhint.inc`: the app includes the code in one source). |
 | `#include "tfsfx/tfsfx.h"`, `"tfnet/tfnet.h"` | The module libs: their code is in the firmware (ABI names, rev 22). Include the header only. The network functions of `tfnet` need the permission `net`. |

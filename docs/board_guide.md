@@ -1,6 +1,6 @@
 # The board guide: how to add a board
 
-This guide tells how to add a new board kind to TFN OS. The example in each step is the M5Stack CoreS3 (kind
+This guide tells how to add a new board kind to thinG OS. The example in each step is the M5Stack CoreS3 (kind
 `cores3`): its capabilities are in `boards/cores3/board_caps.h` and its driver is `main/board_cores3.c`.
 
 Before you start, open an issue with the form "A board request" (`.github/ISSUE_TEMPLATE/board_request.yml`). A new

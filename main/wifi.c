@@ -3,6 +3,7 @@
 
 // The parts: wifi_web.c (the board pages of wifi_web_register), wifi_nets.c (the saved networks).
 
+#include "tfn/os_name.h"
 #include "wifi_priv.h"
 #include "esp_system.h"
 #include "friends.h"
@@ -1172,7 +1173,7 @@ const char *wifi_hotspot_ssid(void)
     if (!s_ap_ssid[0]) {
         uint8_t mac[6] = {0};
         arc_mac_ap(mac);
-        snprintf(s_ap_ssid, sizeof(s_ap_ssid), "TFN-%02X%02X", mac[4], mac[5]);
+        snprintf(s_ap_ssid, sizeof(s_ap_ssid), OS_SHORT "-%02X%02X", mac[4], mac[5]);
     }
     return s_ap_ssid;
 }

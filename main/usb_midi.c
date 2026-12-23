@@ -1,6 +1,7 @@
 // USB MIDI on TinyUSB (see usb_midi.h). The host tests get a small stand-in (no USB).
 
 #include <string.h>
+#include "tfn/os_name.h"
 #include "esp_timer.h"
 #include "usb_midi.h"
 
@@ -91,10 +92,10 @@ static const uint8_t CFG[] = {
 };
 static const char *STR[] = {
         (const char[]){0x09, 0x04},  // English
-        "TFN",
-        "TFN MIDI",
+        OS_NAME,
+        OS_SHORT " MIDI",
         "ARC001",
-        "TFN MIDI",
+        OS_SHORT " MIDI",
 };
 
 void usb_midi_open(void)

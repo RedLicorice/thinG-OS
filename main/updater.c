@@ -5,6 +5,7 @@
 // internal RAM: the web task has one, and a second one does not fit). A broken connection goes on where it stopped (a
 // Range request) until the update gets no byte for 60 s.
 // The memory: the settings and the list file are statics (PSRAM); the stream buffer (PSRAM) lives during an install.
+#include "tfn/os_name.h"
 #include "sdkconfig.h"
 #if CONFIG_TFN_UPDATER
 #include "updater.h"
@@ -230,7 +231,7 @@ static esp_http_client_handle_t client(const char *url)
             .crt_bundle_attach = esp_crt_bundle_attach,
             .buffer_size = 4096,  // (2 KB or more: malloc puts them in the PSRAM)
             .buffer_size_tx = 2048,
-            .user_agent = "TFN OS",
+            .user_agent = OS_NAME,
     };
     return esp_http_client_init(&c);
 }

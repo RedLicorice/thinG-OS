@@ -1,10 +1,10 @@
-# The architecture of TFN OS
+# The architecture of thinG OS
 
-This page tells how TFN OS is made: the layers of the code, the tasks and the CPU cores, the memory, the app loader
+This page tells how thinG OS is made: the layers of the code, the tasks and the CPU cores, the memory, the app loader
 and the ABI, the store client and the update over the air (OTA). Each part names the files that do the work, so
 that you can read the code next to this page.
 
-TFN OS is an ESP-IDF 6.1 project. It runs on the ESP32-S3 boards and on one ESP32-P4 board (the M5Stack Tab5). One
+thinG OS is an ESP-IDF 6.1 project. It runs on the ESP32-S3 boards and on one ESP32-P4 board (the M5Stack Tab5). One
 source tree builds a firmware for each board kind. The [board guide](board_guide.md) tells how to add a kind.
 
 ## 1. The layers
@@ -108,7 +108,7 @@ whose firmware has only the core apps: all other apps come as packages.
 
 ### 1.6 The extras
 
-The extras are optional features of the core. Each extra has a Kconfig option in the menu "TFN OS extras" of
+The extras are optional features of the core. Each extra has a Kconfig option in the menu "thinG OS extras" of
 `main/Kconfig.projbuild`:
 
 | Option | The feature |
@@ -128,7 +128,7 @@ Now all the extras are on by default.
 
 ## 2. The tasks and the cores
 
-The ESP32-S3 has two cores. TFN OS puts the main loop on core 0 and the time-critical drivers on core 1. The table
+The ESP32-S3 has two cores. thinG OS puts the main loop on core 0 and the time-critical drivers on core 1. The table
 gives the tasks of the OS (the name, the core, the priority, the file):
 
 | Task | Core | Priority | File | What it does |

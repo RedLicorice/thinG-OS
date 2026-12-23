@@ -4,7 +4,7 @@
 // The memory: the file statics of this file; no heap.
 //
 // One Bluetooth LE device (main/bt_pad.c: the gamepad, the keyboard with its LEDs, the media keys and a mouse with a
-// wheel); pair it one time ("TFN PAD").
+// wheel); pair it one time ("G-OS PAD").
 // Four pages (the tabs at the top; on the 3.49 in a strip at the left, so that each tab is 36 px high and each row of
 // keys 43 px: the bar of 26 px at the top was too small for a thumb):
 //  - MOUSE: a touchpad. One finger moves the pointer (faster when it moves fast); a tap = a left click; a tap, then a

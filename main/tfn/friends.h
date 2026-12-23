@@ -65,10 +65,13 @@ bool friends_hello_ok(const uint8_t *list, int len);
 // The name of a board for the screen: a friend's name, else "A BOARD"
 const char *friends_name_of(const uint8_t mac[6]);
 
-// A friend name with no factory word: "TFN 2F95" -> "2F95" (also "ARCADE 2F95" of an older firmware); a name that
+// A friend name with no factory word: "G-OS 2F95" -> "2F95" (also "TFN 2F95" and "ARCADE 2F95" of an older firmware); a name that
 // a person set stays as it is.
 static inline const char *friends_short_name(const char *n)
 {
+    if (!strncasecmp(n, "G-OS ", 5) && n[5]) {
+        return n + 5;
+    }
     if (!strncasecmp(n, "TFN ", 4) && n[4]) {
         return n + 4;
     }

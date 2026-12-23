@@ -1,6 +1,7 @@
 // FRIENDS (see friends.h): the list in NVS (one blob), who is near, the rule of the lobbies.
 
 #include <stdio.h>
+#include "tfn/os_name.h"
 #include "arc_mac.h"
 #include <string.h>
 #include "esp_timer.h"
@@ -182,18 +183,20 @@ void friends_init(void)
         s_st.n = 0;
     }
     s_st.ver = 1;
-    // the first name: TFN and the end of the MAC address. The first name of an older firmware (ARCADE and the same
-    // end) becomes the new one; an own name stays.
+    // the first name: G-OS and the end of the MAC address. The first name of an older firmware (ARCADE or TFN and the
+    // same end) becomes the new one; an own name stays.
     uint8_t mac[6] = {0};
 #ifdef ESP_PLATFORM
     arc_mac(mac);  // (the WiFi may be off now)
 #else
     link_my_mac(mac);
 #endif
-    char first_old[16];
-    snprintf(first_old, sizeof first_old, "ARCADE %02X%02X", mac[4], mac[5]);
-    if (!s_st.my[0] || !strcmp(s_st.my, first_old)) {
-        snprintf(s_st.my, sizeof s_st.my, "TFN %02X%02X", mac[4], mac[5]);
+    char end[5], old1[16], old2[16];
+    snprintf(end, sizeof end, "%02X%02X", mac[4], mac[5]);
+    snprintf(old1, sizeof old1, "ARCADE %s", end);
+    snprintf(old2, sizeof old2, "TFN %s", end);
+    if (!s_st.my[0] || !strcmp(s_st.my, old1) || !strcmp(s_st.my, old2)) {
+        snprintf(s_st.my, sizeof s_st.my, OS_SHORT " %s", end);
     }
     for (int i = 0; i < s_st.n; i++) {
         s_st.f[i].name[FRIEND_NAME - 1] = 0;

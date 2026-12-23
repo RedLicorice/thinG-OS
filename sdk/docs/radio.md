@@ -1,4 +1,4 @@
-# Radio sources and the SDR app (TFN OS, ABI rev 11)
+# Radio sources and the SDR app (thinG OS, ABI rev 11)
 
 The SDR app (`apps/sdr`) is a spectrum analyzer. It does not know which radio gives it the data. A radio is a
 **source** with a fixed contract (`libs/rfsrc/rfsrc.h`). This document tells how the parts fit, and how to add a new
@@ -16,7 +16,7 @@ libs/sdrdsp         the plan of a measurement, the engine (tune, read, FFT, dete
    |  uses
 libs/rfsrc          THE CONTRACT (rfsrc.h) and the sources: rfsrc_native.c, rfsrc_demo.c, (your radio)
    |  uses
-main/rf_native.c    the native radio of TFN OS (the debug I/Q path of the ESP32-S3 receiver, the radio start)
+main/rf_native.c    the native radio of thinG OS (the debug I/Q path of the ESP32-S3 receiver, the radio start)
 libs/sdrdsp/sdr_fft the FFT and the windows (a leaf of the math: the demo source uses it too; it knows no source)
 ```
 

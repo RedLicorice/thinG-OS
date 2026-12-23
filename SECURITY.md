@@ -1,5 +1,7 @@
 # Security policy
 
+> This file comes from TFN OS and describes that project, not its fork thinG OS (README.md).
+
 ## Report a security fault in private
 
 Do not report a security fault in a public issue, a pull request or a discussion. Other persons can read them before

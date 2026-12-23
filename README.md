@@ -1,14 +1,19 @@
-# TFN OS
+# thinG OS
+
+**thinG OS (G-OS for short) is a fork of [TFN OS](https://github.com/TFNOS/tfn-os) by Omer Agmon, with its own
+development.** TFN OS is the ground that it stands on, and our thanks go to its author. The code keeps the names of
+TFN OS inside (`tfn.py`, `main/tfn/`, the ABI and the app files), so an app made for one runs on the other while the
+ABI stays the same. The first focus of thinG OS is the round watch, the Waveshare AMOLED-1.75C.
 
 **An operating system for small ESP32 boards with a touch screen: apps that install and go, a motion engine, sound,
 and games for more than one board.**
 
-TFN OS runs on ESP32-S3 and ESP32-P4 boards with ESP-IDF 6.1. Each app is a signed file that the board loads in some
+thinG OS runs on ESP32-S3 and ESP32-P4 boards with ESP-IDF 6.1. Each app is a signed file that the board loads in some
 milliseconds and removes again with one hold. The apps use the whole board: the touch screen, the motion sensor, the
 speaker and the microphones, the SD card and the radio. A settings panel comes down from the top of the screen in
 every app.
 
-## What TFN OS gives you
+## What thinG OS gives you
 
 | | |
 |---|---|
@@ -20,12 +25,12 @@ every app.
 | **Made for makers** | An SDK with a template and examples, a desktop simulator of the 3.49 board, golden frames, and a host build that runs every app under AddressSanitizer. |
 
 The optional features of the OS (Home Assistant, the web camera, the native radio receiver, the VPN) are in the
-menu "TFN OS extras" of `idf.py menuconfig`. They are off by default. When an extra is off, its code is not in the
+menu "thinG OS extras" of `idf.py menuconfig`. They are off by default. When an extra is off, its code is not in the
 build.
 
 ## The boards
 
-One source tree builds TFN OS for seven board kinds of the release. `boards/<kind>/board_caps.h` tells what each board has.
+One source tree builds thinG OS for seven board kinds of the release. `boards/<kind>/board_caps.h` tells what each board has.
 
 | Kind | Board | Chip | Screen |
 |---|---|---|---|
@@ -56,7 +61,7 @@ text of the store in English and Hebrew).
 
 ## Flash it from the browser
 
-The web flasher in [`site/`](site/README.md) writes TFN OS to a board through the USB port, with Chrome or Edge on a
+The web flasher in [`site/`](site/README.md) writes thinG OS to a board through the USB port, with Chrome or Edge on a
 computer (Web Serial). It finds the board kind, and it can do an INSTALL (it erases all the flash) or an UPDATE (the
 settings and the files stay). It needs the release files of each kind in `site/firmware/`. You can test it with no
 board: `node site/test/flasher.test.js`.

@@ -1840,7 +1840,7 @@ static void status_line(char *buf, int len, uint16_t *col)
             *col = rgb(250, 200, 60);
             break;
         case UM_LINKED:
-            snprintf(buf, len, "USB LINKED: TFN MIDI");
+            snprintf(buf, len, "USB LINKED: G-OS MIDI");
             *col = rgb(80, 230, 120);
             break;
         default:

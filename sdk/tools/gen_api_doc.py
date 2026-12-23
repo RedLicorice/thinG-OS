@@ -1,4 +1,4 @@
-# TFN OS SDK: make the API reference sdk/docs/api.md from the ABI (main/tfn_abi.json) and the headers of main/.
+# thinG OS SDK: make the API reference sdk/docs/api.md from the ABI (main/tfn_abi.json) and the headers of main/.
 #
 #   python sdk/tools/gen_api_doc.py            write sdk/docs/api.md
 #   python sdk/tools/gen_api_doc.py --check    exit 1 when sdk/docs/api.md is not the same as a new one
@@ -257,7 +257,7 @@ def main():
     other = sorted(n for n in syms if n not in found and n not in xnames)
 
     md = []
-    md.append('# TFN OS API reference')
+    md.append('# thinG OS API reference')
     md.append('')
     md.append('> A tool makes this file. Do not change it by hand. To make it again: '
               '`python sdk/tools/gen_api_doc.py`.')

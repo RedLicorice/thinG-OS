@@ -1,5 +1,7 @@
 # How to contribute to TFN OS
 
+> This file comes from TFN OS and describes that project, not its fork thinG OS (README.md).
+
 Thank you for your help. This file tells you how to give a change to TFN OS: the branch and pull request (PR) rules,
 the checks to run, the code standard, and the rules of the app ABI, the public API and the boards.
 

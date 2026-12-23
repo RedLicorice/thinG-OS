@@ -1,4 +1,5 @@
 // The menu: the tree of the groups (the layout of a profile of the manager, the own home of the board).
+#include "tfn/os_name.h"
 #include "app_menu_priv.h"
 
 // The menu tree (the profiles from the manager).
@@ -714,7 +715,7 @@ int men_gstyle(int g)
 }
 const char *men_gname(int g)
 {
-    return g == LV_FAV ? "FAVORITES" : g >= 0 && g < men_lay.ng ? men_lay.g[g].name : "TFN OS";
+    return g == LV_FAV ? "FAVORITES" : g >= 0 && g < men_lay.ng ? men_lay.g[g].name : OS_NAME;
 }
 // the look of the level above the group g (the BACK tile of g): its parent group, or the main menu
 int men_gstyle_up(int g)

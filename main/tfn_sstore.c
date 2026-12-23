@@ -6,6 +6,7 @@
 // waits, then checks the files and writes them (no flash write from a task with a PSRAM stack). All buffers and the
 // state of this file are in PSRAM (the "psram" list of main/apps.json): a board that uses the manager store has the
 // same internal RAM.
+#include "tfn/os_name.h"
 #include "tfn_app_priv.h"
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"  // (after esp_http_client.h: it needs the mbedTLS types)
@@ -237,7 +238,7 @@ static void ss_task(void *arg)
             .buffer_size = 4096,  // (2 KB or more: malloc puts them in the PSRAM)
             .buffer_size_tx = 2048,
             .keep_alive_enable = true,
-            .user_agent = "TFN OS",
+            .user_agent = OS_NAME,
     };
     esp_http_client_handle_t h = c.url ? esp_http_client_init(&c) : NULL;
     for (int i = first; i < job->n; i++) {
