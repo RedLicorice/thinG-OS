@@ -413,7 +413,7 @@ static void p_tri(float x0, float y0, float x1, float y1, float x2, float y2, ui
     }
 }
 
-// ---------------------------------------------------------------- text (the kfont / mfont faces: English, Hebrew)
+// ---------------------------------------------------------------- text (the kfont / mfont faces)
 
 typedef kfont_t font_t;  // (mfont_t has the same fields)
 #define MF(f) ((const font_t *)(const void *)(f))
@@ -451,24 +451,6 @@ static int utf8_cps(const char *s, uint16_t *cp, int max)
     }
     return n;
 }
-// the order on the screen: a line with Hebrew in the order of the Unicode Bidirectional Algorithm
-// (libs/bidi/bidi.h): from the right, a Latin word or a number keeps its order, a bracket of a right-to-left part shows
-// its mirror
-static int visual(const char *s, uint16_t *out, int max)
-{
-    uint16_t cp[64];
-    int16_t ord[64];
-    uint8_t mir[64];
-    int n = utf8_cps(s, cp, max < 64 ? max : 64);
-    if (!bidi_order(cp, n, ord, mir)) {
-        memcpy(out, cp, n * sizeof(uint16_t));
-        return n;
-    }
-    for (int i = 0; i < n; i++) {
-        out[i] = mir[i] ? bidi_mirror(cp[ord[i]]) : cp[ord[i]];
-    }
-    return n;
-}
 static float adv_of(const font_t *f, uint16_t c)
 {
     const kglyph_t *g = glyph_of(f, c);
@@ -477,7 +459,7 @@ static float adv_of(const font_t *f, uint16_t c)
 static int p_textw(const font_t *f, const char *s)
 {
     uint16_t v[64];
-    int n = visual(s, v, 64);
+    int n = utf8_cps(s, v, 64);
     float w = 0;
     for (int i = 0; i < n; i++) {
         w += adv_of(f, v[i]);
@@ -488,7 +470,7 @@ static int p_textw(const font_t *f, const char *s)
 static void p_text(const font_t *f, float x, int base, const char *s, uint16_t c, int align)
 {
     uint16_t v[64];
-    int n = visual(s, v, 64);
+    int n = utf8_cps(s, v, 64);
     float w = 0;
     for (int i = 0; i < n; i++) {
         w += adv_of(f, v[i]);
@@ -519,7 +501,7 @@ static void p_text(const font_t *f, float x, int base, const char *s, uint16_t c
         x += adv_of(f, v[i]);
     }
 }
-// the face has each letter of s (the mfont faces have no Hebrew)
+// the face has each letter of s
 static bool has_all(const font_t *f, const char *s)
 {
     uint16_t cp[64];

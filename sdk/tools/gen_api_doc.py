@@ -35,7 +35,7 @@ GROUPS = [
     ('Files', ['storage.h', 'export.h']),
     ('Fonts', ['mfont.h', 'kfont.h', 'strokefont.h']),
     ('UI kit', ['uikit.h']),
-    ('System layer', ['sysui.h']),
+    ('System layer', ['sysui.h', 'media.h']),
     ('Music engine', ['music.h', 'midi_bg.h', 'midifile.h', 'drumkit.h', 'instr.h']),
     ('MIDI ports', ['usb_midi.h', 'ble_midi.h']),
     ('Bluetooth gamepad', ['bt_pad.h', 'pad_config.h']),

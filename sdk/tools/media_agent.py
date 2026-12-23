@@ -1,0 +1,297 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["dbus-fast>=2.24", "websockets>=13"]
+# ///
+"""The media agent of a Linux computer: NOW PLAYING of a board shows what this computer plays, and its keys work here
+(docs/user_guide.md, section 10.3; the messages: main/media_hub.h).
+
+It reads the players of the desktop (MPRIS over D-Bus: browsers, music players) and the volume of the default output
+(pactl), and keeps one web socket open to each board. Nothing is polled: the players and pactl tell their changes, and a
+board gets a message only when something changed. A phone that KDE Connect mirrors is not a player of the computer.
+
+The settings: ~/.config/g-os/media_agent.toml
+    boards = ["192.168.1.50"]   # the addresses of the boards
+    name = "DESK"               # the name on the board (default: the name of the computer)
+    password = ""               # the web password of the boards, if they have one
+
+Usage: media_agent.py [--config FILE] [--verbose]
+"""
+import argparse
+import asyncio
+import base64
+import json
+import logging
+import re
+import socket
+import time
+import tomllib
+from pathlib import Path
+
+from dbus_fast import Message, MessageType
+from dbus_fast.aio import MessageBus
+from websockets.asyncio.client import connect
+from websockets.exceptions import WebSocketException
+
+LOG = logging.getLogger("media")
+MPRIS = "org.mpris.MediaPlayer2."
+PLAYER = MPRIS + "Player"
+PATH = "/org/mpris/MediaPlayer2"
+PROPS = "org.freedesktop.DBus.Properties"
+NOT_A_PLAYER = ("kdeconnect", "playerctld")  # (a mirror of the phone; a mirror of the other players)
+CMDS = {"play": "Play", "pause": "Pause", "toggle": "PlayPause", "next": "Next", "prev": "Previous"}
+SINK = "@DEFAULT_SINK@"
+NAME_MAX = 23  # (MEDIA_NAME of main/media_hub.h, with its end)
+RETRY_S = 10
+
+
+def first(value):
+    """The artists of a track are a list in MPRIS; some players give one text."""
+    return ", ".join(map(str, value)) if isinstance(value, (list, tuple)) else str(value or "")
+
+
+def cut(text, size):
+    """At most size bytes of UTF-8, at a whole character."""
+    return text.encode()[:size].decode(errors="ignore")
+
+
+def message(player, props, pos_us, vol):
+    """The message of a player for the board (main/media_hub.h); player None = nothing plays."""
+    out = {"player": "", "title": "", "artist": "", "album": "", "state": -1, "vol": vol, "pos": -1, "dur": 0}
+    if player is None:
+        return out
+    meta = props.get("Metadata") or {}
+    length = meta.get("mpris:length") or 0
+    out.update(player=cut(player, 31), title=cut(str(meta.get("xesam:title") or ""), 79),
+               artist=cut(first(meta.get("xesam:artist")), 63), album=cut(str(meta.get("xesam:album") or ""), 63),
+               state=1 if props.get("PlaybackStatus") == "Playing" else 0,
+               pos=round(pos_us / 1e6, 1) if pos_us is not None and length > 0 else -1,
+               dur=round(length / 1e6, 1) if length > 0 else 0)
+    return out
+
+
+def choose(players):
+    """The bus name of the player to show: one that plays, then one that is paused; the last change goes first."""
+    rank = {"Playing": 2, "Paused": 1}
+    live = [(rank.get(p["props"].get("PlaybackStatus"), 0), p["at"], n) for n, p in players.items()]
+    live = [x for x in live if x[0]]
+    return max(live)[2] if live else None
+
+
+def parse_volume(text):
+    """The volume of 'pactl get-sink-volume' in percent, 0..100 (-1 = not known)."""
+    m = re.search(r"(\d+)%", text)
+    return min(int(m[1]), 100) if m else -1
+
+
+class Desktop:
+    """The players and the volume of this computer. changed is set at each change."""
+
+    def __init__(self):
+        self.bus = None
+        self.players = {}  # bus name -> {"owner", "name", "props", "at"}
+        self.vol = -1
+        self.changed = asyncio.Event()
+
+    async def call(self, dest, iface, member, sig="", body=(), path=PATH):
+        r = await self.bus.call(Message(destination=dest, path=path, interface=iface, member=member, signature=sig,
+                                        body=list(body)))
+        if r.message_type == MessageType.ERROR:
+            raise RuntimeError(f"{member} of {dest}: {r.error_name}")
+        return r.body
+
+    async def start(self):
+        self.bus = await MessageBus().connect()
+        self.bus.add_message_handler(self.on_signal)
+        dbus = ("org.freedesktop.DBus", "org.freedesktop.DBus")
+        for rule in (f"type='signal',path='{PATH}',interface='{PROPS}',member='PropertiesChanged'",
+                     f"type='signal',path='{PATH}',interface='{PLAYER}',member='Seeked'",
+                     f"type='signal',interface='{dbus[1]}',member='NameOwnerChanged',arg0namespace='{MPRIS[:-1]}'"):
+            await self.call(*dbus, "AddMatch", "s", [rule], "/org/freedesktop/DBus")
+        for name in (await self.call(*dbus, "ListNames", path="/org/freedesktop/DBus"))[0]:
+            if name.startswith(MPRIS):
+                owner = (await self.call(*dbus, "GetNameOwner", "s", [name], "/org/freedesktop/DBus"))[0]
+                await self.add(name, owner)
+
+    async def add(self, name, owner):
+        app = name[len(MPRIS):]
+        if app.startswith(NOT_A_PLAYER):
+            return
+        try:
+            props = (await self.call(name, PROPS, "GetAll", "s", [PLAYER]))[0]
+            title = (await self.call(name, PROPS, "Get", "ss", [MPRIS[:-1], "Identity"]))[0].value
+        except (RuntimeError, IndexError, AttributeError) as e:
+            LOG.info("no player at %s: %s", name, e)
+            return
+        self.players[name] = {"owner": owner, "name": str(title or app), "at": time.monotonic(),
+                              "props": {k: self.plain(v) for k, v in props.items()}}
+        LOG.info("a player: %s (%s)", title, name)
+        self.changed.set()
+
+    @staticmethod
+    def plain(v):
+        v = getattr(v, "value", v)
+        return {k: getattr(x, "value", x) for k, x in v.items()} if isinstance(v, dict) else v
+
+    def on_signal(self, m):
+        if m.message_type != MessageType.SIGNAL:
+            return
+        if m.member == "NameOwnerChanged":
+            name, _, new = m.body
+            if name.startswith(MPRIS):
+                if self.players.pop(name, None):
+                    self.changed.set()
+                if new:
+                    asyncio.create_task(self.add(name, new))
+            return
+        if m.path != PATH:
+            return
+        for p in self.players.values():
+            if p["owner"] == m.sender:
+                if m.member == "PropertiesChanged" and m.body[0] == PLAYER:
+                    p["props"].update({k: self.plain(v) for k, v in m.body[1].items()})
+                    p["at"] = time.monotonic()
+                self.changed.set()
+
+    async def state(self):
+        name = choose(self.players)
+        if name is None:
+            return message(None, {}, None, self.vol)
+        p = self.players[name]
+        try:
+            pos = (await self.call(name, PROPS, "Get", "ss", [PLAYER, "Position"]))[0].value
+        except (RuntimeError, IndexError, AttributeError):
+            pos = None
+        return message(p["name"], p["props"], pos, self.vol)
+
+    async def command(self, cmd):
+        if cmd in ("vol_up", "vol_down"):
+            step = 5 if cmd == "vol_up" else -5
+            vol = max(0, min(100, (self.vol if self.vol >= 0 else 50) + step))
+            await self.pactl("set-sink-volume", SINK, f"{vol}%")
+            return
+        name = choose(self.players)
+        if cmd in CMDS and name:
+            await self.call(name, PLAYER, CMDS[cmd])
+
+    @staticmethod
+    async def pactl(*args):
+        p = await asyncio.create_subprocess_exec("pactl", *args, stdout=asyncio.subprocess.PIPE,
+                                                 stderr=asyncio.subprocess.DEVNULL)
+        return (await p.communicate())[0].decode(errors="replace")
+
+    async def read_volume(self):
+        vol = parse_volume(await self.pactl("get-sink-volume", SINK))
+        if vol != self.vol:
+            self.vol = vol
+            self.changed.set()
+
+    async def watch_volume(self):
+        """pactl subscribe tells each change of an output (it ends when the sound server starts again)."""
+        while True:
+            await self.read_volume()
+            p = await asyncio.create_subprocess_exec("pactl", "subscribe", stdout=asyncio.subprocess.PIPE,
+                                                     stderr=asyncio.subprocess.DEVNULL)
+            try:
+                async for line in p.stdout:
+                    if b"on sink #" in line or b"on server" in line:
+                        await self.read_volume()
+            finally:
+                if p.returncode is None:
+                    p.kill()
+            await asyncio.sleep(RETRY_S)
+
+
+def moved(old, new, seconds):
+    """True when the board must know new: a changed field, or a place in the track that is not where the time put it."""
+    if old is None or any(old[k] != new[k] for k in new if k != "pos"):
+        return True
+    return abs(new["pos"] - (old["pos"] + (seconds if old["state"] == 1 and old["pos"] >= 0 else 0))) > 2
+
+
+class Board:
+    """The link to one board: it connects again by itself."""
+
+    def __init__(self, addr, name, password, desktop):
+        self.addr, self.name, self.desktop = addr, name, desktop
+        auth = base64.b64encode(f":{password}".encode()).decode()
+        self.headers = {"Authorization": f"Basic {auth}"} if password else {}
+        self.wake = asyncio.Event()
+
+    async def send(self, ws):
+        await ws.send(json.dumps({"hello": self.name}))
+        last, at = None, 0.0
+        while True:
+            self.wake.clear()
+            now, new = time.monotonic(), await self.desktop.state()
+            if moved(last, new, now - at):
+                await ws.send(json.dumps(new, ensure_ascii=False))
+                LOG.debug("%s <- %s", self.addr, new)
+                last, at = new, now
+            await self.wake.wait()
+            await asyncio.sleep(0.15)  # (a new track is some signals in a row: one message)
+
+    async def receive(self, ws):
+        async for text in ws:
+            try:
+                cmd = json.loads(text).get("cmd")
+                LOG.debug("%s -> %s", self.addr, cmd)
+                await self.desktop.command(cmd)
+            except (ValueError, AttributeError, RuntimeError) as e:
+                LOG.warning("%s: %s", self.addr, e)
+
+    async def run(self):
+        while True:
+            try:
+                # (a board in power save answers late: a rare ping, with much time for its answer)
+                async with connect(f"ws://{self.addr}/ws/media", additional_headers=self.headers, compression=None,
+                                   open_timeout=8, ping_interval=60, ping_timeout=30, proxy=None) as ws:
+                    LOG.info("%s: connected", self.addr)
+                    tasks = [asyncio.create_task(self.send(ws)), asyncio.create_task(self.receive(ws))]
+                    done, rest = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    for t in rest:
+                        t.cancel()
+                    await asyncio.gather(*rest, return_exceptions=True)
+                    for t in done:
+                        t.result()
+                LOG.info("%s: the board closed the link", self.addr)
+            except (OSError, WebSocketException) as e:  # (OSError: also the timeout)
+                LOG.debug("%s: %s", self.addr, e or type(e).__name__)
+            await asyncio.sleep(RETRY_S)
+
+
+async def main(cfg):
+    desktop = Desktop()
+    await desktop.start()
+    name = cut(str(cfg.get("name") or socket.gethostname()), NAME_MAX)
+    boards = [Board(a, name, cfg.get("password", ""), desktop) for a in cfg["boards"]]
+
+    async def spread():
+        while True:
+            await desktop.changed.wait()
+            desktop.changed.clear()
+            for b in boards:
+                b.wake.set()
+
+    async with asyncio.TaskGroup() as g:
+        g.create_task(desktop.watch_volume())
+        g.create_task(spread())
+        g.create_task(desktop.bus.wait_for_disconnect())
+        for b in boards:
+            g.create_task(b.run())
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", type=Path, default=Path.home() / ".config/g-os/media_agent.toml")
+    ap.add_argument("--verbose", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    LOG.setLevel(logging.DEBUG if a.verbose else logging.INFO)
+    conf = tomllib.loads(a.config.read_text()) if a.config.exists() else {}
+    if not conf.get("boards"):
+        raise SystemExit(f'no boards in {a.config}: write boards = ["the address of the board"]')
+    try:
+        asyncio.run(main(conf))
+    except KeyboardInterrupt:
+        pass

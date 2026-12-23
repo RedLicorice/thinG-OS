@@ -4,6 +4,7 @@
 // this file too. The specs: Apple "ANCS Specification" and "AMS Specification", Bluetooth "Current Time Service 1.1".
 #include <stdbool.h>
 #include <stdint.h>
+#include "tfn/media.h"
 
 // ---------------------------------------------------------------- ANCS
 // the 128-bit UUIDs (text form, for ble_uuid_from_str())
@@ -87,39 +88,17 @@ bool ancs_ds_app(const ancs_ds_t *s, char *app_id, int id_max, char *name, int n
 #define AMS_RC_UUID  "9b3c81d8-57b1-4a8a-b8df-0e56f7ca51c2"  // Remote Command (write, notify)
 #define AMS_EU_UUID  "2f7cabce-808d-411f-9a0c-bb92ba96c102"  // Entity Update (write, notify)
 
-// RemoteCommandID
-enum {
-    AMS_CMD_PLAY,
-    AMS_CMD_PAUSE,
-    AMS_CMD_TOGGLE,
-    AMS_CMD_NEXT,
-    AMS_CMD_PREV,
-    AMS_CMD_VOL_UP,
-    AMS_CMD_VOL_DOWN
-};
-// the playback state (the first field of PlaybackInfo)
-enum {
-    AMS_PAUSED,
-    AMS_PLAYING,
-    AMS_REWINDING,
-    AMS_FORWARDING
-};
+// (the RemoteCommandID and the state: the numbers of tfn/media.h)
 // the Entity Update registrations that the board writes: the player (name, playback info, volume) and the track
-// (artist, album, title)
-extern const uint8_t AMS_REG_PLAYER[4];
-extern const uint8_t AMS_REG_TRACK[4];
+// (artist, album, title, duration)
+#define AMS_REG_PLAYER_N 4
+#define AMS_REG_TRACK_N  5
+extern const uint8_t AMS_REG_PLAYER[AMS_REG_PLAYER_N];
+extern const uint8_t AMS_REG_TRACK[AMS_REG_TRACK_N];
 
-typedef struct {
-    char player[32];
-    char artist[64];
-    char album[64];
-    char title[80];
-    int state;   // AMS_* (-1: not known)
-    int volume;  // 0..100 (-1: not known)
-} ams_now_t;
-void ams_reset(ams_now_t *m);
-// an Entity Update packet: true when it changed a field
-bool ams_apply(ams_now_t *m, const uint8_t *d, int n);
+void ams_reset(media_now_t *m);
+// an Entity Update packet: true when it changed a field (the caller then sets m->at)
+bool ams_apply(media_now_t *m, const uint8_t *d, int n);
 
 // ---------------------------------------------------------------- CTS
 // the Current Time (0x2A2B: the local time of the phone) and the Local Time Information (0x2A0F: its zone)

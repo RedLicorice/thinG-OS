@@ -2,10 +2,11 @@
 // sysui_panel.c only: the pull, the values of the sliders and the items of the app are the ones of the panel.
 // THE PAGES, side by side:
 // - CONTROLS (it opens here): BRIGHTNESS on the left rim and VOLUME on the right rim (a finger along the rim, or a tap),
-//   the switches WIFI, NOTIFY (the sound of the notices) and SOUND, the music keys of the iPhone, SETTINGS and MENU;
+//   the switches WIFI, IPHONE (its Bluetooth link), NOTIFY (the sound of the notices) and SOUND, SETTINGS and MENU;
 // - NOTIFICATIONS at its left (a swipe to the right): the round list of the notices (notify_round.h);
-// - the items of the app at its right (a swipe to the left), only for an app that has some: a game has its RESTART or
-//   its ZOOM nowhere else.
+// - NOW PLAYING at its right (a swipe to the left), and above it the list of its sources (drawer_media.inc);
+// - the items of the app at the right of that, only for an app that has some: a game has its RESTART or its ZOOM nowhere
+//   else.
 // A swipe up closes it (in the notices: from the bottom, where the list does not scroll), and so does BACK.
 // THE FRAME: the sheet is always drawn in the 466 frame. An app with another frame gets it back at the close; it is not
 // drawn while the drawer shows (an app with app_t.run goes on, its picture stands still).
@@ -30,21 +31,28 @@
 enum {
     DP_NOTES = -1,
     DP_CTL,
-    DP_APP
+    DP_MEDIA,
+    DP_APP,
+    DP_SRC  // (above DP_MEDIA: the sources of the music)
 };
 enum {
     DH_NONE,
     DH_BRI,
     DH_VOL,
     DH_WIFI,
+    DH_IOS,
     DH_PING,
     DH_MUTE,
+    DH_SETUP,
+    DH_MENU,
     DH_PREV,
     DH_PLAY,
     DH_NEXT,
-    DH_SETUP,
-    DH_MENU,
-    DH_CHIP  // + the chip
+    DH_VDOWN,
+    DH_VUP,
+    DH_SRC,
+    DH_SRC0,       // + the source
+    DH_CHIP = 100  // + the chip
 };
 static struct {
     bool on;
@@ -57,10 +65,10 @@ static struct {
     int other;
     float off, to, base, lim, vel;
     int64_t at;
-    bool slide, drag;
+    bool slide, drag, vert;
     // the touch
     bool down, moved;
-    int hit, x0, y0, lx;
+    int hit, x0, y0, l0;  // (l0: the last place of the finger, along the slide)
     int64_t lt;
 } s_dw;
 
@@ -80,15 +88,28 @@ static bool dw_menu_key(void)  // MENU: not over the menu itself
     return !s_pmenu || standby_on();
 }
 
+// a band of the circle (cx, cy, r) from the angle a0 to a1 (degrees, 0 = right, + = up), th = its half width
+static void dw_band(float cx, float cy, float r, float a0, float a1, float th, uint16_t c)
+{
+    const int n = (int)(fabsf(a1 - a0) * 0.01745f * r / (th * 0.35f + 0.6f)) + 1;
+    for (int i = 0; i <= n; i++) {
+        const float a = (a0 + (a1 - a0) * i / n) * 0.01745329f;
+        tfd_disc(cx + r * cosf(a), cy - r * sinf(a), th, c, 256);
+    }
+}
+#include "drawer_media.inc"
+
 // ---------------------------------------------------------------- the places (the 466 frame)
 static void dw_disc(int h, int *x, int *y, int *r)
 {
-    static const int16_t P[][3] = {{150, 140, 34}, {233, 140, 34}, {316, 140, 34},
-                                   {158, 268, 28}, {233, 268, 36}, {308, 268, 28}};
-    const int16_t *p = P[h - DH_WIFI];
-    *x = X(p[0]);
-    *y = Y(p[1]);
-    *r = px(p[2]);
+#if CONFIG_TFN_IOS_LINK
+    static const int16_t P[][2] = {{178, 148}, {288, 148}, {178, 254}, {288, 254}};
+#else
+    static const int16_t P[][2] = {{150, 200}, {-200, 0}, {233, 200}, {316, 200}};  // (no iPhone link)
+#endif
+    *x = X(P[h - DH_WIFI][0]);
+    *y = Y(P[h - DH_WIFI][1]);
+    *r = px(36);
 }
 static void dw_pill(int h, int *x, int *y, int *w, int *hh)
 {
@@ -105,6 +126,10 @@ static float dw_angle(int x, int y)
 }
 static int dw_hit(int x, int y)
 {
+    if (s_dw.page == DP_MEDIA || s_dw.page == DP_SRC) {
+        md_read();
+        return md_hit(s_dw.page, x, y);
+    }
     if (s_dw.page == DP_APP) {
         for (int k = 0; k < s_ni; k++) {
             if (in_pbox(&s_cb[k], x, y, 0)) {
@@ -117,7 +142,7 @@ static int dw_hit(int x, int y)
     if (dx * dx + dy * dy >= in * in && fabsf(dw_angle(x, y)) <= DW_ARC_DEG + 6) {
         return dx < 0 ? DH_BRI : DH_VOL;
     }
-    for (int h = DH_WIFI; h <= DH_NEXT; h++) {
+    for (int h = DH_WIFI; h <= DH_MUTE; h++) {
         int cx, cy, r;
         dw_disc(h, &cx, &cy, &r);
         if (rl_hit(x, y, cx, cy, r + px(6))) {
@@ -135,15 +160,6 @@ static int dw_hit(int x, int y)
 }
 
 // ---------------------------------------------------------------- the drawing
-// a band of the circle (cx, cy, r) from the angle a0 to a1 (degrees, 0 = right, + = up), th = its half width
-static void dw_band(float cx, float cy, float r, float a0, float a1, float th, uint16_t c)
-{
-    const int n = (int)(fabsf(a1 - a0) * 0.01745f * r / (th * 0.35f + 0.6f)) + 1;
-    for (int i = 0; i <= n; i++) {
-        const float a = (a0 + (a1 - a0) * i / n) * 0.01745329f;
-        tfd_disc(cx + r * cosf(a), cy - r * sinf(a), th, c, 256);
-    }
-}
 static void dw_slider(int c)
 {
     const bool vol = c == PC_VOL, muted = vol && g_settings.mute, boosted = vol && !muted && g_settings.volume > 100;
@@ -188,6 +204,9 @@ static void dw_symbol(int h, float x, float y, bool on, uint16_t c)
         for (int i = 1; i <= 3; i++) {
             dw_band(x, y + 11 * k, (3 + 7 * i) * k, 45, 135, 1.7f * k, c);
         }
+    } else if (h == DH_IOS) {  // a phone
+        tfd_rrect((int)(x - 9 * k), (int)(y - 16 * k), (int)(18 * k), (int)(32 * k), (int)(4 * k), c, 256);
+        tfd_rect((int)(x - 6 * k), (int)(y - 11 * k), (int)(12 * k), (int)(20 * k), theme_role(THEME_R_BG), 200);
     } else if (h == DH_PING) {  // a bell
         tfd_disc(x, y - 4 * k, 9 * k, c, 256);
         tfd_rect((int)(x - 9 * k), (int)(y - 4 * k), (int)(18 * k) + 1, (int)(10 * k), c, 256);
@@ -208,11 +227,14 @@ static void dw_symbol(int h, float x, float y, bool on, uint16_t c)
 }
 static bool dw_state(int h)
 {
-    return h == DH_WIFI ? !wifi_user_off() && wifi_saved() : h == DH_PING ? notify_ping() : !g_settings.mute;
+    return h == DH_WIFI   ? !wifi_user_off() && wifi_saved()
+           : h == DH_IOS  ? ios_link_enabled()
+           : h == DH_PING ? notify_ping()
+                          : !g_settings.mute;
 }
 static void dw_switch(int h)
 {
-    static const char *const NAME[] = {"WIFI", "NOTIFY", "SOUND"};
+    static const char *const NAME[] = {"WIFI", "IPHONE", "NOTIFY", "SOUND"};
     int x, y, r;
     dw_disc(h, &x, &y, &r);
     const bool on = dw_state(h), down = s_dw.hit == h;
@@ -220,22 +242,6 @@ static void dw_switch(int h)
     const uint16_t c = theme_role(!on ? THEME_R_TEXT_2 : theme_glass() ? THEME_R_WHITE : THEME_R_ON_SOLID);
     dw_symbol(h, (float)x, (float)y, on, c);
     ui_text_c(&KF_LABEL, x, y + r + px(17), NAME[h - DH_WIFI], theme_role(on ? THEME_R_TEXT : THEME_R_TEXT_2));
-}
-static void dw_media(void)
-{
-    static const int CMD[] = {AMS_CMD_PREV, AMS_CMD_TOGGLE, AMS_CMD_NEXT};
-    ams_now_t m = {.state = -1};
-    const bool on = ios_link_media(&m);
-    char line[96];
-    notify_fit(&KF_NAME, !on ? "NO MUSIC LINK" : m.title[0] ? m.title : "NOTHING PLAYS", px(250), line, sizeof line);
-    ui_text_c(&KF_NAME, X(233), Y(222), line, theme_role(on && m.title[0] ? THEME_R_TEXT : THEME_R_TEXT_2));
-    for (int h = DH_PREV; h <= DH_NEXT; h++) {
-        int x, y, r;
-        dw_disc(h, &x, &y, &r);
-        f466_box(x - r, y - r, 2 * r, 2 * r, r, on && s_dw.hit == h ? THEME_GLASS_PRESS : THEME_GLASS_KEY);
-        media_symbol(CMD[h - DH_PREV], (float)x, (float)y, s_k * (h == DH_PLAY ? 0.85f : 0.75f), m.state == AMS_PLAYING,
-                     theme_role(on ? THEME_R_TEXT : THEME_R_TEXT_2));
-    }
 }
 static void dw_controls(void)
 {
@@ -255,7 +261,6 @@ static void dw_controls(void)
     for (int h = DH_WIFI; h <= DH_MUTE; h++) {
         dw_switch(h);
     }
-    dw_media();
     for (int h = DH_SETUP; h <= (dw_menu_key() ? DH_MENU : DH_SETUP); h++) {
         int x, y, w, hh;
         dw_pill(h, &x, &y, &w, &hh);
@@ -284,12 +289,19 @@ static void dw_page(int page, int64_t now)
         tfd_noclip();
         if (page == DP_CTL) {
             dw_controls();
+        } else if (page == DP_MEDIA || page == DP_SRC) {
+            md_read();
+            if (page == DP_SRC) {
+                md_sources();
+            } else {
+                md_page(now);
+            }
         } else {
             dw_items();
         }
         // the places of the pages, and the handle: it goes up
-        const int n = s_ni ? 3 : 2;
-        for (int i = 0; i < n; i++) {
+        const int n = s_ni ? 4 : 3;
+        for (int i = 0; i < n && page != DP_SRC; i++) {
             const bool here = i - 1 == page;
             ui_circle(X(233) + px((i * 2 - n + 1) * 9), Y(408), px(here ? 5 : 3),
                       theme_role(here ? THEME_R_GOLD : THEME_R_TEXT_2), 255);
@@ -312,17 +324,14 @@ static void dw_arrive(int page)
     dw_pics_free();
     s_dw.page = page;
     s_dw.hit = DH_NONE;
+    ios_link_fast(page == DP_MEDIA);
     if (page == DP_NOTES) {
         notify_read_all();
     }
 }
-// the pages begin to move: dir 1 = the finger goes to the right (the page at the left comes)
-static bool dw_slide(int dir)
+// the page to comes: from the side, or (vert) from above or below. dir 1 = the finger goes to the right, or down
+static void dw_slide_to(int to, bool vert, int dir)
 {
-    const int to = s_dw.page - dir;
-    if (to < DP_NOTES || to > DP_APP || (to == DP_APP && !s_ni)) {
-        return false;
-    }
     const int64_t now = tfn_now_ms();
     s_dw.hit = DH_NONE;
     if (to == DP_NOTES) {
@@ -332,21 +341,40 @@ static bool dw_slide(int dir)
     s_dw.right = dw_pic();
     if (!s_dw.left || !s_dw.right) {
         dw_arrive(to);  // (no memory for the pictures: the page at once)
-        return true;
+        return;
     }
     dw_into(dir > 0 ? s_dw.right : s_dw.left, s_dw.page, now);
     dw_into(dir > 0 ? s_dw.left : s_dw.right, to, now);
     s_dw.other = to;
-    s_dw.lim = (float)(dir * gfx_w);
+    s_dw.vert = vert;
+    s_dw.lim = (float)(dir * (vert ? gfx_h : gfx_w));
     s_dw.off = s_dw.to = s_dw.base = 0;
     s_dw.at = now;
     s_dw.slide = s_dw.drag = true;
+}
+// the page at the side; false = there is none
+static bool dw_slide(int dir)
+{
+    const int to = s_dw.page - dir;
+    if (s_dw.page == DP_SRC || to < DP_NOTES || to > DP_APP || (to == DP_APP && !s_ni)) {
+        return false;
+    }
+    dw_slide_to(to, false, dir);
     return true;
+}
+// the same with no finger: the page goes all the way
+static void dw_go(int to, bool vert, int dir)
+{
+    dw_slide_to(to, vert, dir);
+    if (s_dw.slide) {
+        s_dw.drag = false;
+        s_dw.to = s_dw.lim;
+    }
 }
 // notify_round.c: a swipe to the left in the list
 static void dw_notes_left(const input_event_t *ev)
 {
-    s_dw.x0 = s_dw.lx = ev->x;
+    s_dw.x0 = s_dw.l0 = ev->x;
     dw_slide(-1);
 }
 
@@ -374,6 +402,7 @@ static void dw_end(void)
         return;
     }
     s_dw.on = false;
+    ios_link_fast(false);
     dw_pics_free();
     heap_caps_free(s_dw.sheet);
     s_dw.sheet = NULL;
@@ -408,14 +437,11 @@ static void dw_act(int h)
         audio_set_mute(g_settings.mute);
         s_pchanged = true;
         break;
-    case DH_PREV:
-        ios_link_media_cmd(AMS_CMD_PREV);
+    case DH_IOS:
+        ios_link_set_enabled(!ios_link_enabled());
         break;
-    case DH_PLAY:
-        ios_link_media_cmd(AMS_CMD_TOGGLE);
-        break;
-    case DH_NEXT:
-        ios_link_media_cmd(AMS_CMD_NEXT);
+    case DH_SRC:
+        dw_go(DP_SRC, true, 1);
         break;
     case DH_SETUP:
         app_open(&app_settings);
@@ -430,7 +456,13 @@ static void dw_act(int h)
         }
         break;
     default:
-        return;
+        if (h < DH_PREV) {
+            return;
+        }
+        if (md_act(h)) {
+            dw_go(DP_MEDIA, true, -1);
+        }
+        break;
     }
     sfx_ui(SFX_CLICK);
 }
@@ -442,8 +474,9 @@ static void dw_down(const input_event_t *ev)
 {
     s_dw.down = true;
     s_dw.moved = false;
-    s_dw.x0 = s_dw.lx = ev->x;
+    s_dw.x0 = s_dw.l0 = ev->x;
     s_dw.y0 = ev->y;
+    s_dw.vert = false;
     s_dw.lt = ev->t_ms;
     s_dw.vel = 0;
     s_dw.hit = s_dw.page == DP_NOTES ? DH_NONE : dw_hit(ev->x, ev->y);
@@ -460,12 +493,14 @@ static void dw_move(const input_event_t *ev)
     const int dx = ev->x - s_dw.x0, dy = ev->y - s_dw.y0;
     const int64_t dt = ev->t_ms - s_dw.lt;
     if (dt > 0) {
-        s_dw.vel = s_dw.vel * 0.4f + (float)(ev->x - s_dw.lx) / (float)dt * 0.6f;
-        s_dw.lx = ev->x;
+        const int l = s_dw.vert ? ev->y : ev->x;
+        s_dw.vel = s_dw.vel * 0.4f + (float)(l - s_dw.l0) / (float)dt * 0.6f;
+        s_dw.l0 = l;
         s_dw.lt = ev->t_ms;
     }
     if (s_dw.drag) {
-        const float o = s_dw.base + dx, lo = s_dw.lim < 0 ? s_dw.lim : 0, hi = s_dw.lim > 0 ? s_dw.lim : 0;
+        const float o = s_dw.base + (s_dw.vert ? dy : dx), lo = s_dw.lim < 0 ? s_dw.lim : 0,
+                    hi = s_dw.lim > 0 ? s_dw.lim : 0;
         s_dw.off = o < lo ? lo : o > hi ? hi : o;
         return;
     }
@@ -483,6 +518,13 @@ static void dw_move(const input_event_t *ev)
             return;
         }
         s_dw.hit = DH_NONE;
+    }
+    const int down = s_dw.page == DP_MEDIA ? 1 : s_dw.page == DP_SRC ? -1 : 0;  // (the list of the sources is above)
+    if (down && dy * down >= px(DW_SIDE) && abs(dy) > abs(dx)) {
+        dw_slide_to(s_dw.page == DP_MEDIA ? DP_SRC : DP_MEDIA, true, down);
+        s_dw.l0 = ev->y;
+        s_dw.vel = 0;
+        return;
     }
     if (-dy >= px(DW_UP) && -dy > abs(dx) && (!notes || s_dw.y0 >= Y(385))) {
         s_dw.down = false;
@@ -539,7 +581,7 @@ static void dw_input(const input_event_t *ev)
         nround_input(ev);
     }
 }
-// BACK: a notice to its list, a side page to the controls, the controls to the app
+// BACK: a notice to its list, the sources to the music, a side page to the one before it, the controls to the app
 static void dw_back(void)
 {
     if (s_dw.slide) {
@@ -548,11 +590,12 @@ static void dw_back(void)
     if (s_dw.page == DP_NOTES && nround_back()) {
         return;
     }
-    if (s_dw.page == DP_CTL || !dw_slide(s_dw.page == DP_NOTES ? -1 : 1)) {
+    if (s_dw.page == DP_CTL) {
         panel_close();
-    } else if (s_dw.slide) {
-        s_dw.drag = false;
-        s_dw.to = s_dw.lim;
+    } else if (s_dw.page == DP_SRC) {
+        dw_go(DP_MEDIA, true, -1);
+    } else {
+        dw_go(s_dw.page < DP_CTL ? DP_CTL : s_dw.page - 1, false, s_dw.page < DP_CTL ? -1 : 1);
     }
 }
 
@@ -575,7 +618,8 @@ static void dw_draw(void)
         }
         if (s_dw.slide) {
             const int o = (int)lroundf(s_dw.off);
-            page_slide_draw(s_dw.left, s_dw.right, s_dw.lim > 0 ? o : o + gfx_w);
+            const int at = s_dw.lim > 0 ? o : o + (s_dw.vert ? gfx_h : gfx_w);
+            (s_dw.vert ? page_slide_draw_v : page_slide_draw)(s_dw.left, s_dw.right, at);
         } else {
             dw_page(s_dw.page, now);
         }

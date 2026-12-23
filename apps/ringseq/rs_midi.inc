@@ -186,7 +186,7 @@ static int midi_make(const pat_t *p, uint8_t *buf, int cap)
         }
         mev(0, (uint8_t)(0xB0 | ch), 7, (uint8_t)(p->r[r].lvl * 127 / 100), 0);
         ring_events(p, r, bars);
-        n += put_track(buf + n, RNAME[r][0], false, 0);
+        n += put_track(buf + n, RNAME[r], false, 0);
         ntr++;
     }
     memcpy(buf, "MThd", 4);

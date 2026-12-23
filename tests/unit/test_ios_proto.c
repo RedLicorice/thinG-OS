@@ -203,7 +203,7 @@ static void test_ds_app_and_utf8(void)
 
 static void test_ams(void)
 {
-    ams_now_t m;
+    media_now_t m;
     ams_reset(&m);
     CHECK(m.state == -1 && m.volume == -1 && !m.title[0]);
     const uint8_t title[] = {2, 2, 0, 'S', 'o', 'n', 'g'};
@@ -212,7 +212,14 @@ static void test_ams(void)
     const uint8_t artist[] = {2, 0, 1, 'A'};     // (flag 1: truncated; the text stays)
     CHECK(ams_apply(&m, artist, sizeof artist) && !strcmp(m.artist, "A"));
     const uint8_t info[] = {0, 1, 0, '1', ',', '1', '.', '0', ',', '3', '4', '.', '5'};
-    CHECK(ams_apply(&m, info, sizeof info) && m.state == AMS_PLAYING);
+    CHECK(ams_apply(&m, info, sizeof info) && m.state == MEDIA_PLAYING && m.pos == 34.5f);
+    CHECK(!ams_apply(&m, info, sizeof info));
+    const uint8_t stop[] = {0, 1, 0, '0', ',', '0', '.', '0', ',', '4', '0'};
+    CHECK(ams_apply(&m, stop, sizeof stop) && m.state == MEDIA_PAUSED && m.pos == 40);
+    const uint8_t dur[] = {2, 3, 0, '2', '1', '3', '.', '5'};
+    CHECK(ams_apply(&m, dur, sizeof dur) && m.dur == 213.5f && !ams_apply(&m, dur, sizeof dur));
+    const uint8_t none[] = {0, 1, 0};  // (no player)
+    CHECK(ams_apply(&m, none, sizeof none) && m.state == -1 && m.pos < 0);
     const uint8_t vol[] = {0, 2, 0, '0', '.', '7', '5'};
     CHECK(ams_apply(&m, vol, sizeof vol) && m.volume == 75);
     const uint8_t player[] = {0, 0, 0, 'M', 'u', 's', 'i', 'c'};
@@ -220,7 +227,7 @@ static void test_ams(void)
     const uint8_t queue[] = {1, 0, 0, '3'};  // (the queue: not used)
     CHECK(!ams_apply(&m, queue, sizeof queue));
     CHECK(!ams_apply(&m, title, 2));
-    CHECK(AMS_REG_PLAYER[0] == 0 && AMS_REG_TRACK[0] == 2);
+    CHECK(AMS_REG_PLAYER[0] == 0 && AMS_REG_TRACK[0] == 2 && AMS_REG_TRACK[4] == 3);
 }
 
 static void test_cts(void)

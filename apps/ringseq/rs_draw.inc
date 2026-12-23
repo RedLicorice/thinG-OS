@@ -23,10 +23,6 @@ static int s_hold_slot = -1;
 static int s_pick = -1;  // V_MAIN: the ring under the finger (-1: none)
 static bool s_pick_low;  //  (the finger is in the lower half: the name shows in the upper half)
 
-static const char *tx(const char *en, const char *he)
-{
-    return s_he ? he : en;
-}
 static void toast(const char *a, const char *b)
 {
     snprintf(s_toast[0], sizeof s_toast[0], "%s", a ? a : "");
@@ -98,7 +94,7 @@ static void icon(int id, float x, float y, float sz, uint16_t c)
 
 static void key_text(char *b, int len)
 {
-    snprintf(b, len, "%s %s", KEY_NAME[P->key % 12], MODE_NAME[P->mode % NMODE][s_he]);
+    snprintf(b, len, "%s %s", KEY_NAME[P->key % 12], MODE_NAME[P->mode % NMODE]);
 }
 static void param_text(int i, char *b, int len)
 {
@@ -110,7 +106,7 @@ static void param_text(int i, char *b, int len)
     } else if (i == 2) {
         snprintf(b, len, "%s", snd_name(s_sel, g->snd));
     } else {
-        snprintf(b, len, "%s", g->mute ? tx("MUTE", "מושתק") : g->solo ? tx("SOLO", "סולו") : "");
+        snprintf(b, len, "%s", g->mute ? "MUTE" : g->solo ? "SOLO" : "");
         if (!g->mute && !g->solo) {
             snprintf(b, len, "%d", g->lvl);
         }
@@ -118,8 +114,8 @@ static void param_text(int i, char *b, int len)
 }
 static const char *param_name(int i)
 {
-    static const char *const N[4][2] = {{"HITS", "מכות"}, {"STEPS", "צעדים"}, {"SOUND", "צליל"}, {"LEVEL", "עוצמה"}};
-    return N[i & 3][s_he];
+    static const char *const N[4] = {"HITS", "STEPS", "SOUND", "LEVEL"};
+    return N[i & 3];
 }
 // the label (lbl) and the value (val) of a control; an icon id in *ic (0: none)
 static void elem_text(int id, int arg, char *lbl, char *val, int *ic)
@@ -128,27 +124,27 @@ static void elem_text(int id, int arg, char *lbl, char *val, int *ic)
     *ic = 0;
     switch (id) {
     case B_KEY:
-        strcpy(lbl, tx("KEY", "סולם"));
+        strcpy(lbl, "KEY");
         key_text(val, 32);
         break;
     case B_SWING:
-        strcpy(lbl, tx("SWING", "סווינג"));
+        strcpy(lbl, "SWING");
         snprintf(val, 32, "%d%%", P->swing);
         break;
     case B_MODE:
-        strcpy(lbl, P->poly ? tx("METER", "משקלים") : tx("RHYTHM", "מקצבים"));
+        strcpy(lbl, P->poly ? "METER" : "RHYTHM");
         *ic = B_MODE;
         break;
     case B_UNDO:
-        strcpy(lbl, tx("UNDO", "בטל"));
+        strcpy(lbl, "UNDO");
         *ic = B_UNDO;
         break;
     case B_SLOTS:
-        snprintf(lbl, 32, "%s %d", tx("SLOT", "תבנית"), S->cur + 1);
+        snprintf(lbl, 32, "%s %d", "SLOT", S->cur + 1);
         *ic = B_SLOTS;
         break;
     case B_VARY:
-        strcpy(lbl, tx("VARY", "שינוי"));
+        strcpy(lbl, "VARY");
         *ic = B_VARY;
         break;
     case B_EXPORT:
@@ -160,7 +156,7 @@ static void elem_text(int id, int arg, char *lbl, char *val, int *ic)
         *ic = B_PLAY;
         break;
     case B_RING:
-        strcpy(lbl, RNAME[arg][s_he]);
+        strcpy(lbl, RNAME[arg]);
         snprintf(val, 32, "%d/%d", ring_hits(&P->r[arg]), P->r[arg].n);
         break;
     case P_HITS:
@@ -177,34 +173,34 @@ static void elem_text(int id, int arg, char *lbl, char *val, int *ic)
         strcpy(val, arg == 2 ? ">" : "+");
         break;
     case B_BACK:
-        strcpy(lbl, tx("BACK", "חזרה"));
+        strcpy(lbl, "BACK");
         *ic = B_BACK;
         break;
     case B_PREV:
-        strcpy(lbl, tx("RING", "טבעת"));
+        strcpy(lbl, "RING");
         strcpy(val, "<");
         break;
     case B_NEXT:
-        strcpy(lbl, tx("RING", "טבעת"));
+        strcpy(lbl, "RING");
         strcpy(val, ">");
         break;
     case K_KEY:
         strcpy(val, KEY_NAME[arg % 12]);
         break;
     case K_MODE:
-        strcpy(val, MODE_NAME[arg % NMODE][s_he]);
+        strcpy(val, MODE_NAME[arg % NMODE]);
         break;
     case K_DONE:
-        strcpy(val, tx("DONE", "סיום"));
+        strcpy(val, "DONE");
         break;
     case S_SLOT:
         snprintf(val, 32, "%d", arg + 1);
         break;
     case B_MUTE:
-        strcpy(val, tx("MUTE", "השתק"));
+        strcpy(val, "MUTE");
         break;
     case B_SOLO:
-        strcpy(val, tx("SOLO", "סולו"));
+        strcpy(val, "SOLO");
         break;
     }
 }
@@ -258,12 +254,11 @@ static void draw_button(const hit_t *h)
         p_text(fit(lbl, h->c - 6, L.fl, MF(&MF_SMALL), NULL), cx, (int)(cy - tot / 2 + L.fl->asc), lbl, C_DIM, 1);
         p_text(fv, cx, (int)(cy + tot / 2), val, tc, 1);
     } else {
-        static const char *const SHORT[NMODE][2] = {{"MAJOR", "מז'ור"}, {"MINOR", "מינור"}, {"DORIAN", "דורי"},
-                                                    {"PHRYG", "פריגי"}, {"LYDIAN", "לידי"}, {"MIXO", "מיקסו"},
-                                                    {"HARM", "הרמוני"}, {"PENTA", "פנטה"}};
+        static const char *const SHORT[NMODE] = {"MAJOR",  "MINOR", "DORIAN", "PHRYG",
+                                                 "LYDIAN", "MIXO",  "HARM",   "PENTA"};
         const char *t = *val ? val : lbl;
         if (h->id == K_MODE && p_textw(L.fv, t) > h->c - 8) {
-            t = SHORT[h->arg % NMODE][s_he];
+            t = SHORT[h->arg % NMODE];
         }
         bool big = h->id == K_KEY || h->id == S_SLOT || h->id == B_MINUS || h->id == B_PLUS;
         const font_t *f = big ? fit(t, h->c - 8, L.fb, L.fv, L.fl) : fit(t, h->c - 8, L.fv, L.fl, MF(&MF_SMALL));
@@ -415,8 +410,8 @@ static void zoom_static(void)
     }
     p_disc(L.cx, L.cy, L.zc, rgb(14, 16, 28), 256, false);
     p_ring(L.cx, L.cy, L.zc - k, 2 * k, rcol(s_sel, s_act == E_CENTRE ? 100 : 60), 256, false);
-    const font_t *f = fit(RNAME[s_sel][s_he], L.zc * 1.6f, L.fv, L.fl, MF(&MF_SMALL));
-    p_text(f, L.cx, (int)(L.cy + f->asc / 2 + 6 * k), RNAME[s_sel][s_he], rcol(s_sel, 100), 1);
+    const font_t *f = fit(RNAME[s_sel], L.zc * 1.6f, L.fv, L.fl, MF(&MF_SMALL));
+    p_text(f, L.cx, (int)(L.cy + f->asc / 2 + 6 * k), RNAME[s_sel], rcol(s_sel, 100), 1);
     icon(B_BACK, L.cx, L.cy - 22 * k, 16 * k, C_DIM);
     if (L.kind == L_ROUND) {
         // the arrows of the swipe to the next ring
@@ -460,8 +455,8 @@ static void lane_static(void)
         }
     }
     const font_t *f = L.fl;
-    p_rrect(L.lx + 3, L.ly + 3, p_textw(f, RNAME[s_sel][s_he]) + 12, f->line + 4, 6, rgb(10, 10, 18), 200);
-    p_text(f, L.lx + 9, (int)(L.ly + f->asc + 5), RNAME[s_sel][s_he], rcol(s_sel, 100), 0);
+    p_rrect(L.lx + 3, L.ly + 3, p_textw(f, RNAME[s_sel]) + 12, f->line + 4, 6, rgb(10, 10, 18), 200);
+    p_text(f, L.lx + 9, (int)(L.ly + f->asc + 5), RNAME[s_sel], rcol(s_sel, 100), 0);
 }
 
 // ---------------------------------------------------------------- the keys and the slots
@@ -489,7 +484,7 @@ static void key_static(void)
             key_text(b, sizeof b);
             const font_t *f = fit(b, h->c * 1.8f, L.fv, L.fl, MF(&MF_SMALL));
             p_text(f, L.cx, (int)(L.cy - 4), b, C_GOLD, 1);
-            p_text(L.fl, L.cx, (int)(L.cy + L.fl->asc + 8), tx("DONE", "סיום"), C_TEXT, 1);
+            p_text(L.fl, L.cx, (int)(L.cy + L.fl->asc + 8), "DONE", C_TEXT, 1);
         }
     }
     if (L.kind == L_BAR) {
@@ -547,10 +542,9 @@ static void slots_static(void)
         p_disc(L.cx, L.cy, r - 2, C_PANEL, 256, false);
         p_ring(L.cx, L.cy, r - 2, 2 * k, C_EDGE, 256, false);
         icon(B_BACK, L.cx, L.cy - r * 0.32f, r * 0.3f, C_DIM);
-        p_text(fit(tx("SLOTS", "תבניות"), r * 1.6f, L.fv, L.fl, NULL), L.cx, (int)(L.cy + 8 * k), tx("SLOTS", "תבניות"),
-               C_TEXT, 1);
+        p_text(fit("SLOTS", r * 1.6f, L.fv, L.fl, NULL), L.cx, (int)(L.cy + 8 * k), "SLOTS", C_TEXT, 1);
         if (L.kind == L_ROUND) {
-            p_text(L.fl, L.cx, (int)(L.cy + 38 * k), tx("HOLD = COPY HERE", "החזקה = העתק לכאן"), C_DIM, 1);
+            p_text(L.fl, L.cx, (int)(L.cy + 38 * k), "HOLD = COPY HERE", C_DIM, 1);
         }
     }
 }
@@ -689,7 +683,7 @@ static void main_moving(void)
         float r = ring_r(s_pick);
         p_ring(L.cx, L.cy, r, 6 * k, rcol(s_pick, 100), 150, true);
         p_ring(L.cx, L.cy, r, 2 * k, WHITE, 200, true);
-        const char *nm = RNAME[s_pick][s_he];
+        const char *nm = RNAME[s_pick];
         const font_t *f = L.fv;
         float w = p_textw(f, nm) + 24, h = f->line + 10;
         float y = s_pick_low ? L.cy - 0.62f * L.R : L.cy + 0.62f * L.R - h;

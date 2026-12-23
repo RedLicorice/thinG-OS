@@ -1,0 +1,14 @@
+# NOW PLAYING of your boards shows what this computer plays (docs/user_guide.md, section 10.3).
+[Unit]
+Description=thinG OS media agent
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/uv run --quiet --script %h/.local/share/g-os/media_agent.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

@@ -217,14 +217,15 @@ enum {
     ENT_PLAYER = 0,
     ENT_TRACK = 2,
 };
-const uint8_t AMS_REG_PLAYER[4] = {ENT_PLAYER, 0, 1, 2};  // Name, PlaybackInfo, Volume
-const uint8_t AMS_REG_TRACK[4] = {ENT_TRACK, 0, 1, 2};    // Artist, Album, Title
+const uint8_t AMS_REG_PLAYER[AMS_REG_PLAYER_N] = {ENT_PLAYER, 0, 1, 2};  // Name, PlaybackInfo, Volume
+const uint8_t AMS_REG_TRACK[AMS_REG_TRACK_N] = {ENT_TRACK, 0, 1, 2, 3};  // Artist, Album, Title, Duration
 
-void ams_reset(ams_now_t *m)
+void ams_reset(media_now_t *m)
 {
     memset(m, 0, sizeof *m);
     m->state = -1;
     m->volume = -1;
+    m->pos = -1;
 }
 
 // a text field of the update: true when it changed
@@ -239,7 +240,7 @@ static bool set_text(char *f, int max, const uint8_t *v, int l)
     return true;
 }
 
-bool ams_apply(ams_now_t *m, const uint8_t *d, int n)
+bool ams_apply(media_now_t *m, const uint8_t *d, int n)
 {
     if (!d || n < 3) {
         return false;
@@ -253,10 +254,13 @@ bool ams_apply(ams_now_t *m, const uint8_t *d, int n)
         if (attr == 0) {
             return set_text(m->player, sizeof m->player, v, l);
         }
-        if (attr == 1) {  // "state,rate,elapsed"
-            const int st = num[0] ? atoi(num) : -1;
-            const bool ch = st != m->state;
+        if (attr == 1) {                                                                 // "state,rate,elapsed"
+            const int st = !num[0] ? -1 : num[0] == '0' ? MEDIA_PAUSED : MEDIA_PLAYING;  // (2, 3: it winds)
+            const char *c1 = strchr(num, ','), *c2 = c1 ? strchr(c1 + 1, ',') : NULL;
+            const float pos = c2 && c2[1] ? strtof(c2 + 1, NULL) : -1;
+            const bool ch = st != m->state || pos != m->pos;
             m->state = st;
+            m->pos = pos;
             return ch;
         }
         if (attr == 2) {  // "0.0" .. "1.0"
@@ -276,6 +280,12 @@ bool ams_apply(ams_now_t *m, const uint8_t *d, int n)
         }
         if (attr == 2) {
             return set_text(m->title, sizeof m->title, v, l);
+        }
+        if (attr == 3) {  // the seconds, "213.4"
+            const float dur = num[0] ? strtof(num, NULL) : 0;
+            const bool ch = dur != m->dur;
+            m->dur = dur;
+            return ch;
         }
     }
     return false;

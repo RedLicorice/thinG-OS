@@ -16,6 +16,7 @@
 #include "tfn/gfx.h"
 #include "tfn/input.h"
 #include "tfn/kfont.h"
+#include "tfn/media.h"
 #include "tfn/mfont.h"
 #include "tfn/settings.h"
 #include "tfn/storage.h"
@@ -23,7 +24,6 @@
 #include "tfn/uikit.h"
 #include "drumkit/drumkit.h"
 #include "instr/instr.h"
-#include "bidi/bidi.h"
 #ifdef ESP_PLATFORM
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -42,34 +42,28 @@
 
 // ---------------------------------------------------------------- the panel
 
-static const char *const LANG_VALS[] = {"ENGLISH", "אנגלית", "HEBREW", "עברית"};
 enum {
-    MI_LANG,
     MI_DEMO,
     MI_CLEAR
 };
 static const pitem_t ITEMS[] = {
-        {PI_PICK, MI_LANG, 2, 0, {"LANGUAGE", "שפה"}, LANG_VALS, "ringseq_lang"},
-        {PI_ACT2, MI_DEMO, 0, 0, {"DEMO PATTERN", "תבנית הדגמה"}, NULL, NULL},
-        {PI_ACT2, MI_CLEAR, 0, 0, {"CLEAR PATTERN", "נקה תבנית"}, NULL, NULL},
+        {PI_ACT2, MI_DEMO, 0, 0, {"DEMO PATTERN", NULL}, NULL, NULL},
+        {PI_ACT2, MI_CLEAR, 0, 0, {"CLEAR PATTERN", NULL}, NULL, NULL},
 };
 static void item_set(int id, int v)
 {
-    if (id == MI_LANG) {
-        s_he = v == 1;
+    (void)v;
+    undo_push();
+    if (id == MI_DEMO) {
+        pat_demo(P);
     } else {
-        undo_push();
-        if (id == MI_DEMO) {
-            pat_demo(P);
-        } else {
-            uint8_t bpm = P->bpm, key = P->key, mode = P->mode;
-            pat_empty(P);
-            P->bpm = bpm;
-            P->key = key;
-            P->mode = mode;
-        }
-        s_dirty = true;
+        uint8_t bpm = P->bpm, key = P->key, mode = P->mode;
+        pat_empty(P);
+        P->bpm = bpm;
+        P->key = key;
+        P->mode = mode;
     }
+    s_dirty = true;
     lay_build();
     bg_all();
 }
@@ -77,7 +71,32 @@ static void panel_opened(void)
 {
     save_now();
 }
-static const pitems_t PANEL = {ITEMS, 3, NULL, NULL, item_set, panel_opened, NULL};
+static const pitems_t PANEL = {ITEMS, 2, NULL, NULL, item_set, panel_opened, NULL};
+
+// ---------------------------------------------------------------- NOW PLAYING of the drawer (tfn/media.h)
+static void media_now(media_now_t *m)
+{
+    snprintf(m->player, sizeof m->player, "RING SEQUENCER");
+    snprintf(m->title, sizeof m->title, "SLOT %d", S->cur + 1);
+    snprintf(m->artist, sizeof m->artist, "%s %s, %d BPM", KEY_NAME[P->key % 12], MODE_NAME[P->mode % NMODE],
+             bpm_ok(P));
+    m->state = s_run ? MEDIA_PLAYING : MEDIA_PAUSED;
+}
+static void media_key(int cmd)
+{
+    if (cmd == MEDIA_NEXT || cmd == MEDIA_PREV) {  // the next slot with a pattern
+        for (int n = 1; n < NSLOT; n++) {
+            const int i = (S->cur + (cmd == MEDIA_NEXT ? n : NSLOT - n)) % NSLOT;
+            if (S->used[i]) {
+                slot_go(i, false);
+                return;
+            }
+        }
+        return;
+    }
+    play_set(cmd == MEDIA_PLAY || (cmd == MEDIA_TOGGLE && !s_run));
+}
+static const media_local_t MEDIA = {media_now, media_key};
 
 // ---------------------------------------------------------------- the app
 
@@ -90,7 +109,6 @@ static void enter(int64_t now)
 {
     s_now = now;
     s_ok = false;
-    s_he = store_get("ringseq_lang", 0) == 1;
     if (!S) {
         S = heap_caps_calloc(1, sizeof *S, MALLOC_CAP_SPIRAM);
     }
@@ -132,6 +150,7 @@ static void enter(int64_t now)
     play_set(t != 0);
     audio_set_tick(tick);
     sysui_panel_items(&PANEL);
+    media_local(&MEDIA);
 }
 static void leave(void)
 {

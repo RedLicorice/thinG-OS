@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 41,
+"rev": 42,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -1521,6 +1521,7 @@
 "mbedtls_x509_oid_get_x509_ext_type": 41,
 "mbedtls_x509_parse_subject_alt_name": 41,
 "mbedtls_zeroize_and_free": 41,
+"media_local": 42,
 "memchr": 41,
 "memcmp": 41,
 "memcpy": 41,
@@ -12718,6 +12719,16 @@
 "watcher"
 ],
 "mbedtls_zeroize_and_free": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"media_local": [
 "am175",
 "am18",
 "cores3",

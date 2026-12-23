@@ -22,7 +22,9 @@
 #if CONFIG_TFN_EXTRA_STOCKS
 #include "web_stocks.h"
 #endif
+#include "sysui.h"
 #include "web_comp.h"
+#include "web_media.h"
 #include "web_sys.h"
 #include "web_walkie.h"
 #include "webcam.h"
@@ -47,6 +49,9 @@ static void (*const WEB_MODULES[])(httpd_handle_t) = {
 #endif
 #if CONFIG_TFN_EXTRA_CHAT
         web_chat_register,    // CHAT: the gateway addresses
+#endif
+#if SYSUI_DRAWER
+        web_media_register,   // the media devices of NOW PLAYING: /ws/media
 #endif
         web_sys_register,     // the message, the locate sound, the sweep, the start picture
         web_comp_register,    // the companions: the list, the backup and the restore (/companions)

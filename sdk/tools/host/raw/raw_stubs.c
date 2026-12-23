@@ -484,3 +484,9 @@ __attribute__((weak)) bool link_raw_recv(link_raw_t *m)
     (void)m;
     return false;
 }
+// NOW PLAYING of the drawer (tfn/media.h): the PC has no drawer
+#include "tfn/media.h"
+__attribute__((weak)) void media_local(const media_local_t *m)
+{
+    (void)m;
+}

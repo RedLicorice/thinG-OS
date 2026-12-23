@@ -135,6 +135,9 @@
   "GET /ws/audio (websocket)": [
    "main/web_walkie.c"
   ],
+  "GET /ws/media (websocket)": [
+   "main/web_media.c"
+  ],
   "POST /api/apps": [
    "main/tfn_web.c"
   ],
@@ -236,6 +239,7 @@
   "GET /vpn",
   "GET /walkie",
   "GET /ws/audio (websocket)",
+  "GET /ws/media (websocket)",
   "POST /api/apps",
   "POST /api/comp",
   "POST /api/fs",

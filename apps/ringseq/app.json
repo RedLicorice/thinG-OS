@@ -10,7 +10,6 @@
   "app_ringseq.c"
  ],
  "store": {
-  "en": "A beat and melody machine of glowing rings. Each ring is a track with its own step count, so 5 against 4 makes a polyrhythm. Euclid hits, turn a ring, notes in a key and a mode, swing, 8 pattern slots, a random variation and MIDI export. English and Hebrew.",
-  "he": "מכונת מקצבים ומנגינות של טבעות זוהרות. כל טבעת היא ערוץ עם מספר צעדים משלה, כך ש-5 מול 4 יוצר פולי-ריתמוס לבד. מכות אוקלידיות, סיבוב טבעת, תווים בסולם ובמודוס, סווינג, 8 תבניות, שינוי אקראי וייצוא MIDI. אנגלית ועברית."
+  "en": "A beat and melody machine of glowing rings. Each ring is a track with its own step count, so 5 against 4 makes a polyrhythm. Euclid hits, turn a ring, notes in a key and a mode, swing, 8 pattern slots, a random variation and MIDI export."
  }
 }

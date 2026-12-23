@@ -1,7 +1,7 @@
 #pragma once
 // THE IPHONE LINK (CONFIG_TFN_IOS_LINK): the board pairs with an iPhone with no app on the phone, and uses the
 // services that iOS gives to each bonded Bluetooth LE accessory:
-// - ANCS: the notices of the phone go to the notices of the board (the app IPHONE); a notice that goes from the phone
+// - ANCS: the notices of the phone go to the notices of the board; a notice that goes from the phone
 //   goes from the board; the actions of a notice (ANSWER / DECLINE of a call) are its buttons;
 // - AMS: the music that plays on the phone, and its keys (play / pause, next, previous, volume);
 // - CTS: the time of the phone sets the clock of the board when it has no network time.
@@ -38,11 +38,14 @@ typedef struct {
 void ios_link_init(void);     // main.c, at the start of the board: the link starts (after BLE_BOOT_MS) when it is ON
 bool ios_link_enabled(void);  // SETUP > IPHONE (default: CONFIG_TFN_IOS_LINK_DEFAULT)
 void ios_link_set_enabled(bool on);  // (the app task: the link starts or stops now)
+void ios_link_pair(void);            // SETUP > PAIR IPHONE: a new iPhone can pair for 2 minutes
 void ios_link_forget(void);          // SETUP > FORGET IPHONE: the bond goes (the phone must forget the board too)
 void ios_link_status(ios_status_t *out);
-// the music that plays now (false: no AMS); a key of AMS_CMD_*
-bool ios_link_media(ams_now_t *out);
+// the music that plays now (false: no AMS); a key of MEDIA_*
+bool ios_link_media(media_now_t *out);
 void ios_link_media_cmd(int cmd);
+// the drawer: its keys show, so they need a fast link (more power)
+void ios_link_fast(bool on);
 // notify.c: the answer of a button of a notice; true = it was a notice of the iPhone (the action goes to the phone)
 bool ios_link_answer(const char *cb, int button);
 // bt_pad.c (the forget of GAMEPAD): true = this address (6 bytes, NimBLE order) is the bonded iPhone, whose bond stays
@@ -72,14 +75,21 @@ static inline void ios_link_set_enabled(bool on)
 {
     (void)on;
 }
+static inline void ios_link_pair(void)
+{
+}
 static inline void ios_link_forget(void)
 {
+}
+static inline void ios_link_fast(bool on)
+{
+    (void)on;
 }
 static inline void ios_link_status(ios_status_t *out)
 {
     *out = (ios_status_t){.state = IOS_OFF};
 }
-static inline bool ios_link_media(ams_now_t *out)
+static inline bool ios_link_media(media_now_t *out)
 {
     memset(out, 0, sizeof *out);
     out->state = out->volume = -1;

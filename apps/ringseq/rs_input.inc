@@ -227,8 +227,8 @@ static void slot_go(int i, bool copy)
     s_undo_n = 0;
     s_dirty = true;
     char b[32];
-    snprintf(b, sizeof b, "%s %d", tx("SLOT", "תבנית"), i + 1);
-    toast(b, copy ? tx("COPIED HERE", "הועתק לכאן") : NULL);
+    snprintf(b, sizeof b, "%s %d", "SLOT", i + 1);
+    toast(b, copy ? "COPIED HERE" : NULL);
     bg_all();
 }
 static void do_vary(void)
@@ -240,7 +240,7 @@ static void do_vary(void)
         return;
     }
     s_dirty = true;
-    toast(tx("VARIATION", "שינוי"), RNAME[w][s_he]);
+    toast("VARIATION", RNAME[w]);
     bg_all();
 }
 static void do_export(void)
@@ -254,9 +254,9 @@ static void do_export(void)
         bg_hit(hit_find(B_PLAY, 0));
     }
     if (midi_export(name, sizeof name, &card)) {
-        toast(name, card ? tx("SD CARD + BOARD WEB", "כרטיס SD + אתר הלוח") : tx("BOARD WEB: MIDI", "אתר הלוח: MIDI"));
+        toast(name, card ? "SD CARD + BOARD WEB" : "BOARD WEB: MIDI");
     } else {
-        toast(tx("NO ROOM", "אין מקום"), tx("THE FILE WAS NOT SAVED", "הקובץ לא נשמר"));
+        toast("NO ROOM", "THE FILE WAS NOT SAVED");
     }
 }
 static void ring_mute(int r)
@@ -264,7 +264,7 @@ static void ring_mute(int r)
     undo_push();
     P->r[r].mute = !P->r[r].mute;
     s_dirty = true;
-    toast(RNAME[r][s_he], P->r[r].mute ? tx("MUTE", "מושתק") : tx("ON", "פועל"));
+    toast(RNAME[r], P->r[r].mute ? "MUTE" : "ON");
     bg_all();
 }
 static void tap_main(int id, int arg, float x, float y)
@@ -305,13 +305,12 @@ static void tap_main(int id, int arg, float x, float y)
         undo_push();
         P->poly = !P->poly;
         s_dirty = true;
-        toast(P->poly ? tx("METER", "משקלים") : tx("RHYTHM", "מקצבים"),
-              P->poly ? tx("EACH STEP = 1/16", "כל צעד = 1/16") : tx("EACH RING = 1 BAR", "כל טבעת = תיבה"));
+        toast(P->poly ? "METER" : "RHYTHM", P->poly ? "EACH STEP = 1/16" : "EACH RING = 1 BAR");
         bg_all();
         break;
     case B_UNDO:
         if (undo_pop()) {
-            toast(tx("UNDO", "בטל"), NULL);
+            toast("UNDO", NULL);
             bg_all();
         }
         break;
@@ -331,7 +330,7 @@ static void ring_solo(void)
     if (g->solo) {
         g->mute = 0;
     }
-    toast(RNAME[s_sel][s_he], g->solo ? tx("SOLO", "סולו") : tx("SOLO OFF", "סולו כבוי"));
+    toast(RNAME[s_sel], g->solo ? "SOLO" : "SOLO OFF");
     bg_values();
 }
 static void tap_ring(int id, int arg)

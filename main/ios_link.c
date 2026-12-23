@@ -1,6 +1,6 @@
 // The iPhone link (see ios_link.h): a user of the BLE stack (ble_core.c) and a GATT client of the services of the
-// phone. The packets are in ios_proto.c; this file runs the link and puts its data into the notices, the clock and the
-// app IPHONE (app_iphone.c). All logs have the tag "ios".
+// phone. The packets are in ios_proto.c; this file runs the link and puts its data into the notices, the clock and
+// NOW PLAYING of the drawer (media_hub.c). All logs have the tag "ios".
 //
 // THE PAIRING WITH NO APP ON THE PHONE. iOS lists a Bluetooth LE accessory in Settings > Bluetooth (OTHER DEVICES)
 // only when its advertising asks for a service that the phone has. So the board advertises the 128-bit UUID of ANCS as
@@ -10,8 +10,8 @@
 // another central for a bond and never reads its services: a phone that only uses the service of an app (app_gatt.c)
 // sees no pairing and no GATT request from the board. Each connection is one of two (the log "ble: conn N: ..."):
 // - the iPhone link: the bonded iPhone (its identity address at the connection, or after the encryption with its
-//   bond); with no iPhone bonded yet, an unknown central only inside the PAIRING WINDOW (the app IPHONE is open, or 2
-//   minutes after SETUP > IPHONE goes ON), or a central that pairs by itself (iOS from Settings). The board sends a
+//   bond); with no iPhone bonded yet, an unknown central only inside the PAIRING WINDOW (2 minutes after a tap on PAIR
+//   in SETUP > IPHONE, or after IPHONE goes ON), or a central that pairs by itself (iOS from Settings). The board sends a
 //   Security Request (SMP: bonding, Secure Connections, "just works": the board has no keys for a code); iOS asks
 //   "Pair?" and keeps the bond. The setup (the services, the subscriptions) runs only on the encrypted link; a central
 //   with no ANCS, AMS or Apple Continuity service then goes back to the apps.
@@ -28,14 +28,14 @@
 // THE POWER. Once the services are read, the board asks for a long connection interval (405-420 ms, peripheral latency
 // 3, supervision timeout 6 s: inside the rules of the Apple Accessory Design Guidelines: interval min >= 15 ms, min +
 // 15 ms <= max, max x (latency + 1) <= 2 s, timeout > 3 x max x (latency + 1), timeout 6 s); a short one (30-45 ms)
-// only while the app IPHONE shows (its keys). The controller sleeps between the events (BT modem sleep, the main
+// only while NOW PLAYING shows (its keys). The controller sleeps between the events (BT modem sleep, the main
 // crystal as its clock: this board has no 32 kHz crystal), so the light sleep of the STANDBY (power.c) stays on.
 // A power off or a deep sleep drops the link: the time of the last link is kept (store "ios_seen"), and at the next
 // connection the notices that were on the phone before it (ANCS: pre-existing, with their date) are not added again;
 // the newer ones go into the list with no banner. After a wake from a deep sleep the link starts at once.
 //
-// NOTHING IS POLLED. SETUP > IPHONE and FORGET IPHONE call this file (ios_link_set_enabled, ios_link_forget); the
-// open app comes with the app() hook of ble_core.h; the waits (the encryption, an answer of ANCS, a new read of the
+// NOTHING IS POLLED. SETUP > IPHONE calls this file (ios_link_set_enabled, ios_link_pair, ios_link_forget), and the
+// drawer when NOW PLAYING opens and closes (ios_link_fast); the waits (the encryption, an answer of ANCS, a new read of the
 // services, the end of the fast advertising, the save of the time of the link) are one-shot timers of the host task,
 // and the start after the boot (or after a start that failed) and the end of the pairing window are one-shot timers of
 // the app task (ble_core.h).
@@ -65,12 +65,13 @@
 #include "alarm.h"
 #include "tz.h"
 #include "friends.h"
+#include "tfn_util.h"
 #include "app.h"
 #include "ble_net.h"
 
 static const char *TAG = "ios";
 
-#define APP_NAME    "IPHONE"  // the app of the notices (app_iphone.c)
+#define APP_NAME    "IPHONE"  // the app of the notices (no app has this name: notify_round.c shows them)
 #define APPEARANCE  0x00C0    // a generic watch (the icon in the list of the iPhone)
 #define FAST_MS     30000     // the fast advertising after a start or a disconnection
 #define WAIT_MS     6000      // a request of ANCS with no answer (the long interval: 420 ms, latency 3)
@@ -144,7 +145,7 @@ enum {
     J_NOTIF,   // the attributes of a notice (uid; arg = the event)
     J_APP,     // the name of the app of the notice that waits (s_pend)
     J_ACTION,  // an action on a notice (arg = ANCS_ACT_*)
-    J_MEDIA,   // a key of the music (arg = AMS_CMD_*)
+    J_MEDIA,   // a key of the music (arg = MEDIA_*)
 };
 typedef struct {
     uint8_t kind, arg, flags, cat;
@@ -172,8 +173,9 @@ static int s_enc_tries;         // the Security Requests of this link
 static int s_ds_miss;           // ANCS requests in a row with no answer
 static uint16_t s_wait[NWAIT];  // the centrals that connected while the link looked at another one
 static int s_nwait;
-static volatile bool s_fast_adv;  // the fast advertising (after a start or a disconnection, until s_fast_t)
-static volatile bool s_window;    // the pairing window of SETUP > IPHONE ON (until s_window_l)
+static volatile bool s_fast_adv;   // the fast advertising (after a start or a disconnection, until s_fast_t)
+static volatile bool s_window;     // the pairing window: a new iPhone can pair (until s_window_l)
+static volatile bool s_want_fast;  // NOW PLAYING shows: a short connection interval
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static uint16_t s_sv_start[SV_N], s_sv_end[SV_N];
@@ -194,7 +196,7 @@ static ancs_ds_t s_ds;
 static ancs_notif_t s_pend;  // a notice that waits for the name of its app
 static job_t s_pend_job;
 static bool s_pend_on;
-static ams_now_t s_media;
+static media_now_t s_media;
 static struct {
     uint32_t uid, nid;
 } s_map[NMAP];  // the ANCS uid of each notice of the board
@@ -482,13 +484,6 @@ static void waiting_next(void)
     }
 }
 
-// the pairing window: a new iPhone can pair (the app IPHONE is open, or SETUP > IPHONE went ON a short time ago)
-static bool window_open(void)
-{
-    const app_t *a = app_current();
-    return (a && a->name && !strcmp(a->name, APP_NAME)) || s_window;
-}
-
 // the decision for a new connection (the host task): the iPhone link, or an app client
 static void on_connect(const struct ble_gap_event *ev)
 {
@@ -498,7 +493,7 @@ static void on_connect(const struct ble_gap_event *ev)
         return;  // (ble_adv.c advertises again; or its encryption came first: on_enc_other took it)
     }
     const bool bonded = is_iphone(c);
-    if (!bonded && (peer_saved(&a) || !window_open())) {
+    if (!bonded && (peer_saved(&a) || !s_window)) {
         ESP_LOGI("ble", "conn %d: app client", c);
         return;
     }
@@ -1101,12 +1096,7 @@ static int read_cb(uint16_t conn, const struct ble_gatt_error *err, struct ble_g
     return 0;
 }
 
-// the connection interval: short while the app IPHONE shows (its keys), else long (the battery; see THE POWER above)
-static bool want_fast(void)
-{
-    const app_t *a = app_current();
-    return a && a->name && !strcmp(a->name, APP_NAME);
-}
+// the connection interval: short while NOW PLAYING shows (its keys), else long (the battery; see THE POWER above)
 static void conn_params(bool fast)
 {
     // (units: 1.25 ms for the interval, 10 ms for the timeout)
@@ -1124,11 +1114,11 @@ static void conn_params(bool fast)
 
 #if CONFIG_TFN_BLE_NET
 // BLE NET (ble_net.c) carries IP frames: 15 ms (min = max: the one interval that the Apple guidelines allow with no
-// 15 ms between min and max), over the choice of want_fast()
+// 15 ms between min and max), over the choice of s_want_fast
 #define SPEED_NET 2
 static int want_speed(void)
 {
-    return ble_net_busy() ? SPEED_NET : want_fast();
+    return ble_net_busy() ? SPEED_NET : s_want_fast;
 }
 static void speed_set(int speed)
 {
@@ -1152,7 +1142,7 @@ bool ios_link_speed_update(uint16_t conn)
     return true;
 }
 #else
-#define want_speed() want_fast()
+#define want_speed() s_want_fast
 #define speed_set(s) conn_params(s)
 #endif
 
@@ -1201,8 +1191,9 @@ static int setup_issue(void)
         return s_cccd[k] ? ble_gattc_write_flat(c, s_cccd[k], ON, 2, written_cb, (void *)CHR[k].name) : 1;
     }
     case P_AMS_REG:
-        return s_val[C_EU] ? ble_gattc_write_flat(c, s_val[C_EU], s_step ? AMS_REG_TRACK : AMS_REG_PLAYER, 4,
-                                                  written_cb, s_step ? "AMS track" : "AMS player")
+        return s_val[C_EU] ? ble_gattc_write_flat(c, s_val[C_EU], s_step ? AMS_REG_TRACK : AMS_REG_PLAYER,
+                                                  s_step ? AMS_REG_TRACK_N : AMS_REG_PLAYER_N, written_cb,
+                                                  s_step ? "AMS track" : "AMS player")
                            : 1;
     case P_LTI:
         return s_val[C_LTI] ? ble_gattc_read(c, s_val[C_LTI], read_cb, NULL) : 1;
@@ -1245,9 +1236,12 @@ static void on_notify(uint16_t attr, struct os_mbuf *om)
         on_ds(b, n);
     } else if (attr == s_val[C_EU]) {
         taskENTER_CRITICAL(&s_lock);
-        ams_now_t m = s_media;
+        media_now_t m = s_media;
         taskEXIT_CRITICAL(&s_lock);
         if (ams_apply(&m, b, n)) {
+            if (n > 1 && b[0] == 0 && b[1] == 1) {  // (PlaybackInfo: the place in the track is the one of now)
+                m.at = tfn_now_ms();
+            }
             taskENTER_CRITICAL(&s_lock);
             s_media = m;
             taskEXIT_CRITICAL(&s_lock);
@@ -1390,11 +1384,6 @@ static void ios_stop(void)
     s_nwait = 0;
 }
 
-// the open app changed (the app task): the connection interval of the app IPHONE, on the host task
-static void ios_app(void)
-{
-    ble_timer_arm(&s_app_t, 0);
-}
 static void app_check(void)
 {
     if (s_state == IOS_READY && s_conn != CONN_NONE && want_speed() != s_fast) {
@@ -1402,7 +1391,7 @@ static void app_check(void)
     }
 }
 
-static const ble_user_ops_t IOS_OPS = {.sync = ios_sync, .stop = ios_stop, .app = ios_app};
+static const ble_user_ops_t IOS_OPS = {.sync = ios_sync, .stop = ios_stop};
 
 static void link_on(void)
 {
@@ -1527,12 +1516,27 @@ bool ios_link_enabled(void)
 #endif
 }
 
+void ios_link_pair(void)
+{
+    s_window = true;  // (THE CENTRALS above)
+    ble_later_arm(&s_window_l, WINDOW_MS);
+}
+
+void ios_link_fast(bool on)
+{
+    if (s_want_fast != on) {
+        s_want_fast = on;
+        if (s_acquired) {
+            ble_timer_arm(&s_app_t, 0);  // (app_check, on the host task)
+        }
+    }
+}
+
 void ios_link_set_enabled(bool on)
 {
     store_set("ios_on", on ? 1 : 0);
     if (on) {
-        s_window = true;  // (the pairing window: THE CENTRALS above)
-        ble_later_arm(&s_window_l, WINDOW_MS);
+        ios_link_pair();
         link_try();
         return;
     }
@@ -1562,14 +1566,14 @@ void ios_link_status(ios_status_t *o)
     snprintf(o->peer, sizeof o->peer, "%s", s_conn != CONN_NONE ? s_peer : "");
     snprintf(o->name, sizeof o->name, "%s", s_name[0] ? s_name : friends_my_name());
     o->paired = peer_saved(&a) && !store_get("ios_fg", 0);
-    o->pairing = o->state == IOS_WAITING && !o->paired && window_open();
+    o->pairing = o->state == IOS_WAITING && !o->paired && s_window;
     o->ancs = s_has[SV_ANCS];
     o->ams = s_has[SV_AMS];
     o->cts = s_has[SV_CTS];
     o->notices = s_count;
 }
 
-bool ios_link_media(ams_now_t *o)
+bool ios_link_media(media_now_t *o)
 {
     taskENTER_CRITICAL(&s_lock);
     *o = s_media;

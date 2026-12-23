@@ -74,7 +74,7 @@ installed apps):
 - The board keeps only a salted PBKDF2-HMAC-SHA256 of the password (2000 rounds), never the password.
 - A browser logs in at `/login` and gets a session cookie (HttpOnly, SameSite=Strict). A script sends HTTP Basic.
 - After 5 wrong passwords from one address, the board waits 30 s. The wait doubles at each next wrong one.
-- The WebSocket `/ws/audio` is checked before its handshake.
+- The WebSockets `/ws/audio` and `/ws/media` are checked before their handshake.
 
 The gate is OFF until the user sets a password (SETUP > WEB PASSWORD, or the console `webpass set`).
 

@@ -202,6 +202,8 @@ MENU. The Watcher opens it with a hold of the wheel button.
 - `opened()`: the panel starts to show (stop a sound). `resume()`: the panel went away (a tilt game takes the zero
   again with `imu_set_level()`).
 - A button of the app can open the panel: `sysui_panel_open()`.
+- An app that plays music gives `media_local()` in `enter()` (`tfn/media.h`): the drawer of a round board then shows it on
+  NOW PLAYING, with its keys. It needs `.run = true`.
 
 ```c
 enum { HI_LANG, HI_AGAIN };

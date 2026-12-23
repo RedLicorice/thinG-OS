@@ -366,6 +366,7 @@
 {"name": "tfn_gatt_connected", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "tfn_gatt_mtu", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "tfn_gatt_rssi", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
-{"name": "tfn_gatt_busy", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"}
+{"name": "tfn_gatt_busy", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
+{"name": "media_local", "why": "the music of the open app on NOW PLAYING of the drawer (tfn/media.h): RING SEQUENCER, STUDIO", "by": "thinG OS"}
 ]
 }

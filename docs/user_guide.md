@@ -64,11 +64,13 @@ TOUCH LAB and a TENNIS match of two players on one board keep the edges.
 watch face. It opens at its controls:
 
 - the left rim is BRIGHTNESS, the right rim is VOLUME: move a finger along the rim, or tap it;
-- WIFI, NOTIFY (the sound of the notices) and SOUND (all sounds) go on and off with a tap;
-- the music keys of the iPhone (section 10.1), SETTINGS (opens SETUP) and MENU (opens the app menu).
+- WIFI, IPHONE (the iPhone link), NOTIFY (the sound of the notices) and SOUND (all sounds) go on and off with a tap;
+- SETTINGS (opens SETUP) and MENU (opens the app menu).
 
-A swipe to the right brings the notices. An app with items of its own (a game: RESTART, THE TITLE, ZOOM) has them on a
-third page: a swipe to the left. A swipe up closes the drawer (in the notices, start at the bottom); so does PWR.
+A swipe to the right brings the notices. A swipe to the left brings NOW PLAYING: the track (the rim is its time), the
+keys and the volume of the iPhone, of a music app of the board or of a computer. A swipe down there, or a tap on the name
+at the top, opens the list of these sources (section 10.3); a tap takes one. An app with items of its own (a game:
+RESTART, THE TITLE, ZOOM) has them on one more page, after NOW PLAYING. A swipe up closes the drawer (in the notices, start at the bottom); so does PWR.
 
 The icons on the face: the notices that are not read, the iPhone link, the WiFi and the battery. CLOCK has the world clock,
 the alarms, the timers and the stopwatch (the hands of CHRONOGRAPH show it). This board has no STANDBY.
@@ -89,7 +91,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | --- | --- |
 | DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, RING LIGHT, RING GLOW, SCREEN SLEEP, STANDBY |
 | SOUND | VOLUME, SOUND, UI SOUNDS, VIBRATION, TOUCH VIBRATION, SOUND TO USB |
-| CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, FORGET IPHONE, FRIENDS, POOL |
+| CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, PAIR IPHONE or FORGET IPHONE, FRIENDS, POOL |
 | CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | NOTIFICATIONS | the page of the notices (section 4) |
 | POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
@@ -125,6 +127,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | POOL | The pool of the board: JOIN with the 6 digits, LEAVE, the members (section 8.3) |
 | NOTIFICATIONS | The rules of the notices (section 4) |
 | IPHONE | ON: the iPhone link (section 10.1; only a board with it, ON by default on the AMOLED-1.75C) |
+| PAIR IPHONE | With no iPhone paired: a tap lets a new iPhone pair for 2 minutes (section 10.1) |
 | FORGET IPHONE | Two taps: the board forgets the paired iPhone (on the iPhone: Forget This Device) |
 | TILT TEST, TILT CALIBRATE, TILT SCALE | The check and the calibration of the motion sensor |
 | TOUCH TEST | A test of the touch panel |
@@ -380,13 +383,13 @@ password ([security.md](security.md)).
 
 ### 10.1 The iPhone link
 
-A board with the iPhone link (the AMOLED-1.75C) pairs with an iPhone with no app on the phone. On the iPhone: Settings >
-Bluetooth, tap the name of the board (the app IPHONE shows it), then PAIR. The link then works in the background, in
-each app and with the screen off:
+A board with the iPhone link (the AMOLED-1.75C) pairs with an iPhone with no app on the phone. On the board: SETUP >
+CONNECT > PAIR IPHONE. Then on the iPhone: Settings > Bluetooth, tap the name of the board (the row shows it), then PAIR.
+The link then works in the background, in each app and with the screen off:
 
-- the notices of the iPhone come to the notices of the board (the app IPHONE); a notice that goes from the iPhone goes
+- the notices of the iPhone come to the notices of the board; a notice that goes from the iPhone goes
   from the board; a call and a notice with actions get their buttons (ANSWER / DECLINE);
-- the app IPHONE shows the music that plays on the iPhone, with big keys: previous, play / pause, next, volume - and +;
+- NOW PLAYING of the drawer shows the music of the iPhone and has its keys (section 10.3);
 - the time of the iPhone sets the clock of the board when the board has no time from the network.
 - **CAMERA REMOTE** is the shutter button of the iPhone: open the Camera app on the iPhone, then tap the big button on
   the board or press BOOT. TIMER waits 3 or 10 s first. In VIDEO the same press starts and stops the video. The board
@@ -411,6 +414,33 @@ companion app of the paired iPhone, over the same Bluetooth link:
 
 The console command `ble net` shows its state, and `ble net get http://host/path` loads a page through the routes of
 the board. The format of the link is in `main/ble_net_wire.h` (the companion app follows the same text).
+
+### 10.3 NOW PLAYING: the iPhone, the board, a computer
+
+NOW PLAYING is a page of the drawer (a pull down from the top edge, then a swipe to the left; a board with the drawer, as
+the AMOLED-1.75C). Its sources:
+
+- the paired iPhone;
+- THIS WATCH: the open app, when it makes music (RING SEQUENCER, STUDIO). An app gives it with `media_local()`
+  (`main/tfn/media.h`);
+- each computer that runs the media agent, 4 at most. The - and + keys then change the volume of the computer.
+
+The board keeps your choice. While that source is away, the page shows the one that plays.
+
+**The media agent** is `sdk/tools/media_agent.py` for a Linux desktop with PipeWire or PulseAudio, and [uv](https://docs.astral.sh/uv/).
+It finds each player that the desktop knows (MPRIS: the browsers, the music players). Set it up one time:
+
+```
+mkdir -p ~/.local/share/g-os ~/.config/g-os ~/.config/systemd/user
+cp sdk/tools/media_agent.py ~/.local/share/g-os/
+cp sdk/tools/g-os-media.service ~/.config/systemd/user/
+echo 'boards = ["192.168.1.50"]' > ~/.config/g-os/media_agent.toml    # the address of the board (SETUP > WEB PAGE)
+systemctl --user enable --now g-os-media
+```
+
+The same file takes `name = "DESK"` and `password = "..."` (the web password of the board; then keep the file private:
+`chmod 600`). The link is plain HTTP in your own network: the board gets the names of the tracks. Another device can do
+the same with the web socket `/ws/media` (the messages: `main/media_hub.h`).
 
 ## 11. The console
 

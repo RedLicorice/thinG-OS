@@ -511,7 +511,7 @@ static bool do_ctrl_page(int c)
 
 #if CONFIG_TFN_IOS_LINK
 int64_t set_ios_fg_arm;  // FORGET IPHONE: the time of the first tap (the second tap in 3 s forgets)
-// IPHONE: ON / OFF; FORGET IPHONE: two taps (true: c was one of them)
+// IPHONE: ON / OFF; PAIR IPHONE: one tap; FORGET IPHONE: two taps (true: c was one of them)
 static bool do_ctrl_ios(int c)
 {
     if (c == CTRL_IOS) {
@@ -521,6 +521,17 @@ static bool do_ctrl_ios(int c)
     }
     if (c != CTRL_IOSFG) {
         return false;
+    }
+    ios_status_t st;
+    ios_link_status(&st);
+    if (!st.paired) {
+        if (ios_link_enabled()) {
+            ios_link_pair();
+        } else {
+            ios_link_set_enabled(true);  // (it opens the pairing too)
+        }
+        sfx_ui(SFX_CLICK);
+        return true;
     }
     const int64_t now = esp_timer_get_time() / 1000;
     if (now - set_ios_fg_arm > 3000) {

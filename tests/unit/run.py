@@ -97,6 +97,8 @@ TESTS = [
     ('test_axp_gauge.c', [], []),
     # the edge swipes of the watch (main/edge_swipe_core.h)
     ('test_edge_swipe.c', [], []),
+    # the sources of the music (main/media_hub.c): the phone, the board, the devices of /ws/media
+    ('test_media_hub.c', ['main/media_hub.c', 'libs/tfnet/tfnet.c'], [], [FAKE_SYSUI, 'libs']),
     # the rate change of a codec at 48 kHz (main/rate2x.h)
     ('test_rate2x.c', [], []),
     # the ring of lights of a desk knob (main/led_ring_core.h), the battery of a board that sees its supply (main/bat_rail.h)
@@ -140,7 +142,7 @@ TESTS = [
 # starts with its tag)
 PY_TESTS = [('test_pool_crypto.py', 'POOL CRYPTO PY'), ('test_pool_tool.py', 'POOL TOOL PY'),
             ('test_pool_gate.py', 'POOL GATE PY'), ('test_pkg_push.py', 'PKG PUSH PY'),
-            ('test_dev_tools.py', 'DEV TOOLS PY')]
+            ('test_dev_tools.py', 'DEV TOOLS PY'), ('test_media_agent.py', 'MEDIA AGENT PY')]
 # the tests of poolmgr/: each file tests/unit/test_poolmgr*.py, with the tag of its name (test_poolmgr_ota.py prints
 # "POOLMGR OTA PY OK ...", test_poolmgr.py prints "POOLMGR PY OK ...")
 PY_TESTS += [(n, n[5:-3].replace('_', ' ').upper() + ' PY') for n in sorted(os.listdir(HERE))

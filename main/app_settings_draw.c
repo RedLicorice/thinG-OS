@@ -1334,7 +1334,8 @@ static void draw_row_theme(int i, int64_t now)
 #endif
 
 #if CONFIG_TFN_IOS_LINK
-// IPHONE (CONFIG_TFN_IOS_LINK): ON / OFF and the state of the link; FORGET IPHONE (two taps); the other rows: DRAW_ROW
+// IPHONE (CONFIG_TFN_IOS_LINK): ON / OFF and the state of the link; then PAIR IPHONE (it opens the pairing) or, with an
+// iPhone paired, FORGET IPHONE (two taps); the other rows: DRAW_ROW
 static void draw_row_ios(int i, int64_t now)
 {
     const int y = set_row_y(i), cy = y + CTL_Y, r = set_rows[i];
@@ -1349,16 +1350,21 @@ static void draw_row_ios(int i, int64_t now)
     ios_link_status(&st);
     ROW_CARD(i, y);
     const char *l1, *l2;
+    char l2_buf[48];
     if (r == R_IOS) {
         l1 = st.state == IOS_OFF ? "OFF: NO LINK" : st.state == IOS_READY ? "ON: CONNECTED" : "ON: NOTICES, MUSIC,";
         l2 = st.state == IOS_OFF     ? "TO THE PHONE"
              : st.state == IOS_READY ? "NOTICES, MUSIC, TIME"
                                      : "TIME OF THE PHONE";
-    } else {
-        l1 = st.paired ? "AN IPHONE IS PAIRED" : "NO IPHONE PAIRED";
+    } else if (st.paired) {
+        l1 = st.peer[0] ? st.peer : "AN IPHONE IS PAIRED";
         l2 = "TAP TWICE: THE BOND GOES";
+    } else {
+        l1 = st.pairing ? "IPHONE: SETTINGS," : "NO IPHONE PAIRED";
+        snprintf(l2_buf, sizeof l2_buf, "BLUETOOTH, %s", st.name);
+        l2 = st.pairing ? l2_buf : "TAP, THEN USE THE IPHONE";
     }
-    const char *name = r == R_IOS ? "IPHONE" : "FORGET IPHONE";
+    const char *name = r == R_IOS ? "IPHONE" : st.paired ? "FORGET IPHONE" : "PAIR IPHONE";
 #if SET_WIDE
     char sub[64];
     snprintf(sub, sizeof sub, "%s %s", l1, l2);
@@ -1373,7 +1379,11 @@ static void draw_row_ios(int i, int64_t now)
         return;
     }
     const bool armed = esp_timer_get_time() / 1000 - set_ios_fg_arm < 3000;
-    button(RIGHT_X, cy, RIGHT_W, CTL_H, armed ? "SURE?" : "FORGET", 1, set_active == CTRL_IOSFG || armed, false);
+    button(RIGHT_X, cy, RIGHT_W, CTL_H,
+           !st.paired ? (st.pairing ? "OPEN" : "PAIR")
+           : armed    ? "SURE?"
+                      : "FORGET",
+           1, set_active == CTRL_IOSFG || armed, st.pairing);
 }
 #undef DRAW_ROW
 #define DRAW_ROW draw_row_ios

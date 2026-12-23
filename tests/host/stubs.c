@@ -455,6 +455,99 @@ static void nt_bits_set(const char *app, uint32_t m, uint32_t v)
     snprintf(k, sizeof k, "na_%.12s", app);
     store_set(k, (store_get(k, 0) & ~m) | (v & m));
 }
+// the iPhone link (CONFIG_TFN_IOS_LINK): an iPhone that is connected and plays a song; FORGET IPHONE takes it away
+#include "ble_shutter.h"
+#include "ios_link.h"
+#include "media_hub.h"
+#if CONFIG_TFN_IOS_LINK
+static bool s_ios_on = true, s_ios_paired = true, s_ios_pairing;
+static int s_ios_play = MEDIA_PLAYING;
+void ios_link_init(void)
+{
+}
+bool ios_link_enabled(void)
+{
+    return s_ios_on;
+}
+void ios_link_set_enabled(bool on)
+{
+    s_ios_on = on;
+}
+void ios_link_pair(void)
+{
+    s_ios_pairing = true;
+}
+void ios_link_forget(void)
+{
+    s_ios_paired = false;
+}
+void ios_link_fast(bool on)
+{
+    (void)on;
+}
+void ios_link_status(ios_status_t *o)
+{
+    const bool up = s_ios_on && s_ios_paired;
+    *o = (ios_status_t){.state = !s_ios_on ? IOS_OFF
+                                 : up      ? IOS_READY
+                                           : IOS_WAITING,
+                        .name = "G-OS 1234",
+                        .paired = s_ios_paired,
+                        .pairing = s_ios_on && !s_ios_paired && s_ios_pairing,
+                        .ancs = up,
+                        .ams = up};
+    snprintf(o->peer, sizeof o->peer, "%s", s_ios_paired ? "Anna's iPhone" : "");
+}
+// (a computer on /ws/media, too: the web server is not in this build)
+static void media_pc(void)
+{
+    static bool done;
+    static const char HELLO[] = "{\"hello\":\"DESKTOP\"}";
+    static const char NOW[] =
+            "{\"player\":\"Browser\",\"title\":\"A film\",\"state\":0,\"vol\":35,\"pos\":620,\"dur\":5400}";
+    if (!done) {
+        done = true;
+        media_dev_msg(3, HELLO, sizeof HELLO - 1, 0);
+        media_dev_msg(3, NOW, sizeof NOW - 1, 0);
+    }
+}
+bool ios_link_media(media_now_t *o)
+{
+    media_pc();
+    ams_reset(o);
+    if (!s_ios_on || !s_ios_paired) {
+        return false;
+    }
+    *o = (media_now_t){.player = "Music",
+                       .artist = "The Example Band",
+                       .album = "Tests",
+                       .title = "A long song name that needs two lines",
+                       .state = s_ios_play,
+                       .volume = 60,
+                       .pos = 83,
+                       .dur = 214,
+                       .at = esp_timer_get_time() / 1000};
+    return true;
+}
+void ios_link_media_cmd(int cmd)
+{
+    if (cmd == MEDIA_TOGGLE) {
+        s_ios_play = !s_ios_play;
+    }
+}
+bool ble_shutter_start(void)
+{
+    return true;
+}
+bool ble_shutter_ready(void)
+{
+    return s_ios_on && s_ios_paired;
+}
+bool ble_shutter_press(void)
+{
+    return ble_shutter_ready();
+}
+#endif
 // the notices: none; with the round pages (CONFIG_TFN_WATCHFACE, main/notify_round.c) a made-up list
 #include "notify_round.h"
 #include "standby.h"

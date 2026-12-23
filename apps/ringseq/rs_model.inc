@@ -59,11 +59,10 @@ static bool s_dirty;              // the save file is old
 static int8_t s_lastnote[NR];     // the degree that a new step of a melodic ring gets
 #define P (&S->slot[S->cur])
 
-// ---------------------------------------------------------------- the names (English, Hebrew)
+// ---------------------------------------------------------------- the names
 
-static const char *const RNAME[NR][2] = {
-        {"KICK", "קיק"}, {"SNARE", "סנר"},      {"HAT", "היי-האט"}, {"PERC", "הקשה"},
-        {"BASS", "בס"},  {"CHORDS", "אקורדים"}, {"LEAD", "מלודיה"},
+static const char *const RNAME[NR] = {
+        "KICK", "SNARE", "HAT", "PERC", "BASS", "CHORDS", "LEAD",
 };
 // the colour of each ring (bright: the AMOLED black around it)
 static const uint8_t RCOL[NR][3] = {
@@ -123,9 +122,8 @@ static const int8_t MODES[NMODE][7] = {
         {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10},
         {0, 2, 4, 6, 7, 9, 11}, {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 11}, {0, 3, 5, 7, 10, 0, 0},
 };
-static const char *const MODE_NAME[NMODE][2] = {
-        {"MAJOR", "מז'ור"}, {"MINOR", "מינור"},          {"DORIAN", "דורי"},     {"PHRYGIAN", "פריגי"},
-        {"LYDIAN", "לידי"}, {"MIXOLYDIAN", "מיקסולידי"}, {"HARMONIC", "הרמוני"}, {"PENTATONIC", "פנטטוני"},
+static const char *const MODE_NAME[NMODE] = {
+        "MAJOR", "MINOR", "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYDIAN", "HARMONIC", "PENTATONIC",
 };
 static const char *const KEY_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 

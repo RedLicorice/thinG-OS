@@ -35,6 +35,7 @@
 #include "link.h"
 #include "esp_http_server.h"
 #include "web_walkie.h"
+#include "web_ws.h"
 #include "crash_note.h"
 #include "walkie_call.h"
 #include "webcam.h"
@@ -203,40 +204,29 @@ static esp_err_t ws_audio(httpd_req_t *req)
     if (req->method == HTTP_GET) {
         return ESP_OK;  // the handshake
     }
-    httpd_ws_frame_t f = {0};
-    esp_err_t e = httpd_ws_recv_frame(req, &f, 0);
+    httpd_ws_frame_t f;
+    const esp_err_t e = web_ws_recv(req, &f, 4096);
     if (e != ESP_OK) {
         return e;
     }
-    if (f.len > 4096) {
-        return ESP_FAIL;
-    }
-    uint8_t *buf = heap_caps_malloc(f.len + 2, MALLOC_CAP_SPIRAM);
-    if (!buf) {
-        return ESP_ERR_NO_MEM;
-    }
-    f.payload = buf;
-    e = f.len ? httpd_ws_recv_frame(req, &f, f.len) : ESP_OK;
+    const char *text = (const char *)f.payload;
     int fd = httpd_req_to_sockfd(req);
-    if (e == ESP_OK) {
-        if (f.type == HTTPD_WS_TYPE_TEXT) {
-            buf[f.len] = 0;
-            if (!strcmp((char *)buf, "listen 1")) {
-                listen_start(fd);
-            } else if (!strcmp((char *)buf, "listen 0") && fd == s_listen_fd) {
-                listen_stop();
-            }
-        } else if (f.type == HTTPD_WS_TYPE_BINARY && f.len >= 2) {
-            int16_t tmp[PKT_N * 2];
-            int n = (int)(f.len / 2) > PKT_N * 2 ? PKT_N * 2 : (int)(f.len / 2);
-            memcpy(tmp, buf, (size_t)n * 2);
-            talk_pcm(tmp, n);
-        } else if (f.type == HTTPD_WS_TYPE_CLOSE && fd == s_listen_fd) {
+    if (f.type == HTTPD_WS_TYPE_TEXT) {
+        if (!strcmp(text, "listen 1")) {
+            listen_start(fd);
+        } else if (!strcmp(text, "listen 0") && fd == s_listen_fd) {
             listen_stop();
         }
+    } else if (f.type == HTTPD_WS_TYPE_BINARY && f.len >= 2) {
+        int16_t tmp[PKT_N * 2];
+        int n = (int)(f.len / 2) > PKT_N * 2 ? PKT_N * 2 : (int)(f.len / 2);
+        memcpy(tmp, f.payload, (size_t)n * 2);
+        talk_pcm(tmp, n);
+    } else if (f.type == HTTPD_WS_TYPE_CLOSE && fd == s_listen_fd) {
+        listen_stop();
     }
-    free(buf);
-    return e;
+    free(f.payload);
+    return ESP_OK;
 }
 
 // the kind of board (the build target: the full name in boards/<kind>/board_caps.h)

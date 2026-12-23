@@ -72,7 +72,6 @@ typedef struct {
 } lay_t;
 static lay_t L;
 static int s_view, s_sel;  // the screen, the ring of V_RING
-static bool s_he;          // Hebrew
 
 static float mm_px(void)
 {

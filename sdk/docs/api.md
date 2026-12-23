@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 41: 1620 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 42: 1621 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -21,7 +21,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Files](#files) (`storage.h`, `export.h`)
 - [Fonts](#fonts) (`mfont.h`, `kfont.h`)
 - [UI kit](#ui-kit) (`uikit.h`)
-- [System layer](#system-layer) (`sysui.h`)
+- [System layer](#system-layer) (`sysui.h`, `media.h`)
 - [Music engine](#music-engine) (`music.h`, `midi_bg.h`, `midifile.h`, `drumkit.h`, `instr.h`)
 - [MIDI ports](#midi-ports) (`usb_midi.h`, `ble_midi.h`)
 - [Bluetooth gamepad](#bluetooth-gamepad) (`bt_pad.h`, `pad_config.h`)
@@ -1377,6 +1377,16 @@ void sysui_panel_items(const pitems_t *set);
 ```
 
 The app (in its enter(), or at any time): its items (NULL: none). An app change clears them (before the enter of the next app). The set must stay (a static const).
+
+### `media.h`
+
+#### `media_local`
+
+```c
+void media_local(const media_local_t *m);
+```
+
+The music of the open app (NULL: none). The record must stay (a static const).
 
 ## Music engine
 

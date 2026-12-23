@@ -35,6 +35,7 @@
 #include "tfn/app.h"
 #include "tfn/audio.h"
 #include "tfn/board.h"
+#include "tfn/media.h"
 #include "drumkit/drumkit.h"
 #include "tfn/export.h"
 #include "tfn/gfx.h"
@@ -565,12 +566,14 @@ enum {
 static int s_pend;
 static volatile bool s_pend_go;
 static const pitems_t PANEL;
+static const media_local_t MEDIA;
 static void studio_enter(int64_t now)
 {
     s_last = now;
     s_pend = PEND_NONE;
     s_pend_go = false;
     sysui_panel_items(&PANEL);
+    media_local(&MEDIA);
     s_down = false;
     s_drag = DRAG_NONE;
     s_press = -1;
@@ -1699,6 +1702,33 @@ static void item_set(int id, int v)
     export_place_set(v == 0);
 }
 static const pitems_t PANEL = {ITEMS, 1, NULL, NULL, item_set, NULL, NULL};
+
+// NOW PLAYING of the drawer (tfn/media.h): the song, or the pattern that loops
+static void media_now(media_now_t *m)
+{
+    snprintf(m->player, sizeof m->player, "STUDIO");
+    if (!g_song) {
+        return;
+    }
+    if (g_song->song_mode) {
+        snprintf(m->title, sizeof m->title, "THE SONG");
+    } else {
+        snprintf(m->title, sizeof m->title, "PATTERN %c", 'A' + g_st.edit);
+    }
+    m->state = g_st.playing ? MEDIA_PLAYING : MEDIA_PAUSED;
+}
+static void media_key(int cmd)
+{
+    if (cmd == MEDIA_NEXT || cmd == MEDIA_PREV) {
+        g_st.edit = (int8_t)((g_st.edit + (cmd == MEDIA_NEXT ? 1 : ST_PATTERNS - 1)) % ST_PATTERNS);
+        return;
+    }
+    if (s_exp == EXP_RUN) {
+        export_cancel();
+    }
+    g_st.playing = cmd == MEDIA_PLAY || (cmd == MEDIA_TOGGLE && !g_st.playing);
+}
+static const media_local_t MEDIA = {media_now, media_key};
 
 static bool confirm(int id, int64_t now, const char *ask)
 {

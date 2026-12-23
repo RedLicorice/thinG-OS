@@ -2,6 +2,7 @@
 // wheel, the drawing of the panel and the grip (the layouts of each frame kind: sysui_layout.c).
 #include "sysui_priv.h"
 #include "led_ring.h"
+#include "tfn/media.h"
 #include "tfn/theme.h"
 #include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 
@@ -481,6 +482,7 @@ void sysui_panel_reset(int64_t now)
     panel_gone(now, true);
     s_open_req = s_hold_open = false;
     s_items = NULL;  // (the app that opens gives its own items in its enter)
+    media_local(NULL);
     s_redraw = false;
 }
 
