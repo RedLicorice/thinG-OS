@@ -28,6 +28,21 @@ The keys:
 The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it
 when an installed app stops the board at each start.
 
+### 1.1 The watch face (the AMOLED-1.75C)
+
+The board starts and wakes with the watch face. It is the home screen:
+
+| Gesture | What it does |
+|---|---|
+| A swipe to the right | The notices. A tap on one opens its page: the text, its buttons, OPEN for an app of the board. A swipe of a notice to the right removes it; a swipe to the left goes back to the face |
+| A swipe to the left | The menu. A swipe to the right at its first item goes back to the face |
+| A long press, then a swipe | The other faces: DIGITAL, RETRO LCD, CHRONOGRAPH. A tap takes a face. The key under it opens its settings: the colour, the icons, the hours, the seconds, the next alarm, the line at the bottom |
+| A pull from the top | The settings panel |
+| PWR | On the face: the screen off. In an app, the menu or the notices: back to the face |
+
+The icons on the face: the notices that are not read, the iPhone link, the WiFi and the battery. CLOCK has the world clock,
+the alarms, the timers and the stopwatch (the hands of CHRONOGRAPH show it). This board has no STANDBY.
+
 ## 2. SETUP
 
 SETUP (in the group SETTINGS) opens on its categories: DISPLAY, SOUND, CONNECT, CLOCK, NOTIFICATIONS, POWER & KEYS,

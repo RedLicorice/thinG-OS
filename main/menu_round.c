@@ -80,6 +80,16 @@ void men_r_enter(void)
     car_reset(&men_car, men_car.sel, men_n_items);
 }
 
+bool menu_at_start(void)
+{
+    return gfx_round() && men_level < 0 && men_car.sel == 0 && men_car.pos < 0.3f && !men_home_active();
+}
+
+void menu_touch_drop(void)
+{
+    car_reset(&men_car, men_car.sel, men_n_items);
+}
+
 static void r_select(int i)
 {
     car_select(&men_car, i, men_n_items);

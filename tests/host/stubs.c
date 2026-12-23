@@ -136,9 +136,41 @@ const char *app_launch_arg(void) { return sim_arg; }
 #include "notify.h"
 static uint32_t nt_bits(const char *app) { char k[16]; snprintf(k, sizeof k, "na_%.12s", app); return store_get(k, 0); }
 static void nt_bits_set(const char *app, uint32_t m, uint32_t v) { char k[16]; snprintf(k, sizeof k, "na_%.12s", app); store_set(k, (store_get(k, 0) & ~m) | (v & m)); }
-int notify_count(void) { return 0; }
+// the notices: none; with the round pages (CONFIG_TFN_WATCHFACE, main/notify_round.c) a made-up list
+#include "notify_round.h"
+#include "standby.h"
+#include "uikit.h"
+static const notice_t NT_FAKE[] = {
+    {.id = 5, .app = "IPHONE", .title = "Phone: Anna", .text = "Incoming call", .act = {"Answer", "Decline"}, .cb = "ios:1:1"},
+    {.id = 4, .app = "IPHONE", .title = "WhatsApp: Marco", .text = "Are we still on for tonight? I booked a table at eight, the place near the station.", .act = {"Clear"}, .cb = "ios:2:0"},
+    {.id = 3, .app = "CLOCK", .title = "TEA", .text = "The timer ended", .link = "ring", .read = 1},
+    {.id = 2, .app = "IPHONE", .title = "Mail: The monthly report of the whole project is ready", .text = "Hello, the report is attached. Please read the second part before the meeting on Friday and tell me what is missing.", .act = {"Clear"}, .cb = "ios:3:0", .read = 1},
+    {.id = 1, .app = "SYSTEM", .title = "UPDATE READY", .text = "Version 1.0.8", .read = 1},
+};
+#define NT_FAKES ((int)(sizeof NT_FAKE / sizeof NT_FAKE[0]))
+static uint32_t s_nt_gone;
+static bool s_nt_center;
+static int nt_list(int want, notice_t *out)  // the count; the notice "want" of the list into out
+{
+    int n = 0;
+    for (int i = 0; NROUND_ON && i < NT_FAKES; i++) {
+        if (!(s_nt_gone >> i & 1) && n++ == want && out) { *out = NT_FAKE[i]; }
+    }
+    return n;
+}
+int notify_count(void) { return nt_list(-1, NULL); }
+bool notify_get(int i, notice_t *out) { return nt_list(i, out) > i; }
+void notify_remove(uint32_t id) { for (int i = 0; i < NT_FAKES; i++) { if (NT_FAKE[i].id == id) { s_nt_gone |= 1u << i; } } }
+void notify_clear(void) { s_nt_gone = ~0u; }
+void notify_answer(const notice_t *n, int button) { (void)n; (void)button; }
+void notify_age(uint32_t t, char out[12]) { (void)t; snprintf(out, 12, "5 MIN"); }
+void notify_fit(const kfont_t *f, const char *str, int w, char *out, int n)
+{
+    snprintf(out, (size_t)n, "%s", str);
+    for (int l = (int)strlen(out); l > 3 && ui_text_w(f, out) > w; l--) { snprintf(out + l - 4, (size_t)(n - l + 4), "..."); }
+}
 __attribute__((weak)) uint32_t notify_post(const char *app, const char *t, const char *x, const char *l) { (void)app; (void)t; (void)x; (void)l; return 1; }
-int notify_unread(const char *app) { (void)app; return 0; }
+int notify_unread(const char *app) { return app || !notify_count() ? 0 : 2; }
 int notify_apps(char names[][NT_NAME], int max) { if (max < 1) return 0; snprintf(names[0], NT_NAME, "WEATHER"); return 1; }
 int notify_mode(const char *app) { return (int)(nt_bits(app) & 3) % 3; }
 void notify_set_mode(const char *app, int m) { nt_bits_set(app, 3, (uint32_t)m); }
@@ -152,13 +184,15 @@ int notify_dnd(void) { return (int)store_get("nt_dnd", 0) % 3; }
 void notify_set_dnd(int v) { store_set("nt_dnd", (uint32_t)v); }
 bool notify_in_games(void) { return store_get("nt_game", 0) != 0; }
 void notify_set_in_games(bool on) { store_set("nt_game", on ? 1 : 0); }
-void notify_center_open(void) {}
+void notify_center_open(void) { s_nt_center = NROUND_ON; nround_open(0); }
+void notify_center_back(void) { if (!nround_back() && !standby_return(false)) { s_nt_center = false; } }
+void notify_center_paint(void) { if (!s_nt_center) { nround_open(0); } nround_draw(esp_timer_get_time() / 1000); }
 void notify_init(void) {}
 void notify_tick(int64_t now) { (void)now; }
-bool notify_input(const input_event_t *ev) { (void)ev; return false; }
-void notify_draw(int64_t now) { (void)now; }
-bool notify_center_on(void) { return false; }
-void notify_center_close(void) {}
+bool notify_input(const input_event_t *ev) { if (s_nt_center) { nround_input(ev); return true; } return false; }
+void notify_draw(int64_t now) { if (s_nt_center) { nround_draw(now); } }
+bool notify_center_on(void) { return s_nt_center; }
+void notify_center_close(void) { s_nt_center = false; }
 void notify_seen_app(const char *app) { (void)app; }
 bool notify_banner_on(void) { return false; }
 int watch_every(void) { uint32_t v = store_get("wt_every", 5); return (int)v; }

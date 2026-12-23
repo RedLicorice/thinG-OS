@@ -18,7 +18,9 @@
 #include "audio.h"
 #include "gfx.h"
 #include "kfont.h"
+#include "notify_round.h"
 #include "settings.h"
+#include "standby.h"
 #include "alarm.h"
 #include "tz.h"
 #include "storage.h"
@@ -571,7 +573,7 @@ int notify_apps(char names[][NT_NAME], int max)
 }
 
 // the answer of a button for the manager (it reads them with GET /api/notify)
-static void answer(const notice_t *n, int a)
+void notify_answer(const notice_t *n, int a)
 {
     if (!n->cb[0]) {
         return;
@@ -652,7 +654,7 @@ int notify_json(char *o, int max, bool clear_answers)
 
 // ---------------------------------------------------------------- text helpers
 // one line of s that fits w px (a cut ends with "..."); the line breaks of s are spaces
-static void fit_line(const kfont_t *f, const char *s, int w, char *out, int n)
+void notify_fit(const kfont_t *f, const char *s, int w, char *out, int n)
 {
     snprintf(out, n, "%s", s);
     for (char *p = out; *p; p++) {
@@ -679,7 +681,7 @@ static void fit_line(const kfont_t *f, const char *s, int w, char *out, int n)
 }
 
 // the age of a notice: "NOW", "5 MIN", "3 H", "2 D" ("" = the time is not known)
-static void age_text(uint32_t t, char out[12])
+void notify_age(uint32_t t, char out[12])
 {
     time_t now = time(NULL);
     out[0] = 0;
@@ -872,6 +874,12 @@ bool notify_center_on(void)
     return s_c_on;
 }
 
+// the round pages of the notices (notify_round.h): on a round frame of a board whose home is the watch face
+static bool round_pages(void)
+{
+    return NROUND_ON && round_ui();
+}
+
 static void center_rows(bool force)
 {
     if (!s_c_rows) {
@@ -907,6 +915,9 @@ void notify_center_open(void)
     const cgeo_t g = cgeo();
     ks_init(&s_cks, (float)(g.y1 - g.y0 - g.head), 0);
     center_rows(true);
+    if (round_pages()) {
+        nround_open(0);
+    }
     s_c_on = true;
     s_c_press = s_c_sw = -1;
     s_c_touch = s_c_eat = false;
@@ -935,6 +946,24 @@ void notify_center_close(void)
     s_c_on = false;
     s_c_touch = false;
     menu_redraw_all();
+}
+
+void notify_center_back(void)
+{
+    if (round_pages() && (nround_back() || standby_return(false))) {
+        return;
+    }
+    notify_center_close();
+}
+
+void notify_center_paint(void)
+{
+    if (!s_c_on && round_pages()) {
+        nround_open(0);
+    }
+    if (round_pages()) {
+        nround_draw(mono_ms());
+    }
 }
 
 static void note(const char *t)
@@ -1014,7 +1043,7 @@ static void center_act(int c)
     const notice_t n = s_c_rows[c / 4];
     const int b = c % 4 - 1;
     if (b >= 0) {  // a button: the answer to the manager, the notice goes
-        answer(&n, b);
+        notify_answer(&n, b);
         notify_remove(n.id);
         sfx_ui(SFX_COIN);
         char t[48];
@@ -1033,6 +1062,10 @@ static void center_act(int c)
 
 static void center_input(const input_event_t *ev)
 {
+    if (round_pages()) {
+        nround_input(ev);
+        return;
+    }
     const cgeo_t g = cgeo();
     switch (ev->kind) {
     case IN_DOWN:
@@ -1117,6 +1150,10 @@ static void nt_soft_box(int x, int y, int w, int h, int r, uint16_t fill, uint16
 #endif
 static void center_draw(void)
 {
+    if (round_pages()) {
+        nround_draw(mono_ms());
+        return;
+    }
     const cgeo_t g = cgeo();
     const kfont_t *ft = big_ui() ? &KF_TEXT : &KF_NAME, *fs = big_ui() ? &KF_NAME : &KF_LABEL;
     gfx_fill(NT_BG);
@@ -1136,16 +1173,16 @@ static void center_draw(void)
         notice_icon(n->app, x0 + g.pad, y + (g.row - g.icon) / 2, g.icon);
         const int tx = x0 + g.pad + g.icon + g.pad, tw = x0 + w - g.pad - tx;
         char age[12], line[NT_TEXT + 8];
-        age_text(n->t, age);
+        notify_age(n->t, age);
         const int aw = age[0] ? ui_text_w(fs, age) : 0;
-        fit_line(fs, n->app, tw - aw - 10, line, sizeof line);
+        notify_fit(fs, n->app, tw - aw - 10, line, sizeof line);
         ui_text(fs, tx, y + g.row * 30 / 100, line, THEME_NOTE_TEXT_DIM);
         if (age[0]) {
             ui_text(fs, tx + tw - aw, y + g.row * 30 / 100, age, THEME_NOTE_TEXT_DIM);
         }
-        fit_line(ft, n->title, tw, line, sizeof line);
+        notify_fit(ft, n->title, tw, line, sizeof line);
         ui_text(ft, tx, y + g.row * 60 / 100, line, THEME_NOTE_TEXT);
-        fit_line(fs, n->text, tw, line, sizeof line);
+        notify_fit(fs, n->text, tw, line, sizeof line);
         ui_text(fs, tx, y + g.row * 88 / 100, line, THEME_NOTE_BODY);
         int na = 0;
         while (na < NT_NACT && n->act[na][0]) {
@@ -1160,7 +1197,7 @@ static void center_draw(void)
                    : k == 0 ? THEME_NOTE_ACT_FIRST
                             : THEME_NOTE_ACT,
                    THEME_NOTE_ACT_EDGE, 1);
-            fit_line(fs, n->act[k], bw - 10, line, sizeof line);
+            notify_fit(fs, n->act[k], bw - 10, line, sizeof line);
             ui_text_c(fs, bx + bw / 2, by + (bh + fs->asc) / 2 - 1, line, THEME_NOTE_ACT_TEXT);
         }
     }
@@ -1199,6 +1236,11 @@ static void center_draw(void)
 // ---------------------------------------------------------------- the open of a notice
 static void open_notice(const notice_t *n)
 {
+    if (round_pages()) {  // (the page of the notice: its text, its buttons)
+        notify_center_open();
+        nround_open(n->id);
+        return;
+    }
     if (!strcmp(n->app, NT_SYSTEM) || n->act[0][0]) {  // (a notice of the system or with buttons: the center)
         notify_center_open();
         return;
@@ -1402,7 +1444,7 @@ void notify_draw(int64_t now)
     const int is = bh - 20;
     notice_icon(s_b.app, bx + 10, y + 10, is);
     char age[12], line[NT_TEXT + 8];
-    age_text(s_b.t, age);
+    notify_age(s_b.t, age);
     const int tx = bx + 10 + is + 12, aw = age[0] ? ui_text_w(fs, age) : 0, tw = bx + bw - 12 - tx;
     if (s_b_group > 1) {
         // a burst: "12 NOTIFICATIONS", the count on the icon, and the newest one under it (a tap opens the center)
@@ -1415,15 +1457,15 @@ void notify_draw(int64_t now)
         ui_text(ft, tx, y + bh * 44 / 100, head, THEME_NOTE_BANNER_TEXT);
         char newest[NT_TEXT + NT_NAME + 4];
         snprintf(newest, sizeof newest, "%s: %s", s_b.app, s_b.title[0] ? s_b.title : s_b.text);
-        fit_line(fs, newest, tw, line, sizeof line);
+        notify_fit(fs, newest, tw, line, sizeof line);
         ui_text(fs, tx, y + bh * 80 / 100, line, THEME_NOTE_BANNER_BODY);
         return;
     }
-    fit_line(ft, s_b.title[0] ? s_b.title : s_b.app, tw - aw - 8, line, sizeof line);
+    notify_fit(ft, s_b.title[0] ? s_b.title : s_b.app, tw - aw - 8, line, sizeof line);
     ui_text(ft, tx, y + bh * 44 / 100, line, THEME_NOTE_BANNER_TEXT);
     if (age[0]) {
         ui_text(fs, bx + bw - 12 - aw, y + bh * 44 / 100, age, THEME_NOTE_BANNER_DIM);
     }
-    fit_line(fs, s_b.text, tw, line, sizeof line);
+    notify_fit(fs, s_b.text, tw, line, sizeof line);
     ui_text(fs, tx, y + bh * 80 / 100, line, THEME_NOTE_BANNER_BODY);
 }

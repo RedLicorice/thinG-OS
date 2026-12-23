@@ -144,6 +144,16 @@ menu "TFN OS"
             and FREE the flush of board_am175.c turns the picture by the angle of the board, on top of the four
             orientations. When it is off, the code is not in the build.
 
+    config TFN_WATCHFACE
+        bool "The watch face is the home screen (a round panel)"
+        depends on TFN_TARGET_AMOLED175
+        default n
+        help
+            main/watchface.c: the board starts and wakes with a watch face. A swipe to the right shows the notices, a
+            swipe to the left the menu, a long press changes the face and its settings. The faces are those of the CLOCK
+            app (libs/clockfaces), which then has no page with a face. STANDBY is not in the build. When it is off, the
+            menu is the home and the code is not in the build.
+
     config TFN_SELFTEST
         bool "Self-test: open each app, tap to start, log the frame rate"
         default n

@@ -261,7 +261,7 @@ static bool hit_edit(const hit_t *h)
         }
         const int snz = r >= 0 && r < s_nal ? s_al[r].snooze : 9;
         alarm_snooze();
-        s_scr = SC_CLOCK;
+        s_scr = first_screen();
         int off;
         const int64_t lt = city_local(s_home, &off, NULL) + snz * 60;
         char b[64];
@@ -299,7 +299,7 @@ static void hit_page(const hit_t *h)
         s_scr = s_scr == SC_EDIT                     ? SC_ALARMS
                 : s_scr == SC_TNEW                   ? SC_TIMER
                 : s_scr == SC_CITIES && !s_pick_home ? SC_WORLD
-                                                     : SC_CLOCK;
+                                                     : first_screen();
         s_scroll = 0;
         break;
     case H_CITY:

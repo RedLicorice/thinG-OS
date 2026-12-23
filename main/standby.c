@@ -5,6 +5,8 @@
 // that wakes the screen also acts (main.c frame_saver); on a dark screen it only wakes it.
 // The frame rate: STANDBY_FAST_MS while the sky moves (clouds, rain, snow) or a timer counts, else STANDBY_SLOW_MS;
 // between two frames main.c draws nothing and sends nothing to the LCD (standby_skip).
+#include "sdkconfig.h"
+#if !CONFIG_TFN_WATCHFACE  // (else the layer is the watch face: watchface.c)
 #include "standby.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -294,3 +296,4 @@ void standby_console(char *args)
            standby_on() ? "SHOWS" : "OFF", sb_cfg.on ? "on" : "turned off", sb_face_name(sb_cfg.face), sb_cfg.autonight,
            sb_cfg.nfrom, sb_cfg.nto, sb_cfg.slot[0], sb_cfg.slot[1], sb_cfg.slot[2], sb_cfg.slot[3], b);
 }
+#endif
