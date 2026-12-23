@@ -312,11 +312,12 @@ def src_stamp():
     committed. build.sh writes it into host/src_stamp_<kind>.txt; the content counts, not the file times (a git switch
     gives new times to the same content)."""
     import hashlib
-    trees = subprocess.run(['git', '-C', ROOT, 'rev-parse', 'HEAD:main', 'HEAD:boards', 'HEAD:apps', 'HEAD:libs',
+    trees = subprocess.run(['git', '-C', ROOT, 'rev-parse', 'HEAD:main', 'HEAD:boards', 'HEAD:apps', 'HEAD:apps_gos', 'HEAD:libs',
                             'HEAD:third_party'],
                            capture_output=True,
                            text=True).stdout.split()
-    diff = subprocess.run(['git', '-C', ROOT, 'diff', 'HEAD', '--', 'main', 'boards', 'apps', 'libs', 'third_party'],
+    diff = subprocess.run(['git', '-C', ROOT, 'diff', '--submodule=diff', 'HEAD', '--', 'main', 'boards', 'apps', 'apps_gos', 'libs',
+                           'third_party'],
                           capture_output=True).stdout
     return ' '.join(trees + [hashlib.sha256(diff).hexdigest()[:16]])
 

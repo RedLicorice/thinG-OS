@@ -62,7 +62,7 @@ P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
 OTA_MODES = ('enforce', 'report')
 # the folders of the sources of a firmware build, and the files there that git can ignore in a release build: the caches
 # of Python and the files of the file managers (a build cannot include them)
-SOURCE_DIRS = ('main', 'apps', 'libs', 'components', 'boards', 'third_party')
+SOURCE_DIRS = ('main', 'apps', 'apps_gos', 'libs', 'components', 'boards', 'third_party')
 SOURCE_OK = re.compile(r'(^|/)(__pycache__/.*|[^/]+\.pyc|\.DS_Store|Thumbs\.db|desktop\.ini)$')
 
 

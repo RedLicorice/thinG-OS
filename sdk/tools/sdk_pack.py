@@ -55,7 +55,7 @@ MODULE_SRC = {'rfpulse': ('rfp_sketch.inc',)}
 # the source libs: an app includes or compiles their code (they are not firmware modules); the app modules of
 # main/apps.json ("app": true) are here: "libs" of app.json names their sources
 SOURCE_LIBS = ('minimp3', 'simplewebp', 'interfont', 'toon', 'scn', 'tfphys', 'tfmqtt', 'zimread', 'zstd', 'sdrdsp',
-               'strokefont', 'talklink')
+               'strokefont')
 # the licence of a lib with no LICENSE file in its folder (the font data of interfont: NOTICE.md): it goes into the
 # package as libs/<lib>/LICENSE
 LIB_LICENCES = {'interfont': 'docs/licenses/Inter-OFL.txt'}

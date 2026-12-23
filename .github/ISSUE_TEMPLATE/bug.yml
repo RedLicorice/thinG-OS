@@ -1,5 +1,5 @@
 name: A bug
-description: TFN OS, an app, the SDK or the simulator does a wrong thing.
+description: thinG OS, an app, the SDK or the simulator does a wrong thing.
 labels: ["bug"]
 body:
   - type: markdown
@@ -18,6 +18,7 @@ body:
         - Waveshare ESP32-S3-Touch-AMOLED-1.8
         - M5Stack Tab5
         - SenseCAP Watcher
+        - Guition JC3636F318 (the knob)
         - The simulator (no board)
         - Other (write it below)
     validations:

@@ -39,19 +39,19 @@ ALLOW = os.path.join(ROOT, 'tests', 'style', 'api_allow.txt')
 MAIN = os.path.join(ROOT, 'main')
 PUB = os.path.join(MAIN, 'tfn')
 EXT = ('.c', '.h', '.inc', '.cc', '.cpp')
-APP_ROOTS = ('apps/', 'libs/', 'sdk/examples/', 'sdk/templates/')
+APP_ROOTS = ('apps/', 'apps_gos/', 'libs/', 'sdk/examples/', 'sdk/templates/')
 INC = re.compile(r'^\s*#\s*(?:include|if|elif)\b.*?(?:#\s*include\s*|__has_include\s*\(\s*)"([^"]+)"', re.M)
 INC2 = re.compile(r'(?:#\s*include\s*|__has_include\s*\(\s*)"([^"]+)"')
 ALIAS = re.compile(r'^\s*TFN_ABI_ALIAS\(\s*(\w+)\s*,\s*(\w+)\s*\)', re.M)
 # the lib folders: libs/<lib>/ and third_party/<lib>/ (the code of other projects); an app includes both in the SDK
 # form "<lib>/<file>"
 LIB_ROOTS = [os.path.join(ROOT, 'libs'), os.path.join(ROOT, 'third_party')]
-SDK_FORM_ROOTS = ('apps/', 'sdk/examples/', 'sdk/templates/')
+SDK_FORM_ROOTS = ('apps/', 'apps_gos/', 'sdk/examples/', 'sdk/templates/')
 LIB_NAMES = set(n for r in LIB_ROOTS if os.path.isdir(r) for n in os.listdir(r))
 
 
 def tracked():
-    out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
+    out = subprocess.run(['git', 'ls-files', '--recurse-submodules'], cwd=ROOT, capture_output=True,
                          text=True).stdout
     return [x for x in out.split('\n') if x and os.path.exists(os.path.join(ROOT, x))]
 
@@ -88,7 +88,7 @@ def search_dirs():
     """The folders where the build finds a bare include, in the order of the build: main/, libs/<lib>/,
     third_party/<lib>/, apps/<app>/."""
     out = [MAIN]
-    for top in ('libs', 'third_party', 'apps'):
+    for top in ('libs', 'third_party', 'apps', 'apps_gos'):
         d = os.path.join(ROOT, top)
         if os.path.isdir(d):
             out += [os.path.join(d, n) for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n))]
@@ -133,13 +133,13 @@ def load_allow():
 def app_folder(rel):
     """The app folder (apps/<app>/) of a repo path, else None."""
     p = rel.split('/')
-    return '/'.join(p[:2]) + '/' if len(p) > 2 and p[0] == 'apps' else None
+    return '/'.join(p[:2]) + '/' if len(p) > 2 and p[0] in ('apps', 'apps_gos') else None
 
 
 def other_app_faults(files, allow):
     """The includes of an app, a lib or an example that reach a file of another app folder, and the old copies."""
     dirs = [MAIN]  # (the include folders of the build in their order: main/, libs/<lib>/, third_party/<lib>/, apps/<app>/)
-    for top in ('libs', 'third_party', 'apps'):
+    for top in ('libs', 'third_party', 'apps', 'apps_gos'):
         d = os.path.join(ROOT, top)
         if os.path.isdir(d):
             dirs += [os.path.join(d, n) for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n))]
@@ -169,7 +169,7 @@ def other_app_faults(files, allow):
                 faults.append('%s includes %s, a file of another app: move the shared part into a lib (libs/<name>/)'
                               % (f, t))
     for f in files:
-        if not f.startswith(('apps/', 'libs/')) or not f.endswith(EXT):
+        if not f.startswith(('apps/', 'apps_gos/', 'libs/')) or not f.endswith(EXT):
             continue
         with open(os.path.join(ROOT, f), 'rb') as h:
             data = h.read()

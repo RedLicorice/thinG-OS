@@ -1,16 +1,14 @@
 # Security policy
 
-> This file comes from TFN OS and describes that project, not its fork thinG OS (README.md).
-
 ## Report a security fault in private
 
 Do not report a security fault in a public issue, a pull request or a discussion. Other persons can read them before
 there is a fix.
 
 Use the private vulnerability reporting of GitHub for the repo
-[omeriko9/tfn-os](https://github.com/omeriko9/tfn-os):
+[RedLicorice/thinG-OS](https://github.com/RedLicorice/thinG-OS):
 
-1. Open the **Security** tab of the repo, or go to https://github.com/omeriko9/tfn-os/security/advisories/new.
+1. Open the **Security** tab of the repo, or go to https://github.com/RedLicorice/thinG-OS/security/advisories/new.
 2. Push **Report a vulnerability**.
 3. Fill in the form.
 
@@ -19,7 +17,7 @@ e-mail address for it. You need a GitHub account.
 
 Give this data in your report:
 
-- the part of TFN OS (for example the app loader, the signature check, the web server of the board, the update over
+- the part of thinG OS (for example the app loader, the signature check, the web server of the board, the update over
   the air, the SDK tools);
 - the board kind and the firmware version (the console command `ota` prints the version);
 - the steps that show the fault, and what an attacker can do with it;
@@ -37,23 +35,17 @@ Do not publish the fault before the fix is in a release, unless you agree a date
 
 ## The supported versions
 
-Only the newest release gets security fixes. Update your board to the newest release before you report a fault, and
-check that the fault is still there.
+thinG OS has no release yet: only the newest `main` gets security fixes. Check that the fault is still there. A fault
+that TFN OS has too also belongs to [its maintainer](https://github.com/TFNOS/tfn-os/security).
 
-| Version | Security fixes |
-|---|---|
-| The newest release | Yes |
-| All older releases | No |
-| A DEV build of a branch | No |
-
-## The trust model (what is not a fault of TFN OS)
+## The trust model (what is not a fault of thinG OS)
 
 - **An app runs native code.** An app file is machine code for the ESP32 chip. The permission classes of the store
   tell the user what an app asks for, and the loader links only the names of those classes. They are not a sandbox:
   an app can read all of the memory of the board. Install only the apps that you trust. An app that can harm a board
-  after you install it is not a fault of TFN OS. A fault in the signature check or in the permission check of the
+  after you install it is not a fault of thinG OS. A fault in the signature check or in the permission check of the
   loader is a fault: report it.
-- **A person with physical access.** TFN OS does not use secure boot or flash encryption (they are permanent
+- **A person with physical access.** thinG OS does not use secure boot or flash encryption (they are permanent
   changes of the chip). A person with the board and a USB cable can read and write its flash. That is not a fault.
 - **Test only on your own boards.** Do not test on a board or a network of another person without the permission of
   its owner.

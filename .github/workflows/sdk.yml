@@ -13,8 +13,8 @@ on:
       - 'main/tfn_abi.json'
       - 'libs/**'
       - 'third_party/**'
-      - 'boards/**'
       - 'sdkconfig.defaults*'
+      - 'boards'
       - '.github/workflows/sdk.yml'
   pull_request:
     paths:
@@ -23,8 +23,8 @@ on:
       - 'main/tfn_abi.json'
       - 'libs/**'
       - 'third_party/**'
-      - 'boards/**'
       - 'sdkconfig.defaults*'
+      - 'boards'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
     inputs:
@@ -51,6 +51,8 @@ jobs:
       KINDS: ${{ inputs.kinds || 'lcd349,cores3,am18,am175,watcher,tab5' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Configure each kind
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -59,11 +61,11 @@ jobs:
             # the sdkconfig.defaults files and the chip of each kind (as .github/workflows/firmware.yml)
             case "$kind" in
             lcd349)  extra="" ;;
-            cores3)  extra="sdkconfig.defaults.cores3se" ;;
-            am18)    extra="sdkconfig.defaults.amoled18" ;;
-            am175)   extra="sdkconfig.defaults.amoled175" ;;
-            watcher) extra="sdkconfig.defaults.watcher" ;;
-            tab5)    extra="sdkconfig.defaults.tab5" ;;
+            cores3)  extra="boards/cores3/sdkconfig.defaults" ;;
+            am18)    extra="boards/am18/sdkconfig.defaults" ;;
+            am175)   extra="boards/am175/sdkconfig.defaults" ;;
+            watcher) extra="boards/watcher/sdkconfig.defaults" ;;
+            tab5)    extra="boards/tab5/sdkconfig.defaults" ;;
             *) echo "unknown kind $kind"; exit 1 ;;
             esac
             defaults="sdkconfig.defaults${extra:+;$extra}"

@@ -31,8 +31,8 @@ The sources:
   (TP2 to TP18).
 - StopWatch: the page https://docs.m5stack.com/en/core/StopWatch (the PinMap, the EXT 2.54 bus, HY2.0-4P), the M5GFX
   board data (github.com/m5stack/M5GFX `src/board_detect/m5`) and the demo github.com/m5stack/M5StopWatch-UserDemo.
-- Our pin maps: `main/board.c`, `main/board_cores3.c`, `main/board_watcher.c`, `main/board_tab5.c`,
-  `main/board_amoled.c`, `main/audio.c`, `main/webcam.c`, `sdkconfig.defaults.tab5`.
+- Our pin maps: `boards/lcd349/board.c`, `boards/cores3/board_cores3.c`, `boards/watcher/board_watcher.c`, `boards/tab5/board_tab5.c`,
+  `boards/am18/board_amoled.c`, `main/audio.c`, `main/webcam.c`, `boards/tab5/sdkconfig.defaults`.
 
 The rules for all boards:
 - All the GPIOs use 3.3 V logic. Do not connect a 5 V signal to a GPIO pin.
@@ -101,7 +101,7 @@ The I2C bus on the header is the same bus as these chips (the V2 schematic table
 
 | Chip | Address | Where |
 |---|---|---|
-| TCA9554 (the IO expander) | 0x20 | `main/board.c` `TCA_ADDR` |
+| TCA9554 (the IO expander) | 0x20 | `boards/lcd349/board.c` `TCA_ADDR` |
 | QMI8658 (the IMU) | 0x6B | `main/imu.c` `QMI_ADDR` |
 | PCF85063 (the RTC) | 0x51 | The chip address |
 | ES8311 (the speaker codec) | 0x18 | The chip address |

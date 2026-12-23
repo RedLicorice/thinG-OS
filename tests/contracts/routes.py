@@ -9,7 +9,7 @@ import re
 
 import csrc
 
-PREFIXES = ('main/', 'libs/', 'apps/')
+PREFIXES = ('main/', 'libs/', 'boards/', 'apps/', 'apps_gos/')
 URI_RE = re.compile(r'\.uri\s*=\s*"([^"]*)"')
 
 

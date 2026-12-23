@@ -20,7 +20,7 @@ C_EXT = ('.c', '.cc', '.h', '.inc')
 def tracked(prefixes):
     """The tracked C files under the prefixes (sorted, '/' paths). Files in a 'tools/' folder are host tools."""
     try:
-        out = subprocess.run(['git', 'ls-files', '-z', '--'] + list(prefixes), cwd=ROOT, capture_output=True,
+        out = subprocess.run(['git', 'ls-files', '--recurse-submodules', '-z', '--'] + list(prefixes), cwd=ROOT, capture_output=True,
                              check=True).stdout.decode('utf-8')
         files = [f for f in out.split('\0') if f]
     except (OSError, subprocess.CalledProcessError):

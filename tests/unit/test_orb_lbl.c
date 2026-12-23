@@ -1,9 +1,9 @@
-// The unit test of the labels of the radar of ORB RADAR (apps/orbradar/orb_lbl.c): the order of the places (right,
+// The unit test of the labels of the radar of ORB RADAR (apps_gos/orbradar/orb_lbl.c): the order of the places (right,
 // left, above, below, then the others), the obstacles, the edge of the circle, a label with no place (dropped, or the first place in
 // the circle when it must show), a crowd of blips round the user (no label covers another one, a blip or the user).
 // Build and run: python tests/unit/run.py
 #include <stdio.h>
-#include "../../apps/orbradar/orb_lbl.h"
+#include "../../apps_gos/orbradar/orb_lbl.h"
 
 static int s_fail;
 #define CHECK(c)                                                                                                       \

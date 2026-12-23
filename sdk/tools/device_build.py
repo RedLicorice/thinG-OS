@@ -16,12 +16,12 @@ from device_prepare import outside_repository, validate_build
 def capture(source, destination):
     source = Path(source).resolve()
     git = ["git", "-C", str(source)]
-    result = subprocess.run(
-        git + ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-        check=True,
-    )
-    names = sorted(set(name for name in result.stdout.decode("utf-8").split("\0") if name))
+    names = set()
+    # (git gives the files of the submodules only with --cached)
+    for what in (["--cached", "--recurse-submodules"], ["--others", "--exclude-standard"]):
+        result = subprocess.run(git + ["ls-files", "-z"] + what, capture_output=True, check=True)
+        names.update(name for name in result.stdout.decode("utf-8").split("\0") if name)
+    names = sorted(names)
     excluded = ("sdkconfig", "sdkconfig.cores3se", "sdkconfig.amoled18", "sdkconfig.watcher")
     manifest = {}
     for name in names:

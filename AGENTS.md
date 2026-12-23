@@ -91,8 +91,8 @@ Before `gh pr create`, and before a draft becomes ready for review:
 
 - `README.md`: the tour of the project. `docs/`: the docs of the OS. `sdk/`: the app SDK (`sdk/docs/howto.md` tells
   how to make each kind of app).
-- `main/`: the OS. `main/tfn/`: the public API headers. `boards/<kind>/`: the capabilities of each board.
-  `apps/<app>/`: one folder for each app. `libs/<module>/`: the code that more than one app uses.
+- `main/`: the OS. `main/tfn/`: the public API headers. `boards/<kind>/`: the driver and the capabilities of each board (a git
+  submodule). `apps/<app>/`: one folder for each app; `apps_gos/<app>/`: the apps of thinG OS (a git submodule). `libs/<module>/`: the code that more than one app uses.
 - `main/apps.json` is the one list of the apps; `main/apps_gen.py` makes the other lists from it (do not edit those by
   hand). A new app: a new folder in `apps/`, one entry in `main/apps.json`, and a `store.json` with the store text in
   English and Hebrew (`sdk/docs/store.md`).

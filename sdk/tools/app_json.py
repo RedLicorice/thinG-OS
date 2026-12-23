@@ -12,6 +12,7 @@
 # file of main/ or of another app, an include of a lib by its path in the repo (write "<lib>/<file>": the SDK package
 # has the libs).
 import argparse
+import glob
 import json
 import os
 import re
@@ -183,13 +184,12 @@ def check():
     """Each apps/<app>/app.json agrees with main/apps.json and the store.json of its folder: the same fields as
     `app_json.py <APP>` writes (the fields of OWN_KEYS can be there too)."""
     faults, n = [], 0
-    apps = os.path.join(ROOT, 'apps')
-    for name in sorted(os.listdir(apps)):
-        p = os.path.join(apps, name, 'app.json')
+    for path in sorted(p for t in ('apps', 'apps_gos') for p in glob.glob(os.path.join(ROOT, t, '*'))):
+        p = os.path.join(path, 'app.json')
         if not os.path.isfile(p):
             continue
         n += 1
-        where = 'apps/%s/app.json' % name
+        where = os.path.relpath(p, ROOT).replace(os.sep, '/')
         try:
             have = json.load(open(p, encoding='utf-8'))
         except ValueError as e:
@@ -201,7 +201,7 @@ def check():
         except SystemExit:
             faults.append('%s: "sym" %s is not a store app of main/apps.json' % (where, sym or '(none)'))
             continue
-        if os.path.normcase(os.path.abspath(folder)) != os.path.normcase(os.path.join(apps, name)):
+        if os.path.normcase(os.path.abspath(folder)) != os.path.normcase(path):
             faults.append('%s: the app %s is in %s' % (where, sym, os.path.relpath(folder, ROOT).replace(os.sep, '/')))
         finish(want, folder, paths)
         for k, v in want.items():

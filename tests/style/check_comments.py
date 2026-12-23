@@ -30,7 +30,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 sys.path.insert(0, os.path.join(ROOT, 'tests', 'licence'))
 from check_notice import VENDORED  # noqa: E402
 
-DEFAULT_PATHS = ['main', 'boards', 'libs', 'apps', 'components', 'sdk', 'simulator', 'CMakeLists.txt', 'tests/host']
+DEFAULT_PATHS = ['main', 'boards', 'libs', 'apps', 'apps_gos', 'components', 'sdk', 'simulator', 'CMakeLists.txt', 'tests/host']
 ALLOW_LIST = os.path.join(ROOT, 'tests', 'style', 'comments_allow.txt')
 C_EXT = ('.c', '.h', '.inc', '.cpp')
 HASH_EXT = ('.py', '.cmake', '.projbuild', '.lf', '.sh')
@@ -118,7 +118,7 @@ def hash_comments(src):
 
 
 def tracked(paths):
-    r = subprocess.run(['git', 'ls-files', '-z', '--'] + paths, cwd=ROOT, capture_output=True, check=True)
+    r = subprocess.run(['git', 'ls-files', '--recurse-submodules', '-z', '--'] + paths, cwd=ROOT, capture_output=True, check=True)
     files = [f for f in r.stdout.decode('utf-8').split('\0') if f]
     return [f for f in files if not any(f == v or f.startswith(v + '/') for v in VENDORED)]
 

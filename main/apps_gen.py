@@ -66,21 +66,29 @@ class AppsError(Exception):
 
 # ------------------------------------------------------------------------------------------------ the source folders
 # main/ = TFN OS; libs/<module>/ = the shared code of the apps; third_party/<name>/ = the code of other projects
-# (NOTICE.md); apps/<app>/ = one folder for each app. apps.json keeps the plain file names: this index finds each
+# (NOTICE.md); apps/<app>/ = one folder for each app of TFN OS, apps_gos/<app>/ = the apps of thinG OS (a submodule);
+# boards/<kind>/ = the board drivers (a submodule). apps.json keeps the plain file names: this index finds each
 # name in its folder.
 CODE_EXT = ('.c', '.cc', '.h', '.inc')
 _INDEX = {}
 
 
 def source_dirs(main_dir):
-    """The source folders: main/, then each folder of libs/, of third_party/ and of apps/ (one level)."""
+    """The source folders: main/, then each folder of libs/, of third_party/, of apps/ and of apps_gos/ (one level)."""
     root = os.path.dirname(os.path.abspath(main_dir))
     out = [os.path.abspath(main_dir)]
-    for top in ('libs', 'third_party', 'apps'):
+    for top in ('libs', 'third_party', 'apps', 'apps_gos'):
         d = os.path.join(root, top)
         if os.path.isdir(d):
             out += [os.path.join(d, n) for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n))]
     return out
+
+
+def board_dirs(main_dir):
+    """The folders of the board drivers (boards/<kind>/): sources only, no include folders (each kind has a file of the
+    same name there: board_caps.h)."""
+    d = os.path.join(os.path.dirname(os.path.abspath(main_dir)), 'boards')
+    return [os.path.join(d, n) for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n))] if os.path.isdir(d) else []
 
 
 def source_index(main_dir):
@@ -97,6 +105,13 @@ def source_index(main_dir):
                         dup.append('%s (%s and %s)' % (n, os.path.relpath(idx[n], os.path.dirname(key)), os.path.relpath(os.path.join(d, n), os.path.dirname(key))))
                     continue
                 idx[n] = os.path.join(d, n)
+        for d in board_dirs(main_dir):
+            for n in sorted(os.listdir(d)):
+                if n.endswith('.c'):
+                    if n in idx:
+                        dup.append('%s (%s and %s)' % (n, idx[n], d))
+                    else:
+                        idx[n] = os.path.join(d, n)
         _INDEX[key] = (idx, dup)
     return _INDEX[key]
 
@@ -151,7 +166,7 @@ def check(doc, main_dir, files=True):
 
     def own(f, who):
         if not isinstance(f, str) or not f or '/' in f or '\\' in f:
-            err.append('%s: the source "%s" must be a file name (in main/, libs/<module>/, third_party/<name>/ or apps/<app>/)' % (who, f))
+            err.append('%s: the source "%s" must be a file name (in main/, libs/<module>/, third_party/<name>/, boards/<kind>/, apps/<app>/ or apps_gos/<app>/)' % (who, f))
             return
         if f in owner:
             err.append('%s: the source %s is also in %s (each file has one owner)' % (who, f, owner[f]))

@@ -11,6 +11,14 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 - **Licence:** the [MIT License](LICENSE); its copyright notice stays in that file. The name TFN OS and the site
   tfnos.xyz (the folder `site/`) belong to that project; thinG OS is not a release of it.
 
+## The boards and the apps of thinG OS
+
+- **Files:** `boards/` and `apps_gos/` are git submodules: the repos
+  [thinG-OS-devices](https://github.com/RedLicorice/thinG-OS-devices) and
+  [thinG-OS-apps](https://github.com/RedLicorice/thinG-OS-apps).
+- **Licence:** the MIT License (`boards/LICENSE`, `apps_gos/LICENSE`). Most board trees come from TFN OS, Copyright (c)
+  2026 Omer Agmon.
+
 ## The math font of INTEGRALS
 
 - **File:** `apps/integral/ig_font.c` (the glyph bitmaps, made by `apps/integral/tools/mk_font.py` from the STIX font
@@ -34,14 +42,6 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 - **Source:** [Inter](https://github.com/rsms/inter), Copyright 2020 The Inter Project Authors.
 - **Licence:** the [SIL Open Font License 1.1](docs/licenses/Inter-OFL.txt). The glyph data in
   `libs/interfont/sb_fonts.inc` is under the same licence.
-
-## The fonts of CLAUDE
-
-- **File:** `libs/talklink/cl_font.inc` (the glyph bitmaps with the Latin-1 letters, made by `libs/talklink/mk_font.py`
-  from the font file Inter).
-- **Source:** [Inter](https://github.com/rsms/inter), Copyright 2020 The Inter Project Authors.
-- **Licence:** the [SIL Open Font License 1.1](docs/licenses/Inter-OFL.txt). The glyph data in
-  `libs/talklink/cl_font.inc` is under the same licence.
 
 ## The fonts of LINEAR ALGEBRA
 
@@ -250,7 +250,7 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 
 - **Files:** `main/tab5_panels.inc` (the start tables of the Tab5 panels, from `Panel_ILI9881C.hpp`,
   `Panel_ST7121.hpp` and `Panel_ST7123.hpp` in `src/lgfx/v1/platforms/esp32p4/` of M5GFX) and the ILI9342C list
-  `INIT_C` in `main/board_cores3.c` (from `Panel_ILI9342` of M5GFX).
+  `INIT_C` in `boards/cores3/board_cores3.c` (from `Panel_ILI9342` of M5GFX).
 - **Source:** [LovyanGFX](https://github.com/lovyan03/LovyanGFX) in [M5GFX](https://github.com/m5stack/M5GFX),
   Copyright (c) 2020 lovyan03 and the contributors.
 - **Licence:** the FreeBSD License ([docs/licenses/LovyanGFX-FreeBSD.txt](docs/licenses/LovyanGFX-FreeBSD.txt)).
@@ -277,11 +277,11 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
 
 ## The colour tokens of Minerva
 
-- **File:** `third_party/minerva_theme/palette.json` (a copy, byte for byte, of `tools/theme/palette.json` of the
+- **File:** `third_party/minerva_theme/palette.json` (the look "amoled" of `tools/theme/palette.json` of the
   Minerva project; `third_party/minerva_theme/README.md` tells its commit). `main/theme_gen.py` makes the palette of
   the theme AMOLED NERO from it at build time.
-- **Source:** the Minerva project (the colour tokens of its looks), by the author of TFN OS.
-- **Licence:** the [MIT License](LICENSE) of TFN OS (the same author).
+- **Source:** the Minerva project (the colour tokens of its looks), by RedLicorice, the author of thinG OS.
+- **Licence:** the [MIT License](LICENSE) (the same author).
 
 ## The fonts of the menu
 

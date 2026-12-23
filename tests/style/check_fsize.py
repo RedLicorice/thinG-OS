@@ -23,13 +23,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ALLOW = os.path.join(ROOT, 'tests', 'style', 'fsize_allow.txt')
 LIMIT = 150
-DIRS = ['main', 'boards', 'libs', 'apps']
+DIRS = ['main', 'boards', 'libs', 'apps', 'apps_gos']
 EXT = ('.c', '.h', '.inc', '.cc', '.cpp')
 SKIP_WORDS = ('__attribute__', 'noinline', 'unused', 'aligned', 'section', 'always_inline', 'weak')
 
 
 def files():
-    out = subprocess.run(['git', 'ls-files'] + DIRS, cwd=ROOT, capture_output=True, text=True).stdout.split('\n')
+    out = subprocess.run(['git', 'ls-files', '--recurse-submodules'] + DIRS, cwd=ROOT, capture_output=True, text=True).stdout.split('\n')
     ign = []
     p = os.path.join(ROOT, '.clang-format-ignore')
     if os.path.exists(p):

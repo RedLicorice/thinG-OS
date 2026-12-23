@@ -25,7 +25,7 @@ NVS_KEY_CALLS = ('nvs_get_u8', 'nvs_get_i8', 'nvs_get_u16', 'nvs_get_i16', 'nvs_
                  'nvs_get_u64', 'nvs_get_i64', 'nvs_get_str', 'nvs_get_blob', 'nvs_set_u8', 'nvs_set_i8',
                  'nvs_set_u16', 'nvs_set_i16', 'nvs_set_u32', 'nvs_set_i32', 'nvs_set_u64', 'nvs_set_i64',
                  'nvs_set_str', 'nvs_set_blob', 'nvs_erase_key', 'nvs_find_key')
-PREFIXES = ('main/', 'libs/', 'apps/')
+PREFIXES = ('main/', 'libs/', 'boards/', 'apps/', 'apps_gos/')
 
 
 def _namespace(src, folder, pos):

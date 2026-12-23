@@ -1,4 +1,4 @@
-// The unit test of the world of ORB RADAR (apps/orbradar/orb_trk.c): the walk (steps, turns, the yaw of the gyro on a
+// The unit test of the world of ORB RADAR (apps_gos/orbradar/orb_trk.c): the walk (steps, turns, the yaw of the gyro on a
 // tilted board, the bias of the yaw), the path points, the fit of the place of a tracker from a walk with noisy
 // signals (whole, and as a job of a few rows in each frame), the ring while the walk is a straight line, the end of a
 // tracker that is not heard, the layers (their models, their ranks in a full world, the forget of a layer) and the
@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../apps/orbradar/orb_trk.h"
+#include "../../apps_gos/orbradar/orb_trk.h"
 
 static int s_fail;
 #define CHECK(c)                                                                                                       \

@@ -61,10 +61,10 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub:
-report it in private to the maintainer, Omer
-([@omeriko9](https://github.com/omeriko9)), with the private vulnerability
+report it in private to the maintainer,
+[@RedLicorice](https://github.com/RedLicorice), with the private vulnerability
 reporting of the repo
-([omeriko9/tfn-os](https://github.com/omeriko9/tfn-os/security/advisories/new)),
+([RedLicorice/thinG-OS](https://github.com/RedLicorice/thinG-OS/security/advisories/new)),
 the same way as a security report ([SECURITY.md](SECURITY.md)). Write "Code of
 Conduct" in the title.
 All complaints will be reviewed and investigated promptly and fairly.

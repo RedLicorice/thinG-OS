@@ -1,0 +1,8 @@
+[submodule "boards"]
+	path = boards
+	url = ../thinG-OS-devices.git
+	branch = main
+[submodule "apps_gos"]
+	path = apps_gos
+	url = ../thinG-OS-apps.git
+	branch = main

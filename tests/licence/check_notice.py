@@ -29,7 +29,7 @@ FORBIDDEN = []  # (the regexes of the paths that a tree must never track)
 
 
 def tracked():
-    out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True, check=True).stdout
+    out = subprocess.run(['git', 'ls-files', '--recurse-submodules', '-z'], cwd=ROOT, capture_output=True, check=True).stdout
     return sorted(f for f in out.decode('utf-8').split('\0') if f)
 
 
@@ -57,7 +57,7 @@ def main():
             faults.append('%s: a third-party part with no entry in NOTICE.md (name the path, the source, the '
                           'licence)' % p)
     for f in files:
-        if not f.startswith(('main/', 'libs/', 'apps/')) or not f.endswith(('.c', '.h', '.inc')):
+        if not f.startswith(('main/', 'libs/', 'boards/', 'apps/', 'apps_gos/')) or not f.endswith(('.c', '.h', '.inc')):
             continue
         with open(os.path.join(ROOT, f), encoding='utf-8', errors='replace') as fh:
             head = fh.read(600)

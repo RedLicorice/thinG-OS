@@ -1,7 +1,7 @@
 # The board guide: how to add a board
 
 This guide tells how to add a new board kind to thinG OS. The example in each step is the M5Stack CoreS3 (kind
-`cores3`): its capabilities are in `boards/cores3/board_caps.h` and its driver is `main/board_cores3.c`.
+`cores3`): its capabilities are in `boards/cores3/board_caps.h` and its driver is `boards/cores3/board_cores3.c`.
 
 Before you start, open an issue with the form "A board request" (`.github/ISSUE_TEMPLATE/board_request.yml`). A new
 kind touches the build, the ABI and the tools, so the maintainer must agree first (`CONTRIBUTING.md`).
@@ -10,14 +10,14 @@ kind touches the build, the ABI and the tools, so the maintainer must agree firs
 
 | Kind | Board | Chip | Frame of the apps | Driver | Defaults file | Partition table |
 | --- | --- | --- | --- | --- | --- | --- |
-| `lcd349` | Waveshare ESP32-S3-Touch-LCD-3.49 | ESP32-S3 | 172 x 640 (a bar) | `main/board.c` | `sdkconfig.defaults` | `partitions_slim.csv` |
-| `cores3` | M5Stack CoreS3 / CoreS3 SE | ESP32-S3 | 240 x 320 | `main/board_cores3.c` | `sdkconfig.defaults.cores3se` | `partitions_slim.csv` |
-| `am18` | Waveshare ESP32-S3-Touch-AMOLED-1.8 | ESP32-S3 | 240 x 320, scaled | `main/board_amoled.c` | `sdkconfig.defaults.amoled18` | `partitions_slim.csv` |
-| `am175` | Waveshare ESP32-S3-Touch-AMOLED-1.75C | ESP32-S3 | round 466 x 466 | `main/board_am175.c` | `sdkconfig.defaults.amoled175` | `partitions_am175.csv` |
-| `watcher` | Seeed SenseCAP Watcher | ESP32-S3 | round 412 x 412 | `main/board_watcher.c` | `sdkconfig.defaults.watcher` | `partitions_slim.csv` |
-| `tab5` | M5Stack Tab5 | ESP32-P4 | 240 x 320, scaled 3 times | `main/board_tab5.c` | `sdkconfig.defaults.tab5` | `partitions_tab5.csv` |
-| `stopwatch` | M5Stack StopWatch | ESP32-S3 | round 466 x 466 (the frames of `am175`) | `main/board_am175.c` | `sdkconfig.defaults.stopwatch` | `partitions_wide.csv` |
-| `f318` | Guition JC3636F318 | ESP32-S31 | round 360 x 360 (the round frame 412 x 412, scaled) | `main/board_f318.c` | `sdkconfig.defaults.f318` | `partitions_wide.csv` |
+| `lcd349` | Waveshare ESP32-S3-Touch-LCD-3.49 | ESP32-S3 | 172 x 640 (a bar) | `boards/lcd349/board.c` | `sdkconfig.defaults` | `partitions_slim.csv` |
+| `cores3` | M5Stack CoreS3 / CoreS3 SE | ESP32-S3 | 240 x 320 | `boards/cores3/board_cores3.c` | `boards/cores3/sdkconfig.defaults` | `partitions_slim.csv` |
+| `am18` | Waveshare ESP32-S3-Touch-AMOLED-1.8 | ESP32-S3 | 240 x 320, scaled | `boards/am18/board_amoled.c` | `boards/am18/sdkconfig.defaults` | `partitions_slim.csv` |
+| `am175` | Waveshare ESP32-S3-Touch-AMOLED-1.75C | ESP32-S3 | round 466 x 466 | `boards/am175/board_am175.c` | `boards/am175/sdkconfig.defaults` | `boards/am175/partitions.csv` |
+| `watcher` | Seeed SenseCAP Watcher | ESP32-S3 | round 412 x 412 | `boards/watcher/board_watcher.c` | `boards/watcher/sdkconfig.defaults` | `partitions_slim.csv` |
+| `tab5` | M5Stack Tab5 | ESP32-P4 | 240 x 320, scaled 3 times | `boards/tab5/board_tab5.c` | `boards/tab5/sdkconfig.defaults` | `boards/tab5/partitions.csv` |
+| `stopwatch` | M5Stack StopWatch | ESP32-S3 | round 466 x 466 (the frames of `am175`) | `boards/am175/board_am175.c` | `boards/stopwatch/sdkconfig.defaults` | `partitions_wide.csv` |
+| `f318` | Guition JC3636F318 | ESP32-S31 | round 360 x 360 (the round frame 412 x 412, scaled) | `boards/f318/board_f318.c` | `boards/f318/sdkconfig.defaults` | `partitions_wide.csv` |
 
 A kind can take the app files of another kind: `boards.json` `"app_kind"` and `BOARD_APP_KIND_NAME` in its
 `board_caps.h`. The M5Stack StopWatch has the panel of the AMOLED-1.75C, so it takes the apps of `am175`. Its
@@ -125,13 +125,13 @@ connectors of your board. Add the connectors to `docs/headers.md` too.
 `BOARD_ROUND_HI`). A file that tests a capability must include `board.h` (or a header that includes it) first. Else
 the name has no value, and the test is 0 on each board.
 
-### 2.4 The driver: main/board_<kind>.c
+### 2.4 The driver: boards/<kind>/board_<kind>.c
 
-Write the driver in `main/board_<kind>.c`. Put all of its code between `#if CONFIG_TFN_TARGET_<NAME>` and `#endif`:
-the build compiles all driver files, and each one has code only for its own kind. The name `main/board_<kind>.c` puts
+Write the driver in `boards/<kind>/board_<kind>.c` and add its name to `core.srcs` of `main/apps.json`. Put all of its code between `#if CONFIG_TFN_TARGET_<NAME>` and `#endif`:
+the build compiles all driver files, and each one has code only for its own kind. The name `board_<kind>.c` puts
 the file into the board layer, the only place where a test of a board name is correct.
 
-Start from the driver of a board that is like yours (`main/board_cores3.c` for an SPI panel with an AXP2101). The
+Start from the driver of a board that is like yours (`boards/cores3/board_cores3.c` for an SPI panel with an AXP2101). The
 driver gives the functions of `main/board.h` and `main/tfn/board.h`. The CoreS3 driver has these:
 
 | Function | What it does |
@@ -158,10 +158,10 @@ Rules for the driver:
   `main/pmic_axp2101.c` (an AXP2101).
 - Add the driver to `core.srcs` of `main/apps.json`.
 
-### 2.5 The defaults file: sdkconfig.defaults.<board>
+### 2.5 The defaults file: boards/<kind>/sdkconfig.defaults
 
-Make `sdkconfig.defaults.<board>` with the values that are not the values of `sdkconfig.defaults`. The CoreS3 file
-`sdkconfig.defaults.cores3se` has:
+Make `boards/<kind>/sdkconfig.defaults` with the values that are not the values of `sdkconfig.defaults`. The CoreS3 file
+`boards/cores3/sdkconfig.defaults` has:
 
 ```
 CONFIG_TFN_TARGET_CORES3SE=y
@@ -180,7 +180,7 @@ PSRAM mode of the chip.
 
 Use `partitions_slim.csv` when the board has 16 MB of flash: two app slots of 3.5 MB (`ota_0`, `ota_1`), `otadata`,
 and a FAT partition `storage` (mounted at `/data`) for the app packages. A board with more flash can have its own
-table with a bigger `storage` (`partitions_am175.csv`). Keep `nvs` at 0x9000 and `phy_init` at 0xf000, as in all the
+table with a bigger `storage` (`boards/am175/partitions.csv`). Keep `nvs` at 0x9000 and `phy_init` at 0xf000, as in all the
 tables. A table of your own is "other" for `main/layout.c`: the board keeps its layout, and no update changes it.
 
 ### 2.7 The build and the tools

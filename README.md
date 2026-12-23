@@ -30,7 +30,8 @@ build.
 
 ## The boards
 
-One source tree builds thinG OS for seven board kinds of the release. `boards/<kind>/board_caps.h` tells what each board has.
+One source tree builds thinG OS for seven board kinds of the release. `boards/<kind>/board_caps.h` tells what each board has. We develop and test on the watch (`am175`) and on the knob (`f318`); the other kinds come
+from TFN OS and build, but we do not have those boards.
 
 | Kind | Board | Chip | Screen |
 |---|---|---|---|
@@ -50,6 +51,8 @@ One source tree builds thinG OS for seven board kinds of the release. `boards/<k
 
 - **The system:** MENU, SETUP, FILES, STORE.
 - **The voice:** TALKIE (push to talk from board to board), from the store.
+- **Our own apps:** WIRELESS RADAR (the trackers, the Bluetooth devices and the Wi-Fi networks near you), in
+  [`apps_gos/`](https://github.com/RedLicorice/thinG-OS-apps). We also remade CLOCK and WEATHER for the round screens.
 - **The tools:** CLOCK (alarms, timers, a stopwatch), LEVEL, TOUCH LAB, I2C SCANNER, SERIAL MONITOR, MQTT, WEATHER,
   MIDI, GAMEPAD.
 - **Your accounts and services** (store apps; each user signs in with his own account on the board): GMAIL,
@@ -59,7 +62,23 @@ One source tree builds thinG OS for seven board kinds of the release. `boards/<k
 `main/apps.json` is the one list of the apps. Each app has its folder in `apps/<app>/`, with a `store.json` (the
 text of the store in English and Hebrew).
 
+## Get the code
+
+thinG OS is three repos: this one is the system, and it has the two others as submodules.
+
+```sh
+git clone --recurse-submodules https://github.com/RedLicorice/thinG-OS
+```
+
+| Repo | In this repo | |
+|---|---|---|
+| [thinG-OS](https://github.com/RedLicorice/thinG-OS) | | The system, the SDK, the simulator, the apps of TFN OS |
+| [thinG-OS-devices](https://github.com/RedLicorice/thinG-OS-devices) | `boards/` | One folder for each board: the driver, the capabilities, the build options |
+| [thinG-OS-apps](https://github.com/RedLicorice/thinG-OS-apps) | `apps_gos/` | The apps that we write |
+
 ## Flash it from the browser
+
+There is no release of thinG OS yet: build the firmware (next section).
 
 The web flasher in [`site/`](site/README.md) writes thinG OS to a board through the USB port, with Chrome or Edge on a
 computer (Web Serial). It finds the board kind, and it can do an INSTALL (it erases all the flash) or an UPDATE (the
@@ -68,16 +87,18 @@ board: `node site/test/flasher.test.js`.
 
 ## Build and flash with ESP-IDF
 
-You need [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/). Give the defaults files of the board kind:
+You need [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/). `python tfn.py build am175` (or `f318`, or another
+kind) does all of it; [docs/updates.md](docs/updates.md) tells how a board gets new builds over the Wi-Fi. By hand, give the defaults files of the board kind:
 
 | Kind | `-D SDKCONFIG_DEFAULTS=` |
 |---|---|
 | `lcd349` | `sdkconfig.defaults` |
-| `cores3` | `sdkconfig.defaults;sdkconfig.defaults.cores3se` |
-| `am18` | `sdkconfig.defaults;sdkconfig.defaults.amoled18` |
-| `am175` | `sdkconfig.defaults;sdkconfig.defaults.amoled175` |
-| `watcher` | `sdkconfig.defaults;sdkconfig.defaults.watcher` |
-| `tab5` | `sdkconfig.defaults;sdkconfig.defaults.tab5` (and `-D IDF_TARGET=esp32p4`) |
+| `cores3` | `sdkconfig.defaults;boards/cores3/sdkconfig.defaults` |
+| `am18` | `sdkconfig.defaults;boards/am18/sdkconfig.defaults` |
+| `am175` | `sdkconfig.defaults;boards/am175/sdkconfig.defaults` |
+| `watcher` | `sdkconfig.defaults;boards/watcher/sdkconfig.defaults` |
+| `tab5` | `sdkconfig.defaults;boards/tab5/sdkconfig.defaults` (and `-D IDF_TARGET=esp32p4`) |
+| `f318` | `sdkconfig.defaults;boards/f318/sdkconfig.defaults` (and `--preview -D IDF_TARGET=esp32s31`) |
 
 ```sh
 idf.py -B build_dev/lcd349 -D SDKCONFIG="$PWD/build_dev/lcd349/sdkconfig" -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
@@ -133,8 +154,9 @@ Change the code and run the same command again: the app opens again on the board
 | Folder | What is in it |
 |---|---|
 | `main/` | The OS: the main loop, graphics, sound, input, WiFi, the web pages of the board, the app runtime, the system apps, and `apps.json`. `main/tfn/` has the public API headers. |
-| `boards/<kind>/` | The capabilities of each board kind (`board_caps.h`) and its own wiring. |
-| `apps/<app>/` | One folder for each app. |
+| `boards/<kind>/` | One folder for each board kind (a submodule): its driver, its capabilities (`board_caps.h`), its wiring and its build options. |
+| `apps/<app>/` | One folder for each app that comes from TFN OS. |
+| `apps_gos/<app>/` | One folder for each app of thinG OS (a submodule). |
 | `libs/<module>/` | The code that more than one app uses (the MIDI player, the 2-board link, the MP3 effects and more). |
 | `components/` | The ESP-IDF components of the project (the ELF loader of the apps, WireGuard). |
 | `sdk/` | The SDK of the app files: the docs, the template, the examples and `mk_app.py`. |

@@ -17,7 +17,9 @@ third_party/<name>/  the code of other projects, each with its licence file (NOT
 main/tfn/          the public API: the headers that an app includes ("tfn/gfx.h")
 main/              the core of the OS: the main loop, the system apps, the services, the runtime of the app packages
 main/board*.c      the board layer: one driver for each board kind, and the shared board code
-boards/<kind>/     the capabilities of each board kind (board_caps.h)
+apps_gos/<app>/    the apps of thinG OS (a git submodule: the repo thinG-OS-apps)
+boards/<kind>/     each board kind: its driver, its capabilities (board_caps.h), its build options (a git submodule: the
+                   repo thinG-OS-devices)
 components/        the vendored ESP-IDF components (elf_loader, esp_wireguard)
 ```
 
@@ -39,16 +41,16 @@ The board layer has one driver file for each kind (it compiles only for its own 
 
 | File | What it does |
 | --- | --- |
-| `main/board.c` | The driver of the Waveshare ESP32-S3-Touch-LCD-3.49 (kind `lcd349`) |
-| `main/board_cores3.c` | The driver of the M5Stack CoreS3 and CoreS3 SE (kind `cores3`) |
-| `main/board_amoled.c` | The driver of the Waveshare ESP32-S3-Touch-AMOLED-1.8 (kind `am18`) |
-| `main/board_am175.c` | The driver of the Waveshare ESP32-S3-Touch-AMOLED-1.75C (kind `am175`) and of the M5Stack StopWatch (kind `stopwatch`: the same panel; `BOARD_KIND_STOPWATCH`) |
-| `main/board_f318.c` | The driver of the Guition JC3636F318 (kind `f318`), a desk knob on the ESP32-S31: the PPA scales and turns the frames |
+| `boards/lcd349/board.c` | The driver of the Waveshare ESP32-S3-Touch-LCD-3.49 (kind `lcd349`) |
+| `boards/cores3/board_cores3.c` | The driver of the M5Stack CoreS3 and CoreS3 SE (kind `cores3`) |
+| `boards/am18/board_amoled.c` | The driver of the Waveshare ESP32-S3-Touch-AMOLED-1.8 (kind `am18`) |
+| `boards/am175/board_am175.c` | The driver of the Waveshare ESP32-S3-Touch-AMOLED-1.75C (kind `am175`) and of the M5Stack StopWatch (kind `stopwatch`: the same panel; `BOARD_KIND_STOPWATCH`) |
+| `boards/f318/board_f318.c` | The driver of the Guition JC3636F318 (kind `f318`), a desk knob on the ESP32-S31: the PPA scales and turns the frames |
 | `main/haptic.c` | The vibration (tfn/haptic.h): the patterns and the settings; a board with a motor gives `board_haptic()` |
 | `main/led_ring.c` | The ring of lights around a desk knob: the settings and the task; `led_ring_core.h` has the pictures; a board with a ring gives `board_led_ring()` |
 | `main/bat_rail.h` | The battery of a board that measures its supply and not its cell (the JC3636F318): the source, and the charge as an estimate on USB |
-| `main/board_watcher.c` | The driver of the Seeed SenseCAP Watcher (kind `watcher`) |
-| `main/board_tab5.c` | The driver of the M5Stack Tab5, ESP32-P4 (kind `tab5`) |
+| `boards/watcher/board_watcher.c` | The driver of the Seeed SenseCAP Watcher (kind `watcher`) |
+| `boards/tab5/board_tab5.c` | The driver of the M5Stack Tab5, ESP32-P4 (kind `tab5`) |
 | `main/board_common.c` | The weak default functions for the parts that a board does not have |
 | `main/board_sd.c`, `main/board_sd.h` | The shared SD card code: the lock, the state, the mount and the check |
 | `main/board_i2c.h` | Small helpers for the I2C registers of the chips |
@@ -177,7 +179,7 @@ off, the loop runs the background work of the app (`app_t.background`) and waits
 ### 2.2 The display flush
 
 The `lcd` task of each driver takes a frame from a queue of one item. It copies the rows of the frame (in the
-orientation of the app) into DMA buffers in internal RAM, and sends them to the panel. On the 3.49, `main/board.c`
+orientation of the app) into DMA buffers in internal RAM, and sends them to the panel. On the 3.49, `boards/lcd349/board.c`
 sends parts of 32 rows (`CHUNK_ROWS`). A round panel and the Tab5 also scale or turn the frame in the driver. The
 flush and the app share the PSRAM bus, so a big panel can limit the frame rate.
 
@@ -327,7 +329,7 @@ Only one update can run at a time: a second sender gets HTTP 409. The image has 
 reach the web server of the board can send a firmware. Use the web password ([security.md](security.md)).
 
 The flash layout: `partitions_slim.csv` (two app slots of 3.5 MB and a big `/data`) for most kinds,
-`partitions_am175.csv` for the AMOLED-1.75C (32 MB of flash) and `partitions_tab5.csv` for the Tab5 (a boot menu
+`boards/am175/partitions.csv` for the AMOLED-1.75C (32 MB of flash) and `boards/tab5/partitions.csv` for the Tab5 (a boot menu
 in the factory slot). `main/layout.c` can change an older layout of a board to the slim layout over the air.
 
 ## 7. The tests of the architecture

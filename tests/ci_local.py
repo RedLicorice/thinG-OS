@@ -55,9 +55,9 @@ CF_VERSION = "22.1.8"
 GITLEAKS_VERSION = "8.28.0"
 CF_REL = Path("tests/host/cf22/clang_format/data/bin") / ("clang-format.exe" if WINDOWS else "clang-format")
 SDK_KINDS = ["lcd349", "cores3", "am18", "am175", "watcher", "tab5"]
-SDK_EXTRA = {"lcd349": "", "cores3": "sdkconfig.defaults.cores3se", "am18": "sdkconfig.defaults.amoled18",
-             "am175": "sdkconfig.defaults.amoled175", "watcher": "sdkconfig.defaults.watcher",
-             "tab5": "sdkconfig.defaults.tab5"}
+SDK_EXTRA = {"lcd349": "", "cores3": "boards/cores3/sdkconfig.defaults", "am18": "boards/am18/sdkconfig.defaults",
+             "am175": "boards/am175/sdkconfig.defaults", "watcher": "boards/watcher/sdkconfig.defaults",
+             "tab5": "boards/tab5/sdkconfig.defaults"}
 SIM_FRAMES = ["lcd349", "cores3", "watcher", "am175", "tab5"]
 FUZZ_FRAMES = ["349", "s3", "wt"]
 FUZZ_ARGS = ["3000", "1"]
@@ -426,7 +426,7 @@ def tracked_tree(ctx, dest):
     files that git ignores and the untracked files stay out (for example the TEST keys of a developer in an ignored
     work folder: a checkout of CI does not have them). A tracked file that is not in the working tree gets its content
     of the index. Returns the count of the files."""
-    r = subprocess.run(["git", "ls-files", "-z"], cwd=str(ctx.root), capture_output=True)
+    r = subprocess.run(["git", "ls-files", "-z", "--recurse-submodules"], cwd=str(ctx.root), capture_output=True)
     if r.returncode:
         raise Result("FAIL", "git ls-files failed", r.stderr.decode("utf-8", "replace").splitlines()[-TAIL:])
     n = 0

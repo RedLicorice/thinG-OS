@@ -219,7 +219,7 @@ menu "thinG OS"
             escape of a hung firmware). A hold of BOOT (GPIO0) shows POWER OFF with a countdown; a release after 2
             s powers off (not at once: a held GPIO0 would wake the deep sleep of a board on USB power), a release before
             that cancels it. Not while an app that owns the BOOT key is open
-            (app_t.key). main/main_keys.c, main/board_am175.c, main/pmic_axp2101.c.
+            (app_t.key). main/main_keys.c, boards/am175/board_am175.c, main/pmic_axp2101.c.
 
     config TFN_SCREEN_KEY_DEFAULT
         bool "SETUP > SCREEN KEY is ON on a board that has no choice saved"

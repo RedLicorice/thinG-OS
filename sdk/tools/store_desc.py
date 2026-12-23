@@ -18,9 +18,9 @@ import store_conf  # noqa: E402
 
 
 def collect():
-    # {id: (en, he, the path of its store.json)} of apps/*/store.json and sdk/examples/*/store.json
+    # {id: (en, he, the path of its store.json)} of apps/*/store.json, apps_gos/*/store.json and sdk/examples/*/store.json
     out = {}
-    for top in (os.path.join(ROOT, 'apps'), os.path.join(ROOT, 'sdk', 'examples')):
+    for top in (os.path.join(ROOT, 'apps'), os.path.join(ROOT, 'apps_gos'), os.path.join(ROOT, 'sdk', 'examples')):
         if not os.path.isdir(top):
             continue
         for d in sorted(os.listdir(top)):

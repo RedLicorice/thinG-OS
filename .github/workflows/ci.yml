@@ -1,6 +1,5 @@
 # The checks of each push and each pull request (CONTRIBUTING.md tells how to run them on your computer).
-# The repo is private: the free plan has 2 000 runner minutes in a month. Each job is short, and a new push of the
-# same branch stops the run that is not complete.
+# Each job is short, and a new push of the same branch stops the run that is not complete.
 name: CI
 on:
   push:
@@ -19,6 +18,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: main/apps.json is correct
         run: python3 main/apps_gen.py --check
       - name: main/apps_all.inc is current
@@ -74,6 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0
       - name: Get gitleaks (a fixed version and its checksum)
         run: |
@@ -114,6 +116,8 @@ jobs:
       CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Get ccache
         run: sudo apt-get install -y --no-install-recommends ccache || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache)
       - uses: actions/cache@v6

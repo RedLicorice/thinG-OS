@@ -18,7 +18,7 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 PINNED = '22.1.8'
-DIRS = ['main', 'boards', 'libs', 'apps']
+DIRS = ['main', 'boards', 'libs', 'apps', 'apps_gos']
 EXT = ('.c', '.h', '.inc', '.cc', '.cpp')
 
 
@@ -34,7 +34,7 @@ def find_clang_format():
 
 
 def source_files(paths):
-    r = subprocess.run(['git', 'ls-files', '-z', '--'] + (paths or DIRS), cwd=ROOT, capture_output=True, check=True)
+    r = subprocess.run(['git', 'ls-files', '--recurse-submodules', '-z', '--'] + (paths or DIRS), cwd=ROOT, capture_output=True, check=True)
     return [f for f in r.stdout.decode('utf-8').split('\0') if f.endswith(EXT)]
 
 

@@ -1,8 +1,10 @@
-# How to contribute to TFN OS
+# How to contribute to thinG OS
 
-> This file comes from TFN OS and describes that project, not its fork thinG OS (README.md).
+> This guide comes from TFN OS, and its rules hold for thinG OS too. A change that is good for every TFN OS board
+> is best sent to [TFN OS](https://github.com/TFNOS/tfn-os) itself. The board drivers and our own apps are git
+> submodules (`boards/`, `apps_gos/`): a change there is a pull request in that repo.
 
-Thank you for your help. This file tells you how to give a change to TFN OS: the branch and pull request (PR) rules,
+Thank you for your help. This file tells you how to give a change to thinG OS: the branch and pull request (PR) rules,
 the checks to run, the code standard, and the rules of the app ABI, the public API and the boards.
 
 Each person in the project obeys the [code of conduct](CODE_OF_CONDUCT.md). To report a security fault, do not open

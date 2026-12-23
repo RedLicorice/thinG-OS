@@ -34,7 +34,7 @@ def code_only(t):
 
 
 def counts():
-    out = subprocess.run(['git', 'ls-files', '-z', '--', 'main', 'libs', 'apps'], cwd=ROOT, capture_output=True,
+    out = subprocess.run(['git', 'ls-files', '--recurse-submodules', '-z', '--', 'main', 'libs', 'apps', 'apps_gos'], cwd=ROOT, capture_output=True,
                          check=True).stdout.decode('utf-8').split('\0')
     res = {}
     for rel in out:

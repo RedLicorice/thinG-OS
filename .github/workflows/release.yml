@@ -62,6 +62,8 @@ jobs:
       ota_mode: ${{ steps.key.outputs.ota_mode }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Only the public tree makes a release
         run: |
           # (the public tree of export/export_public.py has the OTA signature tool in sdk/tools/)
@@ -162,6 +164,8 @@ jobs:
       OTA_MODE: ${{ needs.keys.outputs.ota_mode }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Get the TEST keys (dry run)
         if: env.DRY == '1'
         uses: actions/download-artifact@v7
@@ -253,6 +257,8 @@ jobs:
       SDK_KINDS: lcd349,cores3,am18,am175,watcher,tab5
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Get the TEST keys (dry run)
         if: env.DRY == '1'
         uses: actions/download-artifact@v7
@@ -293,7 +299,7 @@ jobs:
       - name: Build the apps of the store with the SDK package
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
-          for j in apps/*/app.json; do
+          for j in apps/*/app.json apps_gos/*/app.json; do
             d=$(dirname "$j")
             kinds=$(python3 -c "import json, sys; a = json.load(open(sys.argv[1])); want = sys.argv[2].split(','); print(','.join(k for k in want if k in a.get('kinds', want)))" "$j" "$APP_KINDS")
             [ -n "$kinds" ] || { echo "$d: no kind of the release"; continue; }
@@ -341,6 +347,8 @@ jobs:
       VERSION: ${{ needs.keys.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: actions/download-artifact@v7
         with:
           pattern: fw-*

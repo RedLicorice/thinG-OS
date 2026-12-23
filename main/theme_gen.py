@@ -1,11 +1,11 @@
 """THEME GEN: the palette of the theme AMOLED NERO (main/theme.c) from the colour tokens of Minerva.
 
-The tokens are third_party/minerva_theme/palette.json, a copy (byte for byte) of tools/theme/palette.json of the
-Minerva project: the one source of the colours. This tool makes the C table of the palette from it at build time
+The tokens are third_party/minerva_theme/palette.json, the look "amoled" of tools/theme/palette.json of the Minerva
+project: the one source of the colours. This tool makes the C table of the palette from it at build time
 (main/CMakeLists.txt and simulator/build.py run it); nobody copies a colour by hand.
 
   python main/theme_gen.py --out <file>          write the palette table (theme_pal.inc) from the copy
-  python main/theme_gen.py --sync <Minerva dir>  copy tools/theme/palette.json of a Minerva checkout into the copy,
+  python main/theme_gen.py --sync <Minerva dir>  copy the look from a Minerva checkout into the copy,
                                                  and write its commit into third_party/minerva_theme/README.md
 
 The roles of the table are the names THEME_R_* of tfn/theme.h. A role is a token of the look "amoled" (its "glass",
@@ -19,7 +19,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -29,6 +28,7 @@ COPY = os.path.join(ROOT, 'third_party', 'minerva_theme', 'palette.json')
 HEADER = os.path.join(HERE, 'tfn', 'theme.h')
 README = os.path.join(ROOT, 'third_party', 'minerva_theme', 'README.md')
 LOOK = 'amoled'
+BLOCKS = ('title', 'extras', 'roles', 'glass')  # the parts of the look that the copy has
 DIM_K = 0.42  # the light of the always-on variant (an AMOLED pixel at 42 %: less light, less wear)
 
 # (the role, the token, the alpha over the base or None, the base token). A token is "block.name" of the look.
@@ -146,7 +146,11 @@ def inc_text(path):
 
 def sync(minerva):
     src = os.path.join(minerva, 'tools', 'theme', 'palette.json')
-    shutil.copyfile(src, COPY)
+    with open(src, encoding='utf-8') as f:
+        look = json.load(f)['looks'][LOOK]
+    with open(COPY, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump({'looks': {LOOK: {k: look[k] for k in BLOCKS}}}, f, indent=1, ensure_ascii=False)
+        f.write('\n')
     rev = subprocess.run(['git', '-C', minerva, 'log', '-1', '--format=%H', '--', 'tools/theme/palette.json'],
                          capture_output=True, text=True).stdout.strip() or 'unknown'
     with open(README, encoding='utf-8') as f:

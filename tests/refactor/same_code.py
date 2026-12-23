@@ -61,7 +61,7 @@ import tokenize
 
 ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
                       cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip()
-SRC_DIRS = ['main', 'boards', 'libs', 'third_party', 'apps', 'components']
+SRC_DIRS = ['main', 'boards', 'libs', 'third_party', 'apps', 'apps_gos', 'components']
 C_EXT = ('.c', '.h', '.inc', '.cc', '.cpp', '.hpp')
 UNIT_EXT = ('.c', '.cc', '.cpp')
 TEXT_EXT = ('.py', '.cmake', '.projbuild', '.sh')

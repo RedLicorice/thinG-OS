@@ -1,11 +1,11 @@
-// The unit test of the labels of ORB RADAR (apps/orbradar/orb_ble.c): the name and the type guess of real advertising
+// The unit test of the labels of ORB RADAR (apps_gos/orbradar/orb_ble.c): the name and the type guess of real advertising
 // layouts (Apple Continuity, Microsoft CDP and Swift Pair, Fast Pair, Eddystone, the appearance, the service UUIDs,
 // the company ids), the rank of the signs, the labels, the address texts, the WiFi types, and broken packets (no read
 // past the end).
 // Build and run: python tests/unit/run.py
 #include <stdio.h>
 #include <string.h>
-#include "../../apps/orbradar/orb_ble.h"
+#include "../../apps_gos/orbradar/orb_ble.h"
 
 static int s_fail;
 #define CHECK(c)                                                                                                       \
