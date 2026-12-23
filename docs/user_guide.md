@@ -93,7 +93,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | NOTIFICATIONS | the page of the notices (section 4) |
 | POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
-| SENSORS | DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |
+| SENSORS | KNOB SPEED, DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |
 | SYSTEM | APP LANGUAGE, DEVELOPER MODE, STORE SOURCE, TRUSTED PUBLISHERS, TEMPERATURE, FREE MEMORY, ABOUT |
 
 | Row | What it does |
@@ -103,6 +103,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | UI SOUNDS | The ticks and clicks of the menus |
 | SOUND OUT, SOUND TO USB | Where the sound goes: the speaker, a computer by USB ("G-OS SOUND"), or USB-C headphones (on the boards with a USB host) |
 | AUTO ROTATE | The picture turns with the board |
+| KNOB SPEED | The clicks of the knob for one step of the menus, the lists and the volume: 3 CLICKS, 2 CLICKS, 1 CLICK (the default), or X2 and X3 steps for each click (only the JC3636F318) |
 | RING LIGHT | The light of the ring around the base: OFF, LIGHT, NORMAL or STRONG (only the JC3636F318) |
 | RING GLOW | The weak light of the ring while the screen is on |
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |

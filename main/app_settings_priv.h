@@ -20,6 +20,7 @@
 #include "gfx.h"
 #include "imu.h"
 #include "kbd.h"
+#include "knob_core.h"
 #include "friends.h"
 #include "friends_page.h"
 #include "calib_page.h"
@@ -250,6 +251,9 @@ enum {
     R_RING,  // RING LIGHT: OFF / LIGHT / NORMAL / STRONG (led_ring.h)
     R_GLOW,  // RING GLOW: the weak light while the screen is on
 #endif
+#if BOARD_WHEEL_RATE
+    R_KNOB,  // KNOB SPEED: the clicks of the knob for a step (knob_core.h)
+#endif
     R_LANG,
 #if CONFIG_TFN_THEMES
     R_THEME,  // THEME: CLASSIC / AMOLED NERO (theme.h)
@@ -369,6 +373,9 @@ enum {
 #if BOARD_LED_RING
     CTRL_RING,
     CTRL_GLOW,
+#endif
+#if BOARD_WHEEL_RATE
+    CTRL_KNOB,
 #endif
 #if CONFIG_TFN_FREE_ROTATE
     CTRL_FROT,

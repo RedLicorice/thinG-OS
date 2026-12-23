@@ -163,6 +163,9 @@ void input_cut(void);
 // The app clock (main.c: the time that the app was frozen under the panel): input_ends() gives its times less this.
 void input_time_shift(int64_t ms);
 
-void input_wheel_add(int steps);       // (main.c: the arrow keys of a keyboard as wheel steps)
-void input_wheel_press_add(void);      // (main.c)
+void input_wheel_add(int steps);   // (main.c: the arrow keys of a keyboard as wheel steps)
+void input_wheel_press_add(void);  // (main.c)
+// BOARD_WHEEL_RATE: the index in KNOB_RATE_NAMES (knob_core.h), in the store as "knob_rt"
+int input_wheel_rate(void);
+void input_wheel_set_rate(int rate);
 void input_wheel_set_down(bool down);  // (main.c)

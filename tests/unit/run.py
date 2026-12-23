@@ -102,6 +102,8 @@ TESTS = [
     # the ring of lights of a desk knob (main/led_ring_core.h), the battery of a board that sees its supply (main/bat_rail.h)
     ('test_led_ring.c', [], []),
     ('test_bat_rail.c', [], []),
+    # the knob with a lever switch (main/knob_core.h): a recording of its contacts, and the speeds
+    ('test_knob.c', [], []),
     # the updater (main/updater_core.h): the list file, the order of the versions, the addresses, the night
     ('test_updater.c', ['main/tz.c'], []),
     ('test_orb_trk.c', ['apps/orbradar/orb_trk.c'], []),

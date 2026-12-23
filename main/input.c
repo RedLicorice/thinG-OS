@@ -33,6 +33,7 @@
 #include "esp_log.h"
 #include "board.h"
 #include "input.h"
+#include "knob_core.h"
 #include "settings.h"
 #ifdef ESP_PLATFORM
 #include "esp_attr.h"  // (EXT_RAM_BSS_ATTR: the lists of the pull guard in PSRAM: the internal RAM is short)
@@ -872,6 +873,25 @@ static volatile bool s_wheel_down;
 #if BOARD_WHEEL
 static int s_wheel_last;
 #endif
+#if BOARD_WHEEL_RATE
+static int s_wheel_rate = -1;  // (-1: not read yet)
+static int s_wheel_rest;       // the clicks that are not a full step yet
+
+int input_wheel_rate(void)
+{
+    if (s_wheel_rate < 0) {
+        const uint32_t v = store_get("knob_rt", KNOB_RATE_DEF);
+        s_wheel_rate = v < KNOB_RATES ? (int)v : KNOB_RATE_DEF;
+    }
+    return s_wheel_rate;
+}
+void input_wheel_set_rate(int rate)
+{
+    s_wheel_rate = rate;
+    s_wheel_rest = 0;
+    store_set("knob_rt", (uint32_t)rate);
+}
+#endif
 
 bool input_has_wheel(void)
 {
@@ -890,6 +910,9 @@ int input_wheel(void)
 #if BOARD_WHEEL
     int p = board_wheel_pos(), d = p - s_wheel_last;
     s_wheel_last = p;
+#if BOARD_WHEEL_RATE
+    d = knob_rate(input_wheel_rate(), d, &s_wheel_rest);
+#endif
     return d + k;
 #else
     return k;

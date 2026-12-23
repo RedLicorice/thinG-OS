@@ -141,6 +141,10 @@ static int ctrl_right(int r)
     case R_GLOW:
         return CTRL_GLOW;
 #endif
+#if BOARD_WHEEL_RATE
+    case R_KNOB:
+        return CTRL_KNOB;
+#endif
 #ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         return CTRL_LANG;
@@ -534,7 +538,7 @@ static bool do_ctrl_ios(int c)
 #define do_ctrl_ios(c) false
 #endif
 
-// the < and > of the sleep and power choices, the ring of lights (true: c was one of them)
+// the < and > of the sleep and power choices, the ring of lights and the knob (true: c was one of them)
 static bool do_ctrl_power(int c)
 {
 #if BOARD_LED_RING
@@ -546,6 +550,13 @@ static bool do_ctrl_power(int c)
     }
     if (c == CTRL_GLOW) {
         led_ring_set_glow(!led_ring_glow());
+        sfx_ui(SFX_CLICK);
+        return true;
+    }
+#endif
+#if BOARD_WHEEL_RATE
+    if (c == CTRL_KNOB) {  // KNOB SPEED: the next one
+        input_wheel_set_rate((input_wheel_rate() + 1) % KNOB_RATES);
         sfx_ui(SFX_CLICK);
         return true;
     }

@@ -1038,7 +1038,7 @@ static void row_turn(int y, int cy)
     gfx_text(TEXT_X, cy + 22, "BY 90 DEGREES", 1, set_c_dim);
     button(RIGHT_X, cy, RIGHT_W, CTL_H, D[q], 1, set_active == CTRL_ROTATE, q != 0);
 }
-// the rows of "default" in draw_row(): ORIENTATION, the ring of lights and ABOUT
+// the rows of "default" in draw_row(): ORIENTATION, the ring of lights, KNOB SPEED and ABOUT
 static void row_default(int r, int y, int cy, char *buf, size_t bsz)
 {
     if (r == R_TURN) {
@@ -1048,6 +1048,16 @@ static void row_default(int r, int y, int cy, char *buf, size_t bsz)
 #if BOARD_LED_RING
     if (r == R_RING || r == R_GLOW) {
         row_ring(r, y, cy);
+        return;
+    }
+#endif
+#if BOARD_WHEEL_RATE
+    if (r == R_KNOB) {
+        const int v = input_wheel_rate();
+        gfx_text(TEXT_X, y + 6, "KNOB SPEED", 2, set_c_text);
+        gfx_text(TEXT_X, cy + 10, v > KNOB_RATE_DEF ? "STEPS FOR" : "FOR ONE STEP", 1, set_c_dim);
+        gfx_text(TEXT_X, cy + 22, v > KNOB_RATE_DEF ? "EACH CLICK" : "OF THE MENUS", 1, set_c_dim);
+        button(RIGHT_X, cy, RIGHT_W, CTL_H, KNOB_RATE_NAMES[v], 1, set_active == CTRL_KNOB, v != KNOB_RATE_DEF);
         return;
     }
 #endif

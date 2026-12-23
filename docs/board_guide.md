@@ -68,6 +68,7 @@ The header has 3 sections. The tables give each name, the value of the CoreS3, a
 | `BOARD_FIXED_ORIENT` | 0 | No motion sensor for the screen turn: each frame is upright |
 | `BOARD_TOUCH_LOGICAL` | 0 | `board_touch_points()` gives logical points of the current frame |
 | `BOARD_WHEEL` | 0 | A rotary wheel with a button |
+| `BOARD_WHEEL_RATE` | 0 | SETUP has the row KNOB SPEED (`main/knob_core.h`) |
 | `BOARD_LED_RING` | 0 | The number of LEDs in a ring of lights around the base; the driver gives `board_led_ring()` (`main/led_ring.c`) |
 | `BOARD_UI_TABLET` | 0 | The tablet UI: the menu of icons, the home bar, the big layouts |
 | `BOARD_UI_GRID` | 0 | The grid UI of a small portrait panel: the menu as a grid of big icons, the soft panel |

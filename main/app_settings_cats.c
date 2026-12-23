@@ -63,6 +63,9 @@ static const uint8_t ORDER[] = {
         R_MOVE,
         R_SKEY,
         CAT_MARK + SC_SENSORS,
+#if BOARD_WHEEL_RATE
+        R_KNOB,
+#endif
 #if CONFIG_TFN_DIAL
         R_DIAL,
 #endif
@@ -238,6 +241,10 @@ static const char *row_word(int r)
     case R_RING:
     case R_GLOW:
         return "RING LIGHT";
+#endif
+#if BOARD_WHEEL_RATE
+    case R_KNOB:
+        return "KNOB SPEED";
 #endif
 #if CONFIG_TFN_IOS_LINK
     case R_IOS:
