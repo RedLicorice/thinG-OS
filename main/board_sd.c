@@ -10,7 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "sd_dma.h"
-#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
+#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4 || CONFIG_IDF_TARGET_ESP32S31
 #include "soc/sdmmc_struct.h"  // (the data read timeout of the SDMMC host: board_sd_data_timeout)
 #endif
 
@@ -42,7 +42,7 @@ __attribute__((weak)) void board_sd_card_released(void)
 #define SD_DATA_TIMEOUT_MS 500
 void board_sd_data_timeout(const sdmmc_card_t *card)
 {
-#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
+#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4 || CONFIG_IDF_TARGET_ESP32S31
     if (!card || card->real_freq_khz <= 0) {
         return;
     }
@@ -61,15 +61,22 @@ void board_sd_data_timeout(const sdmmc_card_t *card)
 #endif
 }
 
-esp_err_t board_sd_mount_sdmmc_1bit(int clk, int cmd, int d0, const esp_vfs_fat_mount_config_t *mc, sdmmc_card_t **card)
+// d: the data pins (width of them)
+static esp_err_t mount_sdmmc(int clk, int cmd, const int *d, int width, const esp_vfs_fat_mount_config_t *mc,
+                             sdmmc_card_t **card)
 {
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     host.max_freq_khz = SDMMC_FREQ_DEFAULT;  // 20 MHz
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
-    slot.width = 1;
+    slot.width = width;
     slot.clk = clk;
     slot.cmd = cmd;
-    slot.d0 = d0;
+    slot.d0 = d[0];
+    if (width == 4) {
+        slot.d1 = d[1];
+        slot.d2 = d[2];
+        slot.d3 = d[3];
+    }
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
     sd_dma_set(&host);
     esp_err_t err = esp_vfs_fat_sdmmc_mount(BOARD_SD_ROOT, &host, &slot, mc, card);
@@ -78,6 +85,17 @@ esp_err_t board_sd_mount_sdmmc_1bit(int clk, int cmd, int d0, const esp_vfs_fat_
         board_sd_data_timeout(*card);  // (after the mount: the clock of the driver does not change after it)
     }
     return err;
+}
+
+esp_err_t board_sd_mount_sdmmc_1bit(int clk, int cmd, int d0, const esp_vfs_fat_mount_config_t *mc, sdmmc_card_t **card)
+{
+    return mount_sdmmc(clk, cmd, &d0, 1, mc, card);
+}
+
+esp_err_t board_sd_mount_sdmmc_4bit(int clk, int cmd, const int d[4], const esp_vfs_fat_mount_config_t *mc,
+                                    sdmmc_card_t **card)
+{
+    return mount_sdmmc(clk, cmd, d, 4, mc, card);
 }
 
 // fmt: a card that does not mount gets a new file system (board_sd_format)

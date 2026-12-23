@@ -26,9 +26,12 @@ void board_sd_card_released(void);
 // AMOLED-1.8).
 esp_err_t board_sd_mount_sdmmc_1bit(int clk, int cmd, int d0, const esp_vfs_fat_mount_config_t *mc,
                                     sdmmc_card_t **card);
+// The same with the 4 data lines (the JC3636F318).
+esp_err_t board_sd_mount_sdmmc_4bit(int clk, int cmd, const int d[4], const esp_vfs_fat_mount_config_t *mc,
+                                    sdmmc_card_t **card);
 
 // After a mount on the SDMMC host: the data read timeout of the host becomes 500 ms (the driver sets 100 ms; a busy
-// card after many writes can need more for one read). Only the ESP32-S3 and the ESP32-P4: on other chips no change.
+// card after many writes can need more for one read). Only the ESP32-S3, the ESP32-P4 and the ESP32-S31: on other chips no change.
 void board_sd_data_timeout(const sdmmc_card_t *card);
 
 // Before a restart: the card goes idle (an unmount ends its last command). It waits 300 ms for the lock at most.
