@@ -56,6 +56,7 @@ void ble_core_app_changed(void)
 #include "app.h"  // (app_task_call: ble_later_t)
 #include "ble_adv.h"
 #include "app_gatt.h"
+#include "ble_shutter.h"
 #include "ble_net.h"
 
 static const char *TAG = "ble";
@@ -67,7 +68,7 @@ static const char *TAG = "ble";
                                // the second start. 4 starts with a block of 17408 bytes worked on a 3.49
                                // board, with no failed memory request in the log (main.c alloc_failed))
 #define BLE_SYNC_WAIT_MS 2500  // more than the 2 s that NimBLE waits for an answer of the controller
-#define N_USERS          4
+#define N_USERS          5
 
 static const ble_user_ops_t *s_ops[N_USERS];
 static volatile int s_users;  // the users now
@@ -102,6 +103,7 @@ static void on_sync(void)
     ble_adv_host_sync();  // (the advertising of the parts that the users set)
 #endif
     app_gatt_host_ready();  // (the bonded centrals learn that the last services of the apps went)
+    ble_shutter_host_ready();
     ble_net_sync();
 }
 

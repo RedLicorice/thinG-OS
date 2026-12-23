@@ -353,6 +353,9 @@ each app and with the screen off:
   from the board; a call and a notice with actions get their buttons (ANSWER / DECLINE);
 - the app IPHONE shows the music that plays on the iPhone, with big keys: previous, play / pause, next, volume - and +;
 - the time of the iPhone sets the clock of the board when the board has no time from the network.
+- **CAMERA REMOTE** is the shutter button of the iPhone: open the Camera app on the iPhone, then tap the big button on
+  the board or press BOOT. TIMER waits 3 or 10 s first. In VIDEO the same press starts and stops the video. The board
+  sends the volume-up key, so with the Camera app closed a press makes the iPhone louder. The board shows no picture.
 
 While GAMEPAD, BT KEYS or a MIDI app has Bluetooth, the iPhone waits (the board is no keyboard for the iPhone). SETUP >
 IPHONE turns the link off (the Bluetooth radio then stops); FORGET IPHONE removes the pairing.

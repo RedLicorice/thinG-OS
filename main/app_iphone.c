@@ -1,7 +1,7 @@
 // IPHONE: the screen of the iPhone link (ios_link.h). The state of the link (off, waiting for the iPhone, connected
 // to <name>), the one line of the pairing, and the music of the phone (AMS) with big keys: previous, play / pause,
 // next, volume - and +. The notices of the phone go to the notices of the board under the name IPHONE.
-// The layout is for the round panel of 466 x 466 (APP_ROUND_HI); on another frame it scales into the middle square.
+// The layout is the 466 frame (frame466.h).
 // The colours are the roles of the theme (CLASSIC and AMOLED NERO, tfn/theme.h).
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +12,7 @@
 #include "kfont.h"
 #include "uikit.h"
 #include "tfn/theme.h"
+#include "frame466.h"
 #include "ios_link.h"
 #include "../libs/tficon/tficon.h"
 
@@ -27,32 +28,9 @@ enum {
 };
 static const int KEY_CMD[K_N] = {AMS_CMD_PREV, AMS_CMD_TOGGLE, AMS_CMD_NEXT, AMS_CMD_VOL_DOWN, AMS_CMD_VOL_UP};
 
-static float s_k;            // the scale: the frame of 466 px into the frame of this panel
-static int s_x0, s_y0;       // the top left of the 466 square
 static int s_down = K_NONE;  // the key under the finger
 static int64_t s_flash_until;
 static int s_flash = K_NONE;  // the key that was pressed (a short flash)
-
-static int px(float v)
-{
-    return (int)lroundf(v * s_k);
-}
-static int X(float v)
-{
-    return s_x0 + px(v);
-}
-static int Y(float v)
-{
-    return s_y0 + px(v);
-}
-
-static void layout(void)
-{
-    const int side = gfx_w < gfx_h ? gfx_w : gfx_h;
-    s_k = side / 466.0f;
-    s_x0 = (gfx_w - side) / 2;
-    s_y0 = (gfx_h - side) / 2;
-}
 
 // the box of a key in the 466 frame: the transport keys are discs, the volume keys pills
 static void key_box(int k, float *cx, float *cy, float *w, float *h)
@@ -77,20 +55,6 @@ static int key_at(int x, int y)
         }
     }
     return K_NONE;
-}
-
-// a box in the look of the theme: glass on black, or the classic card
-static void box(int x, int y, int w, int h, int r, int kind)
-{
-    if (theme_glass()) {
-        theme_glass_box(x, y, w, h, r, kind);
-        return;
-    }
-    const uint16_t fill = kind == THEME_GLASS_GOLD    ? theme_role(THEME_R_GOLD)
-                          : kind == THEME_GLASS_PRESS ? theme_role(THEME_R_PRESS)
-                          : kind == THEME_GLASS_KEY   ? theme_role(THEME_R_CARD_HI)
-                                                      : theme_role(THEME_R_CARD);
-    ui_rbox(x, y, w, h, r, fill, theme_role(THEME_R_STROKE), kind == THEME_GLASS_CARD ? 1 : 0);
 }
 
 // the symbol of a key (the 466 frame, centre cx, cy)
@@ -124,7 +88,7 @@ static void draw_keys(const ams_now_t *m, bool on, int64_t now)
         key_box(k, &cx, &cy, &w, &h);
         const bool hot = s_down == k || (s_flash == k && now < s_flash_until);
         const int kind = hot ? THEME_GLASS_PRESS : k == K_PLAY && on ? THEME_GLASS_GOLD : THEME_GLASS_KEY;
-        box(X(cx - w / 2), Y(cy - h / 2), px(w), px(h), px(h / 2), kind);
+        f466_box(X(cx - w / 2), Y(cy - h / 2), px(w), px(h), px(h / 2), kind);
         uint16_t c = on ? theme_role(THEME_R_TEXT) : theme_role(THEME_R_TEXT_2);
         if (k == K_PLAY && on && !hot) {
             c = theme_glass() ? theme_role(THEME_R_WHITE) : theme_role(THEME_R_ON_SOLID);
@@ -163,7 +127,7 @@ static void draw_card(const ios_status_t *st, const ams_now_t *m, bool music)
     const kfont_t *name = theme_kf(&KF_NAME), *text = theme_kf(&KF_TEXT), *label = theme_kf(&KF_LABEL);
     const int x = X(60), y = Y(134), w = px(346), h = px(146);
     const int cx = X(233), tw = px(300);
-    box(x, y, w, h, px(28), THEME_GLASS_CARD);
+    f466_box(x, y, w, h, px(28), THEME_GLASS_CARD);
     const uint16_t t1 = theme_role(THEME_R_TEXT), t2 = theme_role(THEME_R_TEXT_2), acc = theme_role(THEME_R_GOLD);
     if (music && (m->title[0] || m->artist[0])) {
         tfd_text_c(label, cx, Y(166), m->player[0] ? m->player : "NOW PLAYING", acc, tw);
@@ -204,7 +168,7 @@ static void enter(int64_t now)
 
 static void input(const input_event_t *ev)
 {
-    layout();
+    f466_layout();
     if (ev->kind == IN_DOWN) {
         s_down = key_at(ev->x, ev->y);
     } else if (ev->kind == IN_UP) {
@@ -226,7 +190,7 @@ static void update(int64_t now)
 
 static void render(int64_t now)
 {
-    layout();
+    f466_layout();
     tfd_screen();
     tfd_noclip();
     gfx_fill(theme_role(THEME_R_BG));

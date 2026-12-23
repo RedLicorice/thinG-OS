@@ -23,6 +23,8 @@ enum {
     BLE_USER_SCAN = 2,  // the scan of an app (ble_scan.c)
     BLE_USER_IOS = 4,   // the iPhone link (ios_link.c)
     BLE_USER_GATT = 8,  // the GATT services of the apps (app_gatt.c)
+    BLE_USER_SHUTTER =
+            16,  // the shutter key for the iPhone (ble_shutter.c; the last bit: the others keep their handles)
 };
 
 typedef struct {
