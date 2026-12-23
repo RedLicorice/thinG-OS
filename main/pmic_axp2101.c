@@ -1,6 +1,7 @@
 // The AXP2101 power chip: the parts that are the same on the CoreS3, the AMOLED-1.8 and the AMOLED-1.75C
 // (pmic_axp2101.h).
 #include "pmic_axp2101.h"
+#include "axp_gauge_core.h"
 #include "board_i2c.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -44,6 +45,7 @@ void axp2101_init_basic(i2c_master_dev_handle_t axp, uint8_t *pmu_on, uint8_t *p
     reg_write(axp, AXP_IRQ_ST1, 0xFF);  // remove old key events
 }
 
+static axp_gauge_t s_gauge = {.limit = 100, .pct = -1};
 static int s_vbus = -1;  // 0x00 bit 5: VBUS good (a charger or a PC); -1 before the first read
 
 int axp2101_vbus(i2c_master_dev_handle_t axp)
@@ -55,7 +57,7 @@ int axp2101_vbus(i2c_master_dev_handle_t axp)
 int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv)
 {
     static int64_t s_at;
-    static int s_pct = -1, s_mv;
+    static int s_mv;
     static bool s_chg;
     int64_t now = esp_timer_get_time();
     if (s_at == 0 || now - s_at > 2000000) {
@@ -66,8 +68,14 @@ int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv)
             bool present = st[0] & 0x08;
             s_vbus = (st[0] & 0x20) ? 1 : 0;
             s_chg = ((st[1] >> 5) & 0x03) == 0x01;
-            s_mv = ((v[0] & 0x3F) << 8) | v[1];
-            s_pct = present ? (pct > 100 ? 100 : pct) : -1;
+            const int now_mv = ((v[0] & 0x3F) << 8) | v[1];
+            if (axp_gauge_step(&s_gauge, pct, now_mv, present, (st[1] & 0x07) == 0x04)) {
+                reg_write(axp, AXP_GAUGE_RST, 0x08);
+                ESP_LOGI(TAG, "battery: a new estimate of the gauge at %d mV", now_mv);
+            }
+            if (now_mv || !present) {  // (0 mV: the gauge starts again)
+                s_mv = now_mv;
+            }
         }
     }
     if (charging) {
@@ -76,7 +84,7 @@ int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv)
     if (mv) {
         *mv = s_mv;
     }
-    return s_pct;
+    return s_gauge.pct;
 }
 
 bool axp2101_charge_limit(i2c_master_dev_handle_t axp, int pct)
@@ -86,8 +94,20 @@ bool axp2101_charge_limit(i2c_master_dev_handle_t axp, int pct)
     if (reg_read(axp, AXP_CV_CHG, &v, 1) != ESP_OK) {
         return false;
     }
+    s_gauge.limit = code == 1 ? 80 : code == 2 ? 90 : 100;
+    const uint8_t old = v & 0x07;
     v = (uint8_t)((v & ~0x07) | code);
-    return reg_write(axp, AXP_CV_CHG, v) == ESP_OK;
+    if (reg_write(axp, AXP_CV_CHG, v) != ESP_OK) {
+        return false;
+    }
+    // A charger that ended at the old target waits until the battery drops 0.1 V below the new one: off and on starts
+    // it now.
+    uint8_t en;
+    if (code > old && reg_read(axp, AXP_CHG_EN, &en, 1) == ESP_OK && (en & 0x02)) {
+        reg_write(axp, AXP_CHG_EN, en & ~0x02);
+        reg_write(axp, AXP_CHG_EN, en);
+    }
+    return true;
 }
 
 int axp2101_charge_cv_mv(i2c_master_dev_handle_t axp)

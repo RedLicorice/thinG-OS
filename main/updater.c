@@ -184,8 +184,9 @@ static void night_now(void)  // (the app task: 03:10)
     if (s.st.state != UPD_READY || !updater_night() || skipped()) {
         return;
     }
-    if ((chg || pct < 0 || pct >= 95) && !strcmp(app_screen_state(), "off") && app_current() == &app_menu &&
-        updater_install(&why)) {
+    // (a charger that stopped at the CHARGE LIMIT gives no chg)
+    if ((chg || board_ext_power() == 1 || pct < 0 || pct >= 95) && !strcmp(app_screen_state(), "off") &&
+        app_current() == &app_menu && updater_install(&why)) {
         return;
     }
     ESP_LOGI(TAG, "no install this night (battery %d %%%s, screen %s) %s", pct, chg ? ", charging" : "",

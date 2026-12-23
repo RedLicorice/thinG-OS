@@ -10,6 +10,8 @@
 
 #define AXP_CHIP_ID   0x03  // 0x4A
 #define AXP_PMU_CFG   0x10  // bit 0: power off
+#define AXP_GAUGE_RST 0x17  // bit 3: reset the fuel gauge
+#define AXP_CHG_EN    0x18  // bit 1: charge the battery
 #define AXP_DCDC_UVP  0x23  // bits 0..4: power off when a DCDC output is too low
 #define AXP_PKEY_TIME 0x27
 #define AXP_ADC_EN    0x30
@@ -35,13 +37,14 @@ bool axp2101_wait_id(i2c_master_dev_handle_t axp);
 void axp2101_init_basic(i2c_master_dev_handle_t axp, uint8_t *pmu_on, uint8_t *pmu_off);
 
 // board_battery() of these boards: the charge in % (-1: no battery), and the charge state and the battery voltage
-// in mV. It reads the chip once in 2 s at most.
+// in mV. It reads the chip once in 2 s at most. With a charge limit the charge is never over it (axp_gauge_core.h).
 int axp2101_battery(i2c_master_dev_handle_t axp, bool *charging, int *mv);
 // board_ext_power() of these boards: 1 = VBUS good (a charger or a PC), 0 = no VBUS, -1 = no read yet.
 int axp2101_vbus(i2c_master_dev_handle_t axp);
 
 // board_charge_limit() of these boards: the charger stops at the target voltage of pct (80 and less: 4.0 V, 90 and
-// less: 4.1 V, else 4.2 V, the default of the chip). Only bits 2..0 of 0x64 change. True: written.
+// less: 4.1 V, else 4.2 V, the default of the chip). Of 0x64 only bits 2..0 change. A higher
+// limit starts the charger again. True: written.
 bool axp2101_charge_limit(i2c_master_dev_handle_t axp, int pct);
 // The charge target voltage now in mV (0x64 bits 2..0; the console "pmu"), -1 when the read fails.
 int axp2101_charge_cv_mv(i2c_master_dev_handle_t axp);
