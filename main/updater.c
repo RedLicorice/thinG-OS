@@ -58,7 +58,12 @@ static struct {
 typedef struct {
     char url[UPD_URL + UPD_FILE];
     int size;
+    // The pipe in this block, not xStreamBufferCreateWithCaps: vStreamBufferDeleteWithCaps of ESP-IDF 6.1 deletes the
+    // stream buffer as a semaphore. That reads a flag behind the buffer and, with a 0 there, frees the block two times
+    // (an abort in 1 of 3 updates).
     StreamBufferHandle_t pipe;
+    StaticStreamBuffer_t pipe_ctl;
+    uint8_t pipe_mem[PIPE_BYTES];
     volatile bool ended;  // the update of ota.c is over
     int refs;
 } load_t;
@@ -328,9 +333,7 @@ void updater_check(void)
 static void load_drop(load_t *l)
 {
     if (__atomic_sub_fetch(&l->refs, 1, __ATOMIC_ACQ_REL) == 0) {
-        if (l->pipe) {
-            vStreamBufferDeleteWithCaps(l->pipe);
-        }
+        vStreamBufferDelete(l->pipe);
         heap_caps_free(l);
     }
 }
@@ -423,9 +426,9 @@ bool updater_install(const char **why)
     l->refs = 2;
     l->size = s.st.info.size;
     snprintf(l->url, sizeof l->url, "%s/%s", base, s.st.info.file);
-    l->pipe = xStreamBufferCreateWithCaps(PIPE_BYTES, 1, MALLOC_CAP_SPIRAM);
-    if (!l->pipe || xTaskCreatePinnedToCoreWithCaps(load_task, "updload", LOAD_STACK, l, 2, NULL, 1,
-                                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+    l->pipe = xStreamBufferCreateStatic(sizeof l->pipe_mem, 1, l->pipe_mem, &l->pipe_ctl);
+    if (xTaskCreatePinnedToCoreWithCaps(load_task, "updload", LOAD_STACK, l, 2, NULL, 1,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         l->refs = 1;
         load_drop(l);
         return false;
