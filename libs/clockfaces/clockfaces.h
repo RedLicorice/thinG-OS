@@ -71,6 +71,7 @@ static uint16_t cwf_nc(uint16_t c)
 #define CWF_DIM   cwf_nc(rgb(124, 138, 158))
 #define CWF_FAINT cwf_nc(rgb(66, 78, 96))
 #define CWF_TRACK cwf_nc(rgb(18, 20, 26))
+#define CWF_TICK  cwf_nc(rgb(64, 66, 72))  // (a mark that is not lit yet)
 #define CWF_WARN  cwf_nc(rgb(255, 120, 90))
 
 static void cwf__begin(const cwf_in_t *f)
@@ -517,11 +518,11 @@ static __attribute__((unused)) void cwf_digital(const cwf_in_t *f)
     const float R = (float)cwf_R;
     const uint16_t acc = cwf_nc(f->accent);
     gfx_fill(CWF_BG);
-    // the seconds on the rim: 60 marks, lit up to the second now
+    // the seconds on the rim: 60 grey marks that take the colour of the face up to the second now
     for (int i = 0; i < 60 && f->secs; i++) {
         const bool on = f->ok && i <= f->s;
         cwf_tick(cwf_cx, cwf_cy, i * CWF_TAU / 60, R * 0.955f, R * (i % 5 ? 0.92f : 0.89f), i % 5 ? 2.0f : 3.5f,
-                 on ? acc : CWF_TRACK, 256);
+                 on ? acc : CWF_TICK, 256);
     }
     cwf_status(f, cwf_cx, cwf_cy - R * 0.60f, CWF_DIM, CWF_BG, true);
     tfd_text_c(&KF_NAME, cwf_cx, (int)(cwf_cy - R * 0.36f), f->date, f->ok ? CWF_DIM : CWF_WARN, (int)(R * 1.5f));
