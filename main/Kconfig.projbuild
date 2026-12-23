@@ -90,6 +90,8 @@ menu "TFN OS"
             bool "M5Stack Tab5, ESP32-P4 (720 x 1280 DSI; the apps draw 320 x 240, scaled 3 times)"
         config TFN_TARGET_CROW7
             bool "Elecrow CrowPanel Advance 7.0, ESP32-S3 (800 x 480 RGB)"
+        config TFN_TARGET_F318
+            bool "Guition JC3636F318, ESP32-S31 (a knob with a round 360 x 360 LCD; the round frame 412 x 412 and the 320 x 240 frame, scaled)"
     endchoice
 
     choice TFN_BOARD
@@ -146,7 +148,7 @@ menu "TFN OS"
 
     config TFN_WATCHFACE
         bool "The watch face is the home screen (a round panel)"
-        depends on TFN_TARGET_AMOLED175
+        depends on TFN_TARGET_AMOLED175 || TFN_TARGET_F318
         default n
         help
             main/watchface.c: the board starts and wakes with a watch face. A swipe to the right shows the notices, a
@@ -156,7 +158,7 @@ menu "TFN OS"
 
     config TFN_UPDATER
         bool "The board gets its firmware updates from an update server (SETUP > UPDATES)"
-        depends on TFN_TARGET_AMOLED175
+        depends on TFN_TARGET_AMOLED175 || TFN_TARGET_F318
         default n
         help
             main/updater.c: a check of the server once a day, a notice for a new firmware, the install by the user or at

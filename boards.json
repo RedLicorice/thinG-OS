@@ -196,6 +196,28 @@
                 "baud": 921600, "after": "hard_reset"},
       "notes": ["800 x 480 16-bit RGB565 panel; 360 x 640 (640 x 360 landscape) tablet app frame scaled 1.25x (800 x 450) with 15 px black bars at top and bottom"]
     },
+    "f318": {
+      "name": "Guition JC3636F318",
+      "chip": "esp32s31",
+      "release": false,
+      "kconfig_target": "CONFIG_TFN_TARGET_F318",
+      "sdkconfig_defaults": ["sdkconfig.defaults", "sdkconfig.defaults.f318"],
+      "dev_sdkconfig": "sdkconfig.f318",
+      "partition_table": "partitions_wide.csv",
+      "flash_size": "16MB",
+      "flash_chip_mb": 16,
+      "console_usb": ["303a:1001"],
+      "console": "usb_serial_jtag",
+      "frame": {"w": 240, "h": 320, "native_w": 412, "native_h": 412, "round_hi": 412},
+      "boot_md5": [],
+      "boot_source": null,
+      "table_md5": "d0111583e707c2bab7e6dbcf8491ecc1",
+      "flash": {"bootloader": "0x2000", "table": "0x8000", "app": "0x10000", "otadata": "0x910000", "first_time": true,
+                "baud": 921600, "after": "hard_reset"},
+      "notes": ["a 360 x 360 round panel: the PPA of the chip scales the round frame of 412 x 412 to it",
+                "ESP-IDF 6.1 has the ESP32-S31 as a preview target (tfn gives --preview)",
+                "boot_md5: no known value yet (no release build of this kind)"]
+    },
     "stopwatch": {
       "name": "M5Stack StopWatch",
       "chip": "esp32s3",

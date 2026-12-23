@@ -12,6 +12,15 @@ dependencies:
     rules:
       - if: "target in [esp32s3]"
   espressif/esp_lcd_spd2010: ^1.0.1
+  # the JC3636F318: its panel, and its LEDs (off at the start)
+  espressif/esp_lcd_st77916:
+    version: ^2.0.2
+    rules:
+      - if: "target in [esp32s31]"
+  espressif/led_strip:
+    version: ^3.0.1
+    rules:
+      - if: "target in [esp32s31]"
   # the Tab5: the ESP32-P4 has no radio. esp_wifi_remote gives the normal esp_wifi API; esp_hosted carries
   # it over SDIO to the ESP32-C6 of the board
   espressif/esp_wifi_remote:

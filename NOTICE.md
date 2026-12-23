@@ -443,6 +443,14 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
   its pictures and its sounds; no third-party picture).
 - **Licence:** the licence of each app (the files of this repo).
 
+## The start list of the panel of the JC3636F318
+
+- **File:** `boards/f318/lcd_init.inc` (the register values of the ST77916 panel).
+- **Source:** the board file `main/boards/guition-jc3636f318/f318.cc` of the copy of the project
+  [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) that the maker of the board gives with it. Copyright 2025
+  Shenzhen Xinzhi Future Technology Co., Ltd. and the project contributors.
+- **Licence:** MIT.
+
 ## Components that the build downloads
 
 These components are not in this repo. The ESP-IDF component manager downloads them, and
@@ -450,6 +458,7 @@ each one has its own licence:
 - ESP-IDF (Apache 2.0);
 - espressif/esp_codec_dev;
 - espressif/qrcode;
+- espressif/esp_lcd_st77916 and espressif/led_strip (the JC3636F318);
 - espressif/esp_tinyusb and espressif/tinyusb (USB MIDI in the MIDI app).
 
 ## Names

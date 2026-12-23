@@ -3,7 +3,9 @@
 #ifdef ESP_PLATFORM
 #include "sdkconfig.h"
 #endif
-#if !defined(CONFIG_IDF_TARGET_ESP32P4) || !CONFIG_IDF_TARGET_ESP32P4
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "esp32s31/rom/tjpgd.h"  // (the same decoder as in the ROM of the S3)
+#elif !defined(CONFIG_IDF_TARGET_ESP32P4) || !CONFIG_IDF_TARGET_ESP32P4
 #include "esp32s3/rom/tjpgd.h"
 #else
 #include <stddef.h>

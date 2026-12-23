@@ -37,9 +37,12 @@ import uuid
 ROOT = os.path.dirname(os.path.abspath(__file__))
 IDF_WANT = (6, 1)
 # the cross compiler of each chip (the export script of ESP-IDF puts it on PATH)
-COMPILERS = {'esp32s3': 'xtensa-esp32s3-elf-gcc', 'esp32p4': 'riscv32-esp-elf-gcc'}
+COMPILERS = {'esp32s3': 'xtensa-esp32s3-elf-gcc', 'esp32p4': 'riscv32-esp-elf-gcc',
+             'esp32s31': 'riscv32-esp-elf-gcc'}
+# the chips that this ESP-IDF has as a preview (idf.py --preview)
+PREVIEW = ('esp32s31',)
 # the oldest esptool for each chip (the P4 plan uses --after watchdog_reset: esptool 4.8 does not have it)
-ESPTOOL_MIN = {'esp32s3': (4, 0), 'esp32p4': (5, 0)}
+ESPTOOL_MIN = {'esp32s3': (4, 0), 'esp32p4': (5, 0), 'esp32s31': (5, 2)}
 FAIL, WARN, OK = 'FAIL', 'WARN', 'OK'
 # the version of a release build (build --version): the rule of the release tools (build_version)
 VERSION_RE = re.compile(r'[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}')
@@ -662,10 +665,11 @@ def cmd_build(a):
     cfg = os.path.join(bdir, 'sdkconfig')
     sel = os.path.abspath(a.select) if a.select else ''
     guard = os.environ.get('TFN_DEVICE_PUBLIC_HEADER', '')
-    cmd = [idf_python(), idf, '-C', ROOT, '-B', bdir, '-D', 'PROJECT_VER=' + ident,
-           '-D', 'SDKCONFIG=' + cfg,
-           '-D', 'SDKCONFIG_DEFAULTS=' + ';'.join(os.path.join(ROOT, x) for x in b['sdkconfig_defaults']),
-           '-D', 'ARCADE_SELECT=' + sel, '-D', 'ARCADE_DEVICE_PUBLIC_HEADER=' + guard]
+    cmd = [idf_python(), idf] + (['--preview'] if b['chip'] in PREVIEW else [])
+    cmd += ['-C', ROOT, '-B', bdir, '-D', 'PROJECT_VER=' + ident,
+            '-D', 'SDKCONFIG=' + cfg,
+            '-D', 'SDKCONFIG_DEFAULTS=' + ';'.join(os.path.join(ROOT, x) for x in b['sdkconfig_defaults']),
+            '-D', 'ARCADE_SELECT=' + sel, '-D', 'ARCADE_DEVICE_PUBLIC_HEADER=' + guard]
     if b['chip'] != 'esp32s3':
         cmd += ['-D', 'IDF_TARGET=' + b['chip']]
     facts_file = os.path.join(bdir, 'tfn_build.json')
