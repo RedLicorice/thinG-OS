@@ -597,6 +597,48 @@ void notify_set_all(bool on)
 {
     store_set("nt_off", on ? 0 : 1);
 }
+#if CONFIG_TFN_NOTIFY_FILTER
+// the filter of the iPhone apps (main/notify_apps.inc): a made-up list, one app with no name yet
+static nf_list_t sim_nf;
+static nf_dnd_t sim_dnd = {true, 23 * 60, 7 * 60};
+static nf_list_t *sim_apps(void)
+{
+    static bool made;
+    if (!made) {
+        made = true;
+        nf_seen(&sim_nf, "com.example.news.reader", NULL, true, 1);
+        nf_seen(&sim_nf, "com.apple.mobilemail", "Mail", true, 2);
+        nf_seen(&sim_nf, "net.whatsapp.WhatsApp", "WhatsApp", true, 3);
+        nf_set(&sim_nf, "com.apple.mobilemail", NF_LIST);
+    }
+    return &sim_nf;
+}
+int notify_phone_apps(nf_app_t *out)
+{
+    uint8_t o[NF_MAX];
+    const int n = nf_order(sim_apps(), o);
+    for (int i = 0; i < n; i++) {
+        out[i] = sim_nf.a[o[i]];
+    }
+    return n;
+}
+bool notify_app_set(const char *id, int f)
+{
+    return nf_set(sim_apps(), id, f);
+}
+bool notify_app_remove(const char *id)
+{
+    return nf_remove(sim_apps(), id) || nf_id_ok(id);
+}
+void notify_dnd_get(nf_dnd_t *w)
+{
+    *w = sim_dnd;
+}
+void notify_dnd_set(const nf_dnd_t *w)
+{
+    sim_dnd = *w;
+}
+#endif
 int notify_dnd(void)
 {
     return (int)store_get("nt_dnd", 0) % 3;

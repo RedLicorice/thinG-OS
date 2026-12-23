@@ -13,13 +13,15 @@
 #elif SIM_FRAME_AM175
 #define CONFIG_TFN_TARGET_AMOLED175 1
 #define CONFIG_TFN_WATCHFACE        1
+#define CONFIG_TFN_NOTIFY_FILTER    1
 #define CONFIG_TFN_UPDATER          1
 #define CONFIG_TFN_THEMES           1  // (sdkconfig.defaults.amoled175; it has no CONFIG_TFN_REGION_IL)
 #elif SIM_FRAME_F318
-#define CONFIG_TFN_TARGET_F318 1
-#define CONFIG_TFN_WATCHFACE   1
-#define CONFIG_TFN_UPDATER     1
-#define CONFIG_TFN_THEMES      1  // (sdkconfig.defaults.f318; it has no CONFIG_TFN_REGION_IL)
+#define CONFIG_TFN_TARGET_F318   1
+#define CONFIG_TFN_WATCHFACE     1
+#define CONFIG_TFN_NOTIFY_FILTER 1
+#define CONFIG_TFN_UPDATER       1
+#define CONFIG_TFN_THEMES        1  // (sdkconfig.defaults.f318; it has no CONFIG_TFN_REGION_IL)
 #elif SIM_FRAME_TAB5
 #define CONFIG_TFN_TARGET_TAB5 1
 #elif SIM_FRAME_AM18

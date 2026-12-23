@@ -145,6 +145,32 @@ static inline bool nf_set(nf_list_t *l, const char *id, int f)
     return true;
 }
 
+// The app id leaves the list, and its filter with it: it comes back as a new app (ON) with its next notice. false = the
+// list does not have it.
+static inline bool nf_remove(nf_list_t *l, const char *id)
+{
+    const int i = id ? nf_find(l, id) : -1;
+    if (i < 0) {
+        return false;
+    }
+    l->n--;
+    memmove(&l->a[i], &l->a[i + 1], (size_t)(l->n - i) * sizeof l->a[0]);
+    return true;
+}
+
+// the apps with the most recently used one first: their places in the list go to order (NF_MAX); the count
+static inline int nf_order(const nf_list_t *l, uint8_t *order)
+{
+    for (int i = 0; i < l->n; i++) {
+        int k = i;
+        for (; k > 0 && l->a[order[k - 1]].use < l->a[i].use; k--) {
+            order[k] = order[k - 1];
+        }
+        order[k] = (uint8_t)i;
+    }
+    return l->n;
+}
+
 // the filter of the app id with no change of the list (an id that it does not have: NF_ON)
 static inline int nf_filter(const nf_list_t *l, const char *id)
 {

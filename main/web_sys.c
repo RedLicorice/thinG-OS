@@ -6,7 +6,7 @@
 //   /api/notify?tok=<the manager token> (notify.h): POST a notice, the body (url-encoded UTF-8)
 //                                 app=&title=&text=&link=&a1=&a2=&a3=&cb= -> {"ok":true,"id":N} (id 0: that app is off);
 //                                 GET [&clear=1]: the notices and the answers of the buttons (clear: the answers go)
-//   /api/notify/apps[?set=1&id=&f=on|list|off]  (CONFIG_TFN_NOTIFY_FILTER) the iPhone apps, their filters, the window
+//   /api/notify/apps[?set=1&id=&f=on|list|off|remove]  (CONFIG_TFN_NOTIFY_FILTER) the iPhone apps, their filters, the window
 //   /api/notify/dnd[?set=1&on=&from=&to=]       (CONFIG_TFN_NOTIFY_FILTER) the DO NOT DISTURB window (minutes)
 //   /api/hotspot[?set=1&on=0|1]                 (CONFIG_TFN_HOTSPOT_ROUTE) the WPA2 hotspot with a new random key
 #include <stdio.h>
@@ -274,7 +274,7 @@ static int qnum(const char *q, const char *k, long lo, long hi, int *out)
 
 #if CONFIG_TFN_NOTIFY_FILTER
 // GET /api/notify/apps: the iPhone apps that sent notices and the DO NOT DISTURB window;
-// ?set=1&id=<bundle id>&f=on|list|off sets the filter of an app
+// ?set=1&id=<bundle id>&f=on|list|off sets the filter of an app, f=remove takes it out of the list
 static esp_err_t notify_apps_api(httpd_req_t *req)
 {
     char q[400] = "", id[NF_ID * 3], f[8];
@@ -287,9 +287,10 @@ static esp_err_t notify_apps_api(httpd_req_t *req)
         }
         web_url_decode(id);
         const int fv = nf_parse(f);
-        if (fv < 0) {
-            reply_own(req, "{\"ok\":false,\"msg\":\"f is on, list or off\"}");
-        } else if (!notify_app_set(id, fv)) {
+        const bool out = !strcmp(f, "remove");
+        if (fv < 0 && !out) {
+            reply_own(req, "{\"ok\":false,\"msg\":\"f is on, list, off or remove\"}");
+        } else if (out ? !notify_app_remove(id) : !notify_app_set(id, fv)) {
             reply_own(req, "{\"ok\":false,\"msg\":\"id is not a bundle id\"}");
         } else {
             reply_own(req, "{\"ok\":true}");

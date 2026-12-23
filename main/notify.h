@@ -84,6 +84,8 @@ int notify_apps(char names[][NT_NAME], int max);  // the apps that sent notices 
 int notify_app_seen(const char *id, const char *name, bool count);
 bool notify_app_name(const char *id, char *out, int n);  // the name that the list keeps for id
 bool notify_app_set(const char *id, int f);              // false = a bad id or filter
+bool notify_app_remove(const char *id);                  // out of the list (its filter too); false = a bad id
+int notify_phone_apps(nf_app_t *out);                    // a copy (NF_MAX), the most recently used first; the count
 int notify_apps_json(char *o, int max);                  // [{"id","name","n","last","f"}, ...]
 void notify_dnd_get(nf_dnd_t *w);
 void notify_dnd_set(const nf_dnd_t *w);

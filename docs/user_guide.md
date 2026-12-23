@@ -187,8 +187,10 @@ A notice comes from the system (for example a new firmware or an update of an ap
   rows QUIET FROM and QUIET UNTIL set its start and its end (a tap on the time: one hour later; -15 MIN, +15 MIN). The
   window can cross midnight. A board that had the preset 22:00 - 08:00 keeps that window.
 - **A filter for each iPhone app** (`CONFIG_TFN_NOTIFY_FILTER`): the board keeps the last 32 apps of the paired
-  iPhone that sent notices. The companion app of the phone sets each one ON, LIST ONLY or OFF (`/api/notify/apps`,
-  `sdk/docs/tools.md`). A new app is ON.
+  iPhone that sent notices; an app comes into the list with its first notice, ON. SETUP > NOTIFICATIONS > IPHONE APPS
+  has a row for each one: a tap on its choice goes from ON to LIST ONLY to OFF, and REMOVE (two taps) takes it out of
+  the list. A removed app comes back with its next notice, ON again. The web has the same list (`/api/notify/apps`,
+  `sdk/docs/tools.md`).
 - **A background service:** an app with the permission "service" (for example HOME FRONT) watches for an event also
   while another app is open and with the screen off. At an event it lights the screen, plays the alert sound and opens
   its app. A running service keeps the WiFi on, so the battery lasts a shorter time. Tap its row in SETUP >

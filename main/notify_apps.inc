@@ -125,6 +125,38 @@ bool notify_app_set(const char *id, int f)
     return ok;
 }
 
+bool notify_app_remove(const char *id)
+{
+    if (!s_nf || !nf_id_ok(id)) {
+        return false;
+    }
+    LOCK();
+    const bool had = nf_remove(s_nf, id);
+    if (had) {
+        nf_dirty();
+    }
+    UNLOCK();
+    if (had) {
+        ESP_LOGI(TAG, "the iPhone app %s: out of the list", id);
+    }
+    return true;
+}
+
+int notify_phone_apps(nf_app_t *out)
+{
+    if (!s_nf) {
+        return 0;
+    }
+    uint8_t order[NF_MAX];
+    LOCK();
+    const int n = nf_order(s_nf, order);
+    for (int i = 0; i < n; i++) {
+        out[i] = s_nf->a[order[i]];
+    }
+    UNLOCK();
+    return n;
+}
+
 // the list as a JSON array, the most recently used app first
 int notify_apps_json(char *o, int max)
 {
@@ -132,21 +164,12 @@ int notify_apps_json(char *o, int max)
     if (!s_nf) {
         return k + snprintf(o + k, (size_t)(max - k), "]");
     }
+    uint8_t order[NF_MAX];
     LOCK();
-    uint32_t below = UINT32_MAX;
-    for (int done = 0; done < s_nf->n && k < max - 200; done++) {
-        int best = -1;
-        for (int i = 0; i < s_nf->n; i++) {
-            if (s_nf->a[i].use < below && (best < 0 || s_nf->a[i].use > s_nf->a[best].use)) {
-                best = i;
-            }
-        }
-        if (best < 0) {
-            break;
-        }
-        const nf_app_t *a = &s_nf->a[best];
-        below = a->use;
-        k += snprintf(o + k, (size_t)(max - k), "%s{\"id\":", done ? "," : "");
+    const int n = nf_order(s_nf, order);
+    for (int i = 0; i < n && k < max - 200; i++) {
+        const nf_app_t *a = &s_nf->a[order[i]];
+        k += snprintf(o + k, (size_t)(max - k), "%s{\"id\":", i ? "," : "");
         k += jstr(o + k, max - k, a->id);
         k += snprintf(o + k, (size_t)(max - k), ",\"name\":");
         k += jstr(o + k, max - k, a->name);
