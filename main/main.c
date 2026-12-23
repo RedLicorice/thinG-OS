@@ -10,6 +10,7 @@
 #include "tfn_listen.h"
 #include "power.h"
 #include "main_priv.h"
+#include "led_ring.h"
 #include "crash_note.h"
 #include "theme.h"
 #include "tfn_id.h"
@@ -466,6 +467,7 @@ void app_main(void)
     imu_init();
     input_init();
     settings_apply();
+    led_ring_init();
     usb_audio_boot();    // SOUND TO USB (the setting): the board as a USB sound input
     board_backlight(0);  // on after the first frame
 

@@ -14,6 +14,7 @@
 #include "app.h"
 #include "audio.h"
 #include "haptic.h"
+#include "led_ring.h"
 #include "board.h"
 #include "bt_pad.h"
 #include "gfx.h"
@@ -245,6 +246,10 @@ enum {
 #if BOARD_SCREEN_TURN
     R_TURN,  // ORIENTATION: 0 / 90 / 180 / 270 (board_screen_turn_set)
 #endif
+#if BOARD_LED_RING
+    R_RING,  // RING LIGHT: OFF / LIGHT / NORMAL / STRONG (led_ring.h)
+    R_GLOW,  // RING GLOW: the weak light while the screen is on
+#endif
     R_LANG,
 #if CONFIG_TFN_THEMES
     R_THEME,  // THEME: CLASSIC / AMOLED NERO (theme.h)
@@ -361,6 +366,10 @@ enum {
     CTRL_STANDBY,
     CTRL_HAPTIC,
     CTRL_HAPUI,
+#if BOARD_LED_RING
+    CTRL_RING,
+    CTRL_GLOW,
+#endif
 #if CONFIG_TFN_FREE_ROTATE
     CTRL_FROT,
 #endif

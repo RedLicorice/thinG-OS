@@ -121,6 +121,7 @@ void con_touchraw(char *cmd);
 void con_touches(char *cmd);
 void con_quiet(char *cmd);
 void con_hap(char *cmd);
+void con_ring(char *cmd);
 void con_say(char *cmd);
 void con_listen(char *cmd);
 void con_snd(char *cmd);

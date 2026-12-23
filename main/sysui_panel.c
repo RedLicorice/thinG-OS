@@ -1,6 +1,7 @@
 // The settings panel (sysui.h): the pull, the sliders, the buttons, the chips of the app, the keys, the Watcher
 // wheel, the drawing of the panel and the grip (the layouts of each frame kind: sysui_layout.c).
 #include "sysui_priv.h"
+#include "led_ring.h"
 #include "tfn/theme.h"
 #include "tfn/theme_text.h"  // (AMOLED NERO: the text in Lato)
 
@@ -380,6 +381,7 @@ static void slider_set(int c, float v)
                 audio_set_mute(false);
             }
             audio_set_volume(n);
+            led_ring_arc(n, 100);
             s_pchanged = s_vol_moved = true;
         }
     } else {

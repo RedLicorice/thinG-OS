@@ -410,6 +410,7 @@ void board_speaker(bool on) { s_speaker = on; }
 void board_speaker_hold(bool hold) { s_speaker_hold = hold; }
 void board_screen_sleep(bool sleep) { s_asleep = sleep; }
 void board_haptic(int pct) { (void)pct; }        // (no motor on the PC)
+void board_led_ring(const uint8_t (*rgb)[3]) { (void)rgb; }  // (no ring on the PC)
 void board_codec_runs(bool on) { (void)on; }
 int board_screen_turn(void) { return 0; }         // (the picture of the simulator is always upright)
 void board_screen_turn_set(int quarters) { (void)quarters; }

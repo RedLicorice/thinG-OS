@@ -101,6 +101,9 @@ static const con_cmd_t CON_CMDS[] = {
         {"touches", con_touches},
         {"quiet", con_quiet},
         {"hap", con_hap},
+#if BOARD_LED_RING
+        {"ring", con_ring},
+#endif
         {"say", con_say},
         {"listen", con_listen},
         {"snd", con_snd},

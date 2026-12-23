@@ -21,6 +21,10 @@ static const uint8_t ORDER[] = {
 #if CONFIG_TFN_FREE_ROTATE
         R_FROT,
 #endif
+#if BOARD_LED_RING
+        R_RING,
+        R_GLOW,
+#endif
         R_SLEEP,
 #if !CONFIG_TFN_WATCHFACE
         R_STANDBY,
@@ -229,6 +233,11 @@ static const char *row_word(int r)
 #if BOARD_SCREEN_TURN
     case R_TURN:
         return "ORIENTATION";
+#endif
+#if BOARD_LED_RING
+    case R_RING:
+    case R_GLOW:
+        return "RING LIGHT";
 #endif
 #if CONFIG_TFN_IOS_LINK
     case R_IOS:

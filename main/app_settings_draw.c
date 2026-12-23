@@ -993,6 +993,23 @@ static void row_haptic(int r, int y, int cy)
     }
 }
 
+#if BOARD_LED_RING
+// RING LIGHT (the level) and RING GLOW (the weak light while the screen is on): the boards with a ring of lights
+static void row_ring(int r, int y, int cy)
+{
+    static const char *const L[4] = {"OFF", "LIGHT", "NORMAL", "STRONG"};
+    const bool lv = r == R_RING;
+    gfx_text(TEXT_X, y + 6, lv ? "RING LIGHT" : "RING GLOW", 2, set_c_text);
+    gfx_text(TEXT_X, cy + 10, lv ? "KNOB, VOLUME," : "A WEAK LIGHT WHILE", 1, set_c_dim);
+    gfx_text(TEXT_X, cy + 22, lv ? "NOTICES, ALARMS" : "THE SCREEN IS ON", 1, set_c_dim);
+    if (lv) {
+        button(RIGHT_X, cy, RIGHT_W, CTL_H, L[led_ring_level()], 1, set_active == CTRL_RING, led_ring_level() > 0);
+    } else {
+        toggle(cy, led_ring_glow(), set_active == CTRL_GLOW);
+    }
+}
+#endif
+
 #if CONFIG_TFN_FREE_ROTATE
 // ROTATE: the mode of the free turn (rotate.h)
 static void row_frot(int y, int cy)
@@ -1021,8 +1038,22 @@ static void row_turn(int y, int cy)
     gfx_text(TEXT_X, cy + 22, "BY 90 DEGREES", 1, set_c_dim);
     button(RIGHT_X, cy, RIGHT_W, CTL_H, D[q], 1, set_active == CTRL_ROTATE, q != 0);
 }
-// the rows of "default" in draw_row(): ORIENTATION and ABOUT
-#define ROW_DEFAULT(r, y, cy, buf, n) ((r) == R_TURN ? row_turn((y), (cy)) : row_about((y), (buf), (n)))
+// the rows of "default" in draw_row(): ORIENTATION, the ring of lights and ABOUT
+static void row_default(int r, int y, int cy, char *buf, size_t bsz)
+{
+    if (r == R_TURN) {
+        row_turn(y, cy);
+        return;
+    }
+#if BOARD_LED_RING
+    if (r == R_RING || r == R_GLOW) {
+        row_ring(r, y, cy);
+        return;
+    }
+#endif
+    row_about(y, buf, bsz);
+}
+#define ROW_DEFAULT row_default
 #else
 #define ROW_DEFAULT(r, y, cy, buf, n) row_about((y), (buf), (n))
 #endif

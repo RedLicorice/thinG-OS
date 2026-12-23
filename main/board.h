@@ -84,6 +84,9 @@ int board_wheel_raw(void);
 
 // The vibration motor (BOARD_HAPTIC boards only; haptic.c): 0 = off, 1..100 = the strength.
 void board_haptic(int pct);
+// BOARD_LED_RING: the colours of the ring of lights (led_ring.c): one line R, G, B for each LED, linear light. The LED 0
+// is at the top of the picture (the driver knows the turn), and they go clockwise. The LEDs keep them.
+void board_led_ring(const uint8_t (*rgb)[3]);
 
 // Cut the battery power latch. On USB power, go to deep sleep until the PWR key is pushed.
 void board_power_off(void);

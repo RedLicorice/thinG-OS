@@ -1,6 +1,7 @@
 // The screen saver of TFN OS: the dim and the off of the screen, the deep saver (the screen off), the wake, the
 // motion and the radio link that keep the screen on, the API of the screen (app.h).
 #include "main_priv.h"
+#include "led_ring.h"
 #include "tfn_listen.h"
 #include "tfn_web.h"
 #include "standby.h"
@@ -64,6 +65,7 @@ void mai_deep_saver(bool on)
     mai_cam_on = webcam_active();
     board_speaker_hold(mai_bg_on);
     board_screen_sleep(on);
+    led_ring_screen(!on);
     input_slow(on);
     wifi_saver(on && !mai_bg_on && !mai_cam_on);
     audio_sleep(on && !mai_bg_on);

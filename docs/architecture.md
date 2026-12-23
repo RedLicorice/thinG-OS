@@ -45,6 +45,8 @@ The board layer has one driver file for each kind (it compiles only for its own 
 | `main/board_am175.c` | The driver of the Waveshare ESP32-S3-Touch-AMOLED-1.75C (kind `am175`) and of the M5Stack StopWatch (kind `stopwatch`: the same panel; `BOARD_KIND_STOPWATCH`) |
 | `main/board_f318.c` | The driver of the Guition JC3636F318 (kind `f318`), a desk knob on the ESP32-S31: the PPA scales and turns the frames |
 | `main/haptic.c` | The vibration (tfn/haptic.h): the patterns and the settings; a board with a motor gives `board_haptic()` |
+| `main/led_ring.c` | The ring of lights around a desk knob: the settings and the task; `led_ring_core.h` has the pictures; a board with a ring gives `board_led_ring()` |
+| `main/bat_rail.h` | The battery of a board that measures its supply and not its cell (the JC3636F318): the source, and the charge as an estimate on USB |
 | `main/board_watcher.c` | The driver of the Seeed SenseCAP Watcher (kind `watcher`) |
 | `main/board_tab5.c` | The driver of the M5Stack Tab5, ESP32-P4 (kind `tab5`) |
 | `main/board_common.c` | The weak default functions for the parts that a board does not have |

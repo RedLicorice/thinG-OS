@@ -18,6 +18,7 @@
 #include "audio.h"
 #include "gfx.h"
 #include "kfont.h"
+#include "led_ring.h"
 #include "notify_round.h"
 #include "settings.h"
 #include "standby.h"
@@ -1318,6 +1319,7 @@ void notify_tick(int64_t now)
                 }
                 if (now - s_b_chime > 1500) {
                     s_b_chime = now;
+                    led_ring_notice();
                     chime(n.app);
                 }
             }

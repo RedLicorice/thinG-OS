@@ -135,6 +135,12 @@ static int ctrl_right(int r)
     case R_TURN:
         return CTRL_ROTATE;
 #endif
+#if BOARD_LED_RING
+    case R_RING:
+        return CTRL_RING;
+    case R_GLOW:
+        return CTRL_GLOW;
+#endif
 #ifdef CONFIG_TFN_REGION_IL
     case R_LANG:
         return CTRL_LANG;
@@ -297,6 +303,7 @@ static void set_volume(int v)
     }
     g_settings.volume = (uint8_t)v;
     audio_set_volume(v);
+    led_ring_arc(v, 100);
     s_changed_volume = true;
 }
 
@@ -371,6 +378,7 @@ static void do_ctrl_theme(void)
 {
     theme_set((theme_id_t)((theme_id() + 1) % THEME_N));
     set_colours();
+    led_ring_refresh();
     sfx_ui(SFX_CLICK);
 }
 #endif
@@ -526,9 +534,22 @@ static bool do_ctrl_ios(int c)
 #define do_ctrl_ios(c) false
 #endif
 
-// the < and > of the sleep and power choices (true: c was one of them)
+// the < and > of the sleep and power choices, the ring of lights (true: c was one of them)
 static bool do_ctrl_power(int c)
 {
+#if BOARD_LED_RING
+    if (c == CTRL_RING) {  // RING LIGHT: the next light; the ring shows it
+        led_ring_set_level((led_ring_level() + 1) % 4);
+        led_ring_arc(1, 1);
+        sfx_ui(SFX_CLICK);
+        return true;
+    }
+    if (c == CTRL_GLOW) {
+        led_ring_set_glow(!led_ring_glow());
+        sfx_ui(SFX_CLICK);
+        return true;
+    }
+#endif
     switch (c) {
     case CTRL_SLEEP_PREV:
         g_settings.sleep = (uint8_t)((g_settings.sleep + SLEEP_CHOICES - 1) % SLEEP_CHOICES);
@@ -560,6 +581,7 @@ static void do_ctrl_rotate(void)
 {
 #if BOARD_SCREEN_TURN
     board_screen_turn_set((board_screen_turn() + 1) % 4);
+    led_ring_refresh();
 #else
     g_settings.auto_rotate = !g_settings.auto_rotate;
 #endif

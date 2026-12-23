@@ -54,6 +54,7 @@ static void list_dir(const char *dir, int depth, int *n, uint64_t *sum)
 #include "tfn_listen.h"
 #include "alarm.h"
 #include "haptic.h"
+#include "led_ring.h"
 
 #if defined(CONFIG_TFN_DEVICE_PROTECTION) && CONFIG_TFN_DEVICE_PROTECTION
 // "maint"
@@ -453,6 +454,15 @@ void con_hap(char *cmd)
     ESP_LOGI(TAG, "hap: motor %d, level %d, touch %d, ready %d", BOARD_HAPTIC, haptic_level(), haptic_ui_on(),
              haptic_ready());
 }
+
+#if BOARD_LED_RING
+// "ring": the lights around the base (led_ring_console)
+void con_ring(char *cmd)
+{
+    (void)cmd;
+    led_ring_console(strtok(NULL, ""));
+}
+#endif
 
 // the voice reader (tfn/speech.h): "say read <text file> <cache folder> [hold s] [line]", "say rd" (its state),
 // "say play", "say pause", "say close"; a voice file: "say make <path> <text>", "say file <path>" (play it);

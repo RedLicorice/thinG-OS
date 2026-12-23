@@ -34,6 +34,7 @@
 #include "audio.h"
 #include "settings.h"
 #include "haptic.h"
+#include "led_ring.h"
 #if BOARD_CODEC_2X
 #include "rate2x.h"
 #endif
@@ -1768,6 +1769,7 @@ void audio_alert(const tune_note_t *notes, int n, int vol)
     s_muted = false;
     audio_set_volume(vol);
     haptic_alert(ms);
+    led_ring_alarm(ms);
     s_alert_end = esp_timer_get_time() / 1000 + ms + 400;
     sfx_msg_t m = {.id = SFX_COUNT + 2, .tune = notes, .tune_n = (uint16_t)n};
     msg_send(&m);

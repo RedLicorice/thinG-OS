@@ -28,6 +28,12 @@ The keys:
   the left edge goes back, a swipe up from the bottom edge goes to the watch face, and a pull from the top opens the
   settings panel, where a turn sets the volume. SETUP > DISPLAY > ORIENTATION turns its picture in steps of 90 degrees
   (it has no motion sensor).
+- **The ring of lights** (the JC3636F318): a light follows each step of the knob, the volume shows as an arc from the top
+  (over 100 a second arc in red), a notice breathes three times, and an alarm pulses. A weak glow stays while the screen is
+  on. SETUP > DISPLAY has RING LIGHT and RING GLOW.
+- **The battery of the JC3636F318**: on USB the board cannot measure the cell, so the percent is an estimate: the last
+  charge on the battery plus the time on the charger. Without USB it is the true value again. The charger works alone and
+  charges to 100 %, so the board has no CHARGE LIMIT.
 
 The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it
 when an installed app stops the board at each start.
@@ -81,7 +87,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 
 | Category | Rows |
 | --- | --- |
-| DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, SCREEN SLEEP, STANDBY |
+| DISPLAY | BRIGHTNESS, THEME, AUTO ROTATE, ROTATE, RING LIGHT, RING GLOW, SCREEN SLEEP, STANDBY |
 | SOUND | VOLUME, SOUND, UI SOUNDS, VIBRATION, TOUCH VIBRATION, SOUND TO USB |
 | CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, FORGET IPHONE, FRIENDS, POOL |
 | CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
@@ -97,6 +103,8 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | UI SOUNDS | The ticks and clicks of the menus |
 | SOUND OUT, SOUND TO USB | Where the sound goes: the speaker, a computer by USB ("G-OS SOUND"), or USB-C headphones (on the boards with a USB host) |
 | AUTO ROTATE | The picture turns with the board |
+| RING LIGHT | The light of the ring around the base: OFF, LIGHT, NORMAL or STRONG (only the JC3636F318) |
+| RING GLOW | The weak light of the ring while the screen is on |
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |
 | THEME | The look of the system screens: CLASSIC, or AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) |
 | SCREEN SLEEP | The time before the screen goes off |
