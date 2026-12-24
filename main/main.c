@@ -439,7 +439,7 @@ static void start_home(int64_t t)
 static bool start_ready(void)
 {
     app_task_calls();  // (the calls of the other tasks do not wait for the end of the logo)
-    if (clock_time_ok() || !wifi_saved() || wifi_user_off()) {
+    if (clock_time_ok() || !wifi_coming()) {
         return true;
     }
     if (wifi_ip()[0]) {

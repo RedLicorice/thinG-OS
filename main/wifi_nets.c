@@ -145,8 +145,8 @@ int wif_count_auto(void)
 }
 
 // SCAN_DONE after wifi_autoconnect: the first saved network in the scan (the one that failed last only when no other
-// one is there); none in the scan (a hidden network): the first saved network
-void wif_auto_pick(void)
+// one is there); none in the scan (a hidden network): the first saved network. Returns true when one was in the scan
+bool wif_auto_pick(void)
 {
     int best = -1;
     for (int i = 0; i < wif_nnet && best < 0; i++) {
@@ -174,6 +174,7 @@ void wif_auto_pick(void)
     }
     ESP_LOGI(TAG, "%d networks in the scan, %d saved: %s", wif_nap, wif_nnet,
              best >= 0 ? wif_nets[best].ssid : "none of them");
+    const bool found = best >= 0;
     for (int i = 0; i < wif_nnet && best < 0; i++) {  // (none in the scan: the first one that did not fail last)
         if (!wif_manual[i] && strcmp(wif_nets[i].ssid, wif_bad)) {
             best = i;
@@ -185,6 +186,7 @@ void wif_auto_pick(void)
     if (best >= 0) {
         wifi_connect(wif_nets[best].ssid, wif_nets[best].pass, false);
     }
+    return found;
 }
 
 bool wifi_saved_auto(const char *ssid)

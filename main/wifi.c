@@ -25,6 +25,7 @@ static volatile bool s_capture_active;  // exclusive SDK capture session
 static char s_ip[20];
 static char s_ssid[33];
 static int s_retry;
+static volatile bool s_missing;     // the last scan or try found no saved network
 static volatile bool s_user_off;    // wifi_disconnect(): no automatic connect until wifi_reconnect() or a connect
 static volatile int s_last_ch;      // the channel of the last connection (0 = not known): the try in a game
 static volatile bool s_game_leave;  // a connect on another channel than the 2-board match: the board leaves that AP
@@ -457,7 +458,7 @@ static void scan_done(void)
     free(rec);
     if (s_auto) {
         s_auto = false;
-        wif_auto_pick();
+        s_missing = !wif_auto_pick();
     }
 }
 
@@ -485,6 +486,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         // the reason: 15 = a wrong password (handshake timeout), 201 = the network is not found
         ESP_LOGW(TAG, "disconnected, reason %d (try %d)", data ? ((wifi_event_sta_disconnected_t *)data)->reason : -1,
                  s_retry);
+        s_missing = data && ((wifi_event_sta_disconnected_t *)data)->reason == WIFI_REASON_NO_AP_FOUND;
         if (s_game_leave) {
             // (the board left an AP on another channel than its match: it goes back to the channel of the match and
             // tries again after the link ends)
@@ -521,6 +523,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             }
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        s_missing = false;
         const int ch = data ? ((wifi_event_sta_connected_t *)data)->channel : 0;
         if (ch) {
             s_last_ch = ch;
@@ -609,6 +612,11 @@ bool wifi_start(void)
     s_state = WIFI_IDLE;
     ESP_LOGI(TAG, "started, internal RAM free %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     return true;
+}
+
+bool wifi_coming(void)
+{
+    return s_state == WIFI_CONNECTED || (s_state == WIFI_CONNECTING && !s_missing);
 }
 
 wifi_state_t wifi_state(void)
@@ -705,6 +713,7 @@ void wifi_connect(const char *ssid, const char *pass, bool save)
     esp_wifi_disconnect();
     esp_wifi_set_config(WIFI_IF_STA, &wc);
     s_retry = 0;
+    s_missing = false;
     s_ip[0] = 0;
     s_state = WIFI_CONNECTING;
     esp_wifi_connect();

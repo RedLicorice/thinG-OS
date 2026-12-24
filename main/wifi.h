@@ -43,6 +43,9 @@ void wifi_disconnect(void);
 void wifi_reconnect(void);  // the saved networks again (as at start-up)
 bool wifi_user_off(void);   // true after wifi_disconnect()
 bool wifi_saved(void);
+// Connected, or a connect runs that can still work: false when the last try did not find the network (the board is away
+// from it), when the tries failed, and when no saved network joins by itself.
+bool wifi_coming(void);
 // The saved networks (up to 10, the last one in use first): the count, the name of number i ("" = none), and the
 // password of a saved network (false = not saved).
 int wifi_saved_count(void);

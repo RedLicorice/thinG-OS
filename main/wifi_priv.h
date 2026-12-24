@@ -63,7 +63,7 @@ extern char wif_bad[33];
 extern bool wif_manual[WIFI_SAVED_MAX];
 extern wnet_t *wif_nets;
 extern int wif_nnet;
-void wif_auto_pick(void);
+bool wif_auto_pick(void);
 int wif_count_auto(void);
 int wif_first_auto(void);
 int wif_nets_find(const char *ssid);

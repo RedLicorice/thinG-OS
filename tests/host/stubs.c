@@ -957,6 +957,10 @@ void wifi_disconnect(void)
 void wifi_reconnect(void)
 {
 }
+bool wifi_coming(void)
+{
+    return false;
+}
 bool wifi_user_off(void)
 {
     return false;
