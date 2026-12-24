@@ -27,6 +27,7 @@
 #include "tfn/sysui.h"
 #include "tfn/theme.h"
 #include "tfn/uikit.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -140,8 +141,8 @@ static geo_t s_res[NRES];
 static int s_nres;
 static bool s_searching;
 // the work
-static int s_wifi = 1;
-static int64_t s_wifi_t, s_last_ms, s_touch_ms, s_toast_t;
+static bool s_net = true;  // online (tfn/net.h)
+static int64_t s_last_ms, s_touch_ms, s_toast_t;
 static char s_toast[64];
 static int s_rq_mine = -1;  // the gen of my last request (-1: none waits)
 static int s_rq_what = RQ_NONE;
@@ -431,7 +432,7 @@ static void rq_take(void)
 }
 static void rq_next(void)
 {
-    if (s_rq_mine >= 0 || rq_busy() || !s_wifi || !s_task_alive) {
+    if (s_rq_mine >= 0 || rq_busy() || !s_net || !s_task_alive) {
         return;
     }
     int64_t now = unix_now(), ms = ms_now();
@@ -517,7 +518,7 @@ static void enter(int64_t now)
     }
     s_ip_need = here || !s_npl;
     s_touch_ms = s_last_ms = ms_now();
-    s_wifi = wifi_state() == WIFI_CONNECTED;
+    s_net = net_online();
     if (s_rnd) {
         rd_enter();
     }
@@ -964,10 +965,7 @@ static void update(int64_t now)
     if (dt < 0) {
         dt = 0;
     }
-    if (t - s_wifi_t > 1000) {
-        s_wifi_t = t;
-        s_wifi = wifi_state() == WIFI_CONNECTED;
-    }
+    s_net = net_online();
     follow_board(t);
     // the fetch task: take an answer, start the next request (a search goes first)
     rq_take();

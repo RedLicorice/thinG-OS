@@ -173,6 +173,8 @@ Revision 19 has no name in `revs`.
 
 The firmware also uses ESP-IDF. A raw call can break the system for all apps, so obey these rules:
 
+- **The internet is not always the WiFi.** A board can be online over the iPhone app, with no WiFi: before a load, ask
+  `net_online()` (`tfn/net.h`). `wifi_state()` is only for what needs the WiFi itself or the devices of its network.
 - **The firmware owns the WiFi connection.** Read its state with `wifi_state()`. Do not scan while it is
   `WIFI_CONNECTING` (the scan stops the connection). `esp_wifi_set_channel()` and `esp_wifi_set_ps()` change the radio
   for the whole board: set the old value again in `leave()`.

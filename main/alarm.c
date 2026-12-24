@@ -4,6 +4,7 @@
 // app opens with the argument "ring" (tfn_find: CLOCK is an app file), and the alarm sound plays each 2.5 s (audio_alert:
 // also when the board is muted), louder for 20 s, for 10 minutes at most. With no armed alarm the board can power
 // off as before; an armed alarm in the next 24 h keeps the board on (power_alarm_hold).
+#include "net.h"
 #include "tfn_util.h"
 #include "alarm.h"
 #include <stdio.h>
@@ -773,8 +774,16 @@ void clock_log(void)
              b.y, b.mo, b.d, b.h, b.mi, b.s, c ? (int)(c - t) : 0, s_n, s_ring);
 }
 
+static void on_net(bool online)
+{
+    if (online) {
+        clock_sync();
+    }
+}
+
 void alarm_init(void)
 {
+    net_on_change(on_net);
     s_lock = xSemaphoreCreateMutex();
     load();
     tz_parse(s_tz, &s_z);

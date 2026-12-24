@@ -36,6 +36,7 @@
 #include "tfn/storage.h"
 #include "tfn/sysui.h"
 #include "tfn/uikit.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 #ifdef ESP_PLATFORM
 #include "freertos/FreeRTOS.h"
@@ -144,7 +145,7 @@ static bool s_pc_net = true;
 static bool net_up(void)
 {
 #ifdef ESP_PLATFORM
-    return wifi_state() == WIFI_CONNECTED;
+    return net_online();
 #else
     return s_pc_net;
 #endif

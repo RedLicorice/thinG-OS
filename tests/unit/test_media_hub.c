@@ -100,6 +100,16 @@ int main(void)
     media_cmd(&l[1], MEDIA_VOL_UP);
     CHECK(s_cmd == -1 && g_settings.volume == 55);  // (the volume of the board)
 
+    // a click of the volume, and a place in the track: the board shows them before the device answers
+    CHECK(media_can_seek(&l[2]) && !media_can_seek(&l[0]) && !media_can_seek(&l[1]));
+    media_cmd(&l[2], MEDIA_VOL_UP);
+    CHECK(!strcmp(s_sent, "{\"cmd\":\"vol_up\"}") && media_list(l) == 3 && l[2].now.volume == 45);
+    media_seek(&l[2], 30.5f, 1);
+    CHECK(!strcmp(s_sent, "{\"cmd\":\"seek\",\"to\":30.5}") && media_list(l) == 3);
+    CHECK(fabsf(media_pos(&l[2].now, 5000) - 30.5f) < 0.01f);  // (5000: the time of the fake clock)
+    media_seek(&l[2], 90, 1);
+    CHECK(!strcmp(s_sent, "{\"cmd\":\"seek\",\"to\":60.0}"));  // (not after the end)
+
     // the same name again (a new socket): one entry; another socket cannot write to it
     CHECK(msg(9, "{\"hello\":\"DESK\"}") && media_list(l) == 3 && l[2].now.state == -1);
     CHECK(!msg(7, "{\"title\":\"old\"}") && msg(9, "{\"state\":0,\"vol\":900,\"pos\":-1}"));

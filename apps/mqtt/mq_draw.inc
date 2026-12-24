@@ -339,7 +339,7 @@ static void top_bar(const char *back_title)
     uint16_t c = C_DIM;
     bool pulse = false;
     const char *st = TX(T_OFF);
-    if (!s_wifi) {
+    if (!s_net) {
         st = TX(T_NOWIFI);
         c = C_BAD;
     } else {

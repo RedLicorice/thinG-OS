@@ -208,13 +208,8 @@ void men_round_render(int64_t now)
     men_draw_battery(cx + RS(28), RS(24));
     static int64_t s_rclock_at = -100000;
     static char s_rclock[8] = "--:--";
-    static bool s_rsntp;
     if (now - s_rclock_at >= 1000) {
         s_rclock_at = now;
-        if (!s_rsntp && wifi_rssi() != 0) {  // (the WiFi is up: the time from the network, once)
-            s_rsntp = true;
-            clock_sync();
-        }
         if (clock_time_ok()) {
             clock_text(s_rclock, sizeof s_rclock);
         }

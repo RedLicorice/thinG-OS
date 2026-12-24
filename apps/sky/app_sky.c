@@ -42,6 +42,7 @@
 #include "tfn/settings.h"
 #include "sky_data.h"
 #include "tfn/tunes.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 
 #if BOARD_UI_TABLET || BOARD_ROUND
@@ -2633,7 +2634,7 @@ static void pinch_update(void)
 static void sntp_start(void)
 {
 #ifdef SKY_SNTP
-    if (!esp_sntp_enabled() && wifi_state() == WIFI_CONNECTED) {
+    if (!esp_sntp_enabled() && net_online()) {
         esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
         esp_sntp_setservername(0, "pool.ntp.org");
         esp_sntp_init();

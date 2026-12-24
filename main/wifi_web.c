@@ -453,6 +453,7 @@ static esp_err_t pad_api_post(httpd_req_t *req)
 // The routes of this file (web_server.c calls it first).
 void wifi_web_register(httpd_handle_t h)
 {
+    pad_config_load();  // (/api/pad: also before GAMEPAD opened for the first time)
     httpd_uri_t idx = {.uri = "/", .method = HTTP_GET, .handler = index_get};
     httpd_uri_t fil = {.uri = "/f/*", .method = HTTP_GET, .handler = file_get};
     httpd_uri_t del = {.uri = "/del/*", .method = HTTP_GET, .handler = del_get};

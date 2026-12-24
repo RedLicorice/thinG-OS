@@ -2,7 +2,7 @@
 // one track (KICK, SNARE, HAT, PERC, BASS, CHORDS, LEAD) with its own step count (3..16), so a ring of 5 against a
 // ring of 4 makes a polyrhythm by itself. An arm turns round the centre and plays each lit step that it passes. Tools:
 // Euclid (HITS), turn the ring, a note for each step in the key and the mode, the accent, mute and solo, the tempo by a
-// twist at the centre, the swing, 8 pattern slots, a random variation, and the export as a MIDI file.
+// twist at the centre or by the knob of the board, the swing, 8 pattern slots, a random variation, and the export as a MIDI file.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,6 +135,7 @@ static void enter(int64_t now)
         s_flash_t[r] = 0;
     }
     s_view = V_MAIN;
+    knob_first();
     s_act = -1;
     s_hold_slot = -1;
     s_toast_until = 0;
@@ -242,6 +243,7 @@ static void update(int64_t now)
             s_flash_k[r] = s_hitk[r];
         }
     }
+    knob_update();
     hold_update();
     if (s_dirty && !s_run && now - s_touch_ms > 4000 && !T.down) {
         save_now();
@@ -318,6 +320,7 @@ const app_t app_ringseq = {
         .render = render,
         .draw_icon = draw_icon,
         .awake = awake,
+        .wheel = BOARD_WHEEL,  // (rs_input.inc THE KNOB)
         .round_fit = true,
         .round = APP_ROUND_HI,  // the round frame: its own layout (rs_lay.inc lay_round())
 };

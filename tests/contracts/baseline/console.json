@@ -200,6 +200,7 @@
   "wcam reset",
   "webpass off",
   "webpass set",
+  "wheel turn",
   "wifi auto",
   "wifi disconnect",
   "wifi forget",

@@ -61,7 +61,6 @@ static int64_t s_lt;
 static int s_lx0, s_ly0, s_ls;
 static char s_clock[16] = "--:--";
 static int64_t s_clock_at = -100000;
-static bool s_sntp;
 
 // ---------------------------------------------------------------- the geometry
 static int gr_slot(int level)
@@ -157,10 +156,6 @@ static void gr_clock(int64_t now)
         return;
     }
     s_clock_at = now;
-    if (!s_sntp && wifi_rssi() != 0) {  // (the WiFi is up: the time from the network, once)
-        s_sntp = true;
-        clock_sync();
-    }
     if (!clock_time_ok()) {
         snprintf(s_clock, sizeof s_clock, "--:--");
         return;

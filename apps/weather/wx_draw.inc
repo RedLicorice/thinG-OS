@@ -691,7 +691,7 @@ static void draw_hero(const wx_t *w, const place_t *pl, int64_t now, int top, in
         if (updating(s_cur) || s_ip_need) {
             spinner(cx, top + 150, 16, t, C_TEXT);
             stext_c(&WK_TEXT, cx, top + 200, s_ip_need && !s_npl ? T_FINDING : T_LOADING, C_TEXT, W - 16);
-        } else if (s_wifi) {
+        } else if (s_net) {
             stext_c(&WK_TEXT, cx, top + 160, T_NOUPD, C_TEXT, W - 16);
         } else {
             no_wifi(cx, top + 100, W - 16);
@@ -748,7 +748,7 @@ static void draw_top_buttons(int64_t t, int top)
     int ox = W - 24;
     if (updating(s_cur) || (s_rq_mine >= 0 && s_rq_what == RQ_IP)) {
         spinner(ox, by, 8, t, C_TEXT);
-    } else if (!s_wifi) {
+    } else if (!s_net) {
         // no WiFi: a small crossed arc
         tfd_arc((float)ox, (float)by + 5, 10, 2, -2.4f, -0.74f, C_DIM, 256);
         tfd_arc((float)ox, (float)by + 5, 5, 2, -2.4f, -0.74f, C_DIM, 256);
@@ -789,7 +789,7 @@ static void draw_page(int64_t t)
         // no place yet: the sky and "finding your place"
         if (band(RG_TOP, kmix(1, (int)(t / 33)), 0, H)) {
             sky_draw(0, 0, H, (float)t / 1000.0f);
-            if (s_wifi) {
+            if (s_net) {
                 spinner(W / 2, 220, 16, t, C_TEXT);
                 stext_c(&WK_TEXT, W / 2, 270, T_FINDING, C_TEXT, W - 16);
             } else {
@@ -895,7 +895,7 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
     }
     if (updating(s_cur) || (s_rq_mine >= 0 && s_rq_what == RQ_IP)) {
         spinner(PW - 16, 22, 7, t, C_TEXT);
-    } else if (!s_wifi) {
+    } else if (!s_net) {
         tfd_line(PW - 24, 14, PW - 8, 30, 2, tfd_rgb(255, 120, 100), 256);
     }
     const int nw = LNARROW ? PW - 44 : PW - 90, ncx = LNARROW ? (PW + 34) / 2 : 122;
@@ -910,7 +910,7 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
     }
     int cx = PW / 2 + ox;
     const int up = LNARROW ? 0 : 7;  // (the wide desk: the rows go up to give the credit a line at the bottom)
-    if (!w->fetched && !s_wifi && !updating(s_cur) && !s_ip_need) {
+    if (!w->fetched && !s_net && !updating(s_cur) && !s_ip_need) {
         no_wifi(cx, 40 + LDY, PW - 16);
         return;
     }
@@ -920,7 +920,7 @@ static void draw_hero_land(const wx_t *w, const place_t *pl, int64_t now, int64_
         }
         stext_c(&WK_TEXT, cx, 130 + LDY,
                 s_ip_need && !s_npl ? T_FINDING
-                : s_wifi            ? T_LOADING
+                : s_net             ? T_LOADING
                                     : T_NOWIFI,
                 C_TEXT, PW - 16);
         return;
@@ -1119,7 +1119,7 @@ static void draw_page_land(int64_t t)
         if (band_r(RG_TOP, kmix(41, (int)(t / 33)), 0, 0, LW, LH)) {
             tfd_rect(PW, 0, LW - PW, LH, s_page_c, 256);
             sky_draw(0, 0, LH, (float)t / 1000.0f);
-            if (s_wifi) {
+            if (s_net) {
                 spinner(PW / 2, 80, 14, t, C_TEXT);
                 tfd_text_c(&WK_TEXT, (PW + LW) / 2, 92, T_FINDING, C_TEXT, LW - PW - 20);
             } else {
@@ -1141,7 +1141,7 @@ static void draw_page_land(int64_t t)
         } else {
             tfd_text_c(&WK_TEXT, (PW + LW) / 2, 92,
                        updating(s_cur) ? T_LOADING
-                       : s_wifi        ? T_NOUPD
+                       : s_net         ? T_NOUPD
                                        : T_NOWIFI,
                        C_DIM, LW - PW - 20);
         }

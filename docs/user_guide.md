@@ -26,7 +26,7 @@ The keys:
 - **The wheel** (the SenseCAP Watcher): a turn moves, a push selects, a hold opens the settings panel.
   The JC3636F318 has a wheel with no push: a turn moves (from the watch face it opens the menu), a tap opens, a swipe from
   the left edge goes back, a swipe up from the bottom edge goes to the watch face, and a pull from the top opens the
-  settings panel, where a turn sets the volume. SETUP > DISPLAY > ORIENTATION turns its picture in steps of 90 degrees
+  settings panel, where a turn sets the volume (on NOW PLAYING, of the phone or the computer: section 10.3). SETUP > DISPLAY > ORIENTATION turns its picture in steps of 90 degrees
   (it has no motion sensor).
 - **The ring of lights** (the JC3636F318): a light follows each step of the knob, the volume shows as an arc from the top
   (over 100 a second arc in red), a notice breathes three times, and an alarm pulses. A weak glow stays while the screen is
@@ -400,7 +400,7 @@ IPHONE turns the link off (the Bluetooth radio then stops); FORGET IPHONE remove
 
 ### 10.2 BLE NET: the network over the iPhone link
 
-A board with BLE NET (the option `CONFIG_TFN_BLE_NET`, on for the AMOLED-1.75C) gets a network connection through the
+A board with BLE NET (the option `CONFIG_TFN_BLE_NET`, on for the AMOLED-1.75C and the knob) gets a network connection through the
 companion app of the paired iPhone, over the same Bluetooth link:
 
 - the board is `10.77.0.2`, the iPhone `10.77.0.1` (the gateway and the DNS server); the apps of the board use it as
@@ -409,8 +409,10 @@ companion app of the paired iPhone, over the same Bluetooth link:
   reaches the board over it;
 - the web pages of the board answer on `http://10.77.0.2/`, behind the same web password as on the WiFi;
 - only the paired iPhone (the iPhone link above) may use it, always on an encrypted link;
-- while data flows, the link runs at its fastest speed (about 20 KB/s); 5 s after the last packet it goes back to the
-  slow interval that saves the battery.
+- while data flows, or while the app is on the screen of the iPhone, the link runs at its fastest speed (about 20 KB/s);
+  5 s after the last packet it goes back to the interval that saves the battery;
+- while the board is online this way, it looks for its saved WiFi less and less often (at last each 10 minutes) and AUTO
+  starts no hotspot.
 
 The console command `ble net` shows its state, and `ble net get http://host/path` loads a page through the routes of
 the board. The format of the link is in `main/ble_net_wire.h` (the companion app follows the same text).
@@ -426,6 +428,12 @@ the AMOLED-1.75C). Its sources:
 - each computer that runs the media agent, 4 at most. The - and + keys then change the volume of the computer.
 
 The board keeps your choice. While that source is away, the page shows the one that plays.
+
+**The knob** (the JC3636F318): on this page a turn works on the source that shows, not on the board. A switch in place of
+the - and + keys tells what it does: VOL (the volume of the phone or of the computer) or TRACK (the place in the track:
+5 s for each click, more in a track over 10 minutes; an iPhone skips by the step of its player). TRACK is dim while the
+source has no place to go to, as a live stream; the knob is then the volume. On CONTROLS, and with THIS WATCH, a turn is
+the volume of the board.
 
 **The media agent** is `sdk/tools/media_agent.py` for a Linux desktop with PipeWire or PulseAudio, and [uv](https://docs.astral.sh/uv/).
 It finds each player that the desktop knows (MPRIS: the browsers, the music players). Set it up one time:

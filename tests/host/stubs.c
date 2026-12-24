@@ -7,6 +7,7 @@
 // Stubs for the hardware: audio, IMU, NVS, board.
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "audio.h"
 #include "imu.h"
 #include "settings.h"
@@ -856,6 +857,11 @@ bool wifi_start(void)
 wifi_state_t wifi_state(void)
 {
     return WIFI_IDLE;
+}
+#include "tfn/net.h"
+bool net_online(void)
+{
+    return wifi_state() == WIFI_CONNECTED;
 }
 int wifi_rssi(void)
 {

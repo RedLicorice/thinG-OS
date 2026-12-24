@@ -6,7 +6,9 @@
 #include "tfn/os_name.h"
 #include "wifi_priv.h"
 #include "esp_system.h"
+#include "ble_net.h"
 #include "friends.h"
+#include "net.h"
 
 static const char *TAG = "wifi";
 // a network that SETUP joins (wifi_connect_try): it goes into the NVS only when it connects
@@ -86,6 +88,17 @@ static void http_start(void);
 #define RETRY_HOLD_US 5000000
 #define LOBBY_HOLD_MS 30000
 #define LOBBY_TRY_US  30000000
+// Online over the iPhone app (BLE NET): the board is away from its WiFi. A try scans all channels and takes the radio
+// from Bluetooth, so the tries get rare: after 1, 2, 4, 8 and then each 10 minutes (the first ones: a short fault of the
+// WiFi at home). When the app goes, the next try comes at once (on_net).
+#define PHONE_TRY_US 600000000LL
+static int64_t s_phone_us = 60000000;
+static int64_t phone_wait(void)
+{
+    const int64_t us = s_phone_us;
+    s_phone_us = us * 2 < PHONE_TRY_US ? us * 2 : PHONE_TRY_US;
+    return us;
+}
 static esp_timer_handle_t s_retry_timer;
 static void retry_later(int64_t us);
 static void connect_on(int ch);
@@ -462,7 +475,7 @@ static void scan_done(void)
     }
 }
 
-static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+static void handle(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (s_capture_active) {
         if (base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE) {
@@ -515,11 +528,15 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             } else {
                 s_state = WIFI_FAILED;
                 snprintf(wif_bad, sizeof wif_bad, "%s", s_ssid);  // (the next try takes another saved network first)
-                if (wifi_hotspot_mode() == HOTSPOT_AUTO && !hold) {
+                const bool phone = ble_net_routed();              // (online over the iPhone app)
+                if (wifi_hotspot_mode() == HOTSPOT_AUTO && !hold && !phone) {
                     hotspot_auto_up();  // no WiFi: the own network (2 min)
                 }
                 // (a JOIN that failed: back to the saved one)
-                retry_later(s_pend || game || after_restart ? RETRY_HOLD_US : hold ? LOBBY_TRY_US : 60000000);
+                retry_later(s_pend || game || after_restart ? RETRY_HOLD_US
+                            : hold                          ? LOBBY_TRY_US
+                            : phone                         ? phone_wait()
+                                                            : 60000000);
             }
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
@@ -555,6 +572,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         }
         snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&e->ip_info.ip));
         s_state = WIFI_CONNECTED;
+        s_phone_us = 60000000;
         s_retry = 0;
         ESP_LOGI(TAG, "connected to %s, ip %s", s_ssid, s_ip);
         wif_bad[0] = 0;
@@ -583,6 +601,23 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 // ---------------------------------------------------------------- API
 
+static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    handle(arg, base, id, data);
+    net_changed();
+}
+
+// (the app task) online over the iPhone app: the AUTO hotspot is not needed; offline: a try of the saved network now
+static void on_net(bool online)
+{
+    if (online && ble_net_routed() && wifi_hotspot_mode() == HOTSPOT_AUTO && s_ap_on && s_ap_clients == 0 &&
+        !ROUTE_AP) {
+        hotspot_down();
+    } else if (!online && s_state == WIFI_FAILED) {
+        retry_later(1000000);
+    }
+}
+
 bool wifi_start(void)
 {
     if (s_state != WIFI_OFF) {
@@ -604,6 +639,7 @@ bool wifi_start(void)
     }
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL);
+    net_on_change(on_net);
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
     if (esp_wifi_start() != ESP_OK) {

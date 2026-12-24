@@ -24,6 +24,7 @@
 #include "settings.h"
 #include "standby_priv.h"
 #include "tfnet/tfnet.h"
+#include "net.h"
 #include "wifi.h"
 
 #pragma GCC diagnostic push
@@ -480,7 +481,7 @@ void sb_data_tick(int64_t now_ms, bool screen_on)
     if (!s_force && (!due || !screen_on || now - s_try_at < WX_RETRY)) {
         return;
     }
-    if (!wifi_ip()[0]) {
+    if (!net_online()) {
         return;
     }
     s_force = false;

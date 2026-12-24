@@ -13,6 +13,7 @@
 #include "nvs.h"
 #include "esp_wireguard.h"
 #include "vpn.h"
+#include "net.h"
 #include "wifi.h"
 #include "tfn_defaults.h"
 
@@ -273,7 +274,7 @@ static void vpn_task(void *arg)
             s_state = VPN_OFF;
             continue;
         }
-        if (wifi_state() != WIFI_CONNECTED) {
+        if (!net_online()) {
             wg_down();
             s_state = VPN_WAIT_WIFI;
             continue;
