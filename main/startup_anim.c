@@ -1,7 +1,8 @@
 // THE START ANIMATION (startup_anim.h). A frame is a function of the time only: a slow frame makes the motion less
 // smooth, never longer. All positions are pixels of a screen of 466 x 466 from its middle; the drawing functions scale
 // them to the frame. The G is a small watch face: 53 ticks, one each 6 degrees, and the 7 free places are its opening.
-// It runs on the app task. Its memory (about 550 KB of PSRAM, 24 KB of internal RAM) lives only while it runs.
+// Its time stops at T_HOLD, when the word is complete, and goes on when the system is ready. The part before that runs in
+// a task of its own (the start of the board goes on), the rest on the app task. Its memory (about 550 KB of PSRAM, 24 KB of internal RAM) lives only while it runs.
 // THE SPEED: the frame buffer is in PSRAM, which the flush reads at the same time. So a frame clears only the tiles that
 // the last frame in this buffer drew on, the lights and the edges have no square root for each pixel, and the home
 // screen is drawn one time, while the word stands still.
@@ -14,6 +15,9 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "gfx.h"
 #include "input.h"
 #include "led_ring.h"
@@ -26,10 +30,17 @@ static const char *TAG = "start";
 #define T_BOOM  0.10f  // the light in the middle bursts
 #define T_FORM  0.32f  // the first dot of "thin" leaves for its letter
 #define T_TICKS 0.60f  // the ticks of the G start to light up
+#define T_HOLD  1.40f  // the word is complete: the time stops here until the system is ready
 #define T_BANG  1.56f  // the G explodes
 #define T_FACE  2.20f  // the home screen fades in
 #define T_LAND  2.36f  // each piece is on its tick
 #define T_END   2.50f
+
+#define HOLD_MIN 0.7f   // the word stays at least so long
+#define HOLD_MAX 10.0f  // and at most until this time after the start (no network, so no time of day)
+#define SHINE_AT 1.08f  // the first light runs over the G
+#define SHINE    0.42f  // one turn of the light
+#define LAP      1.1f   // the time from one turn to the next
 
 #define FLY   0.36f    // the flight of a dot into its letter
 #define FILL  0.08f    // the time in which a letter fills
@@ -51,10 +62,9 @@ static const char *TAG = "start";
 #define LEVELS 16   // the steps of its light
 #define FAINT                                                                                                          \
     3  // the edge of a glow with less than 3 / 31 of red is not drawn: nobody sees it, and it is half of the area
-#define GLOW   1024  // the steps of the light behind all
-#define TILE   16    // the frame in tiles of 16 x 16, 32 bits for a row of tiles
-#define TROWS  32
-#define T_HOME 1.38f  // the home screen is drawn into its copy
+#define GLOW  1024  // the steps of the light behind all
+#define TILE  16    // the frame in tiles of 16 x 16, 32 bits for a row of tiles
+#define TROWS 32
 
 typedef struct {
     uint8_t r, g, b;
@@ -88,6 +98,7 @@ typedef struct {
 typedef uint32_t lut_t[3][LEVELS][LUT + 1];
 typedef struct {
     float scale, cx, cy;  // the frame: px = cx + x * scale
+    float shine;          // the light on the G: 0..1 = its way round, else none
     uint32_t seed;
     burst_t dot[DOTS], tick[TICKS];
     piece_t piece[PIECES];
@@ -710,8 +721,7 @@ static void draw_g(anim_t *a, float t)
     if (t < T_BOOM || t >= T_BANG) {
         return;
     }
-    const float u = seg(t, T_BANG - 0.12f, 0.12f), tight = u * u * u, size = 1 - 0.13f * tight,
-                shine = seg(t, 1.08f, 0.42f);
+    const float u = seg(t, T_BANG - 0.12f, 0.12f), tight = u * u * u, size = 1 - 0.13f * tight, shine = a->shine;
     for (int i = 0; i < TICKS; i++) {
         const float f = inout3(seg(t, T_TICKS - 0.3f + tick_late(i), 0.4f)), out = G_R - G_W / 2;
         const float near = (shine * 1.4f - 0.2f - (float)i / (TICKS - 1)) / 0.12f;
@@ -824,50 +834,124 @@ static void frame(anim_t *a, float t)
     draw_pieces(a, t, 1 - face);
 }
 
-void startup_anim_run(void (*home)(int64_t t))
+// ---------------------------------------------------------------- the run
+static struct {
+    anim_t *a;
+    int64_t t0;               // the start (us)
+    int frames, w;            // the frames so far, the width of the frame
+    SemaphoreHandle_t held;   // the word is complete
+    SemaphoreHandle_t ended;  // the task draws no more
+    volatile bool stop;       // app_main() wants the screen back
+} s;
+
+static float real_time(void)
 {
-    if (!gfx_round() || !store_get("start_anim", 1)) {
+    return (float)(esp_timer_get_time() - s.t0) / 1e6f;
+}
+// one frame at the time t of the animation
+static void show(float t)
+{
+    const float r = real_time() - SHINE_AT;
+    s.a->shine = r > 0 ? fmodf(r, LAP) / SHINE : 0;
+    frame(s.a, t);
+    board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());  // (it waits until the frame before is out)
+    if (!s.frames++) {
+        board_backlight(g_settings.brightness);
+    }
+}
+
+static void word_task(void *arg)
+{
+    (void)arg;
+    bool held = false;
+    while (!s.stop) {
+        const float t = real_time();
+        if (t >= T_HOLD && !held) {
+            held = true;
+            xSemaphoreGive(s.held);
+        }
+        show(fminf(t, T_HOLD));
+    }
+    xSemaphoreGive(s.ended);
+    vTaskDelete(NULL);
+}
+
+static void end_all(void)
+{
+    anim_free(s.a);
+    s.a = NULL;
+    if (s.held) {
+        vSemaphoreDelete(s.held);
+    }
+    if (s.ended) {
+        vSemaphoreDelete(s.ended);
+    }
+    s.held = s.ended = NULL;
+}
+
+void startup_anim_begin(int round)
+{
+    if (!round || !store_get("start_anim", 1) || store_get("splash_on", 0)) {
         return;
     }
-    anim_t *a = anim_make();
-    if (!a) {
-        ESP_LOGW(TAG, "no memory");
+    gfx_set_native(round);
+    s.a = gfx_round() ? anim_make() : NULL;
+    s.held = xSemaphoreCreateBinary();
+    s.ended = xSemaphoreCreateBinary();
+    s.w = gfx_w;
+    s.t0 = esp_timer_get_time();
+    if (!s.a || !s.held || !s.ended || xTaskCreatePinnedToCore(word_task, "start", 4096, NULL, 1, NULL, 1) != pdPASS) {
+        ESP_LOGW(TAG, "no animation: no memory");
+        end_all();
         return;
     }
-    const int64_t t0 = esp_timer_get_time();
-    int frames = 0;
-    bool copy = false;
-    led_ring_startup(true);
-    for (;;) {
-        const float t = (float)(esp_timer_get_time() - t0) / 1e6f;
+    led_ring_startup(LED_START_WORD);
+}
+
+void startup_anim_join(void)
+{
+    if (s.a) {
+        xSemaphoreTake(s.held, portMAX_DELAY);
+        s.stop = true;
+        xSemaphoreTake(s.ended, portMAX_DELAY);
+    }
+}
+
+void startup_anim_end(void (*home)(int64_t t), bool (*ready)(void))
+{
+    if (!s.a) {
+        return;
+    }
+    memset(s.a->dirty, 0xFF, sizeof s.a->dirty);  // (the start of the home screen can draw in the frame buffers)
+    bool touch = gfx_w != s.w;                    // (the first app has another frame: no explosion)
+    float go = 0;                                 // the real time of the end of the hold
+    while (!touch) {
         input_event_t ev;
-        bool touch = false;
         while (input_get(&ev)) {
             touch = true;
         }
-        if (touch || t >= T_END) {
+        const float now = real_time();
+        const bool is_ready = go > 0 || ready();
+        if (go <= 0 && ((is_ready && now >= T_HOLD + HOLD_MIN) || now >= HOLD_MAX)) {
+            home_copy(s.a, home);
+            go = real_time();
+            led_ring_startup(LED_START_BANG);
+        }
+        const float t = go > 0 ? T_HOLD + real_time() - go : T_HOLD;
+        if (t >= T_END) {
             break;
         }
-        if (t >= T_HOME && !copy) {
-            copy = true;
-            home_copy(a, home);
-        }
-        frame(a, t);
-        board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());  // (it waits until the frame before is out)
-        if (!frames++) {
-            board_backlight(g_settings.brightness);
-        }
+        show(t);
     }
-    const int ms = (int)((esp_timer_get_time() - t0) / 1000);
-    ESP_LOGI(TAG, "%d frames in %d ms", frames, ms);
+    ESP_LOGI(TAG, "%d frames in %d ms, the word until %d ms", s.frames, (int)(real_time() * 1000), (int)(go * 1000));
     home(esp_timer_get_time() /
          1000);  // (the home screen with nothing over it: its next own frame can be a second away)
     board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());
-    if (ms < (int)(T_END * 1000)) {
-        led_ring_startup(false);
+    if (touch) {
+        led_ring_startup(LED_START_OFF);
         input_flush();
     }
-    anim_free(a);
+    end_all();
 }
 
 #endif  // CONFIG_TFN_STARTUP_ANIM

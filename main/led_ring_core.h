@@ -7,7 +7,8 @@
 // 3. the arc: a value (the volume) from the top clockwise, for a moment;
 // 4. the notice: three slow breaths;
 // 5. the start animation of the board (startup_anim.h): a flash at its burst, a flash at the explosion of the logo, a
-//    light that turns with the pieces and stops at the top, then the glow;
+//    light that turns with the pieces and stops at the top, then the glow. While the logo waits for the system, a light
+//    turns on the ring;
 // 6. the alarm: two pulses a second until its end (under 3 a second: no risk for people sensitive to flashes).
 #pragma once
 #include <math.h>
@@ -25,6 +26,8 @@
 #define LR_PULSE_MS  500
 #define LR_GLOW      0.10f  // the glow, as a part of the full light
 #define LR_START_MS  2500
+#define LR_HOLD_MS   1400  // the time of the animation stops here until the system is ready
+#define LR_LAP_MS    1100  // one turn of the light in that time
 
 typedef struct {
     int n;            // the LEDs
@@ -37,6 +40,7 @@ typedef struct {
     int64_t alarm_end;
 #if CONFIG_TFN_STARTUP_ANIM
     int64_t start_at;  // the start animation
+    int64_t start_go;  // the end of its hold (0 = the logo still waits for the system)
 #endif
     float arc;  // 0..1 = the part of the ring; the part over 1 shows in the warm colour from the top again
 } led_ring_t;
@@ -69,6 +73,12 @@ static inline float lr_part(float t, float from, float len)
     const float u = (t - from) / len;
     return u < 0 ? 0 : u > 1 ? 1 : u;
 }
+// a light at an angle (from the top, clockwise) with a soft front and a long tail
+static inline float lr_comet(float angle, int i, int n)
+{
+    const float behind = fmodf(angle - 360 * (float)i / (float)n + 720, 360);
+    return behind > 330 ? (behind - 330) / 30 : expf(-behind / 75);
+}
 static inline float lr_start(float t, int i, int n, float rest)
 {
     const float a = 1 - lr_part(t, 0.2f, 0.7f), b = 1 - lr_part(t, 1.61f, 0.5f), c = 1 - lr_part(t, 1.56f, 0.8f);
@@ -76,11 +86,8 @@ static inline float lr_start(float t, int i, int n, float rest)
                       : t < 1.56f ? 0.08f + 0.82f * a * a * a
                       : t < 1.61f ? 0.08f + 0.92f * lr_part(t, 1.56f, 0.05f)
                                   : 0.14f + 0.86f * b * b * b;
-    const float comet = lr_part(t, 1.68f, 0.2f) * (1 - lr_part(t, 2.24f, 0.25f)),
-                behind = fmodf(360 * (1 - c * c * c) - 360 * (float)i / (float)n + 720, 360),
-                end = lr_part(t, 2.24f, 0.26f);
-    return all + (rest - all) * end +
-           comet * (behind > 330 ? (behind - 330) / 30 : expf(-behind / 75));  // (a soft front, a long tail)
+    const float comet = lr_part(t, 1.68f, 0.2f) * (1 - lr_part(t, 2.24f, 0.25f)), end = lr_part(t, 2.24f, 0.26f);
+    return all + (rest - all) * end + comet * lr_comet(360 * (1 - c * c * c), i, n);
 }
 #endif
 
@@ -97,7 +104,9 @@ static inline bool led_ring_draw(const led_ring_t *r, int64_t now, uint8_t (*rgb
     const bool on_arc = r->arc_at && arc < LR_ARC_MS + LR_ARC_FADE;
     const bool on_spark = r->spark_at && spark < LR_SPARK_MS;
 #if CONFIG_TFN_STARTUP_ANIM
-    const bool on_start = r->start_at && now - r->start_at < LR_START_MS;
+    const int64_t held = r->start_at ? now - r->start_at - LR_HOLD_MS : 0;  // (the time in the hold)
+    const int64_t start = r->start_go ? LR_HOLD_MS + now - r->start_go : held > 0 ? LR_HOLD_MS : LR_HOLD_MS + held;
+    const bool on_start = r->start_at && start < LR_START_MS;
 #else
     const bool on_start = false;
 #endif
@@ -109,7 +118,12 @@ static inline bool led_ring_draw(const led_ring_t *r, int64_t now, uint8_t (*rgb
             lr_add(px[i], 0xFFA030, lr_wave(alarm, LR_PULSE_MS));
 #if CONFIG_TFN_STARTUP_ANIM
         } else if (on_start) {
-            lr_add(px[i], r->accent, lr_start((float)(now - r->start_at) / 1000, i, n, r->glow ? LR_GLOW : 0));
+            lr_add(px[i], r->accent, lr_start((float)start / 1000, i, n, r->glow ? LR_GLOW : 0));
+            if (held > 0 && !r->start_go) {
+                lr_add(px[i], r->accent,
+                       0.45f * lr_part((float)held, 0, 300) *
+                               lr_comet(360 * (float)(held % LR_LAP_MS) / LR_LAP_MS, i, n));
+            }
 #endif
         } else if (on_notice) {
             lr_add(px[i], r->accent, LR_GLOW + 0.7f * lr_wave(notice, LR_BREATH_MS));

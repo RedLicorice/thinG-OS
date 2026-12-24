@@ -4,6 +4,12 @@
 #include <stdbool.h>
 #include "board.h"
 
+typedef enum {
+    LED_START_OFF,   // a touch ended it
+    LED_START_WORD,  // the word comes, then it waits for the system
+    LED_START_BANG,  // the wait ends: the explosion
+} led_start_t;
+
 #if BOARD_LED_RING
 
 void led_ring_init(void);  // main.c, after the settings and the theme
@@ -20,7 +26,7 @@ void led_ring_arc(int value, int max);  // a value that the user changes now (th
 void led_ring_notice(void);             // the banner of a notice shows
 void led_ring_alarm(int ms);            // an alarm sounds for ms
 #if CONFIG_TFN_STARTUP_ANIM
-void led_ring_startup(bool on);  // the start animation begins; false = a touch ended it (startup_anim.h)
+void led_ring_startup(led_start_t part);  // the parts of the start animation (startup_anim.h)
 #endif
 void led_ring_refresh(void);        // the theme or the turn of the picture changed
 void led_ring_console(char *args);  // the console "ring"
@@ -49,9 +55,9 @@ static inline void led_ring_alarm(int ms)
 static inline void led_ring_refresh(void)
 {
 }
-static inline void led_ring_startup(bool on)
+static inline void led_ring_startup(led_start_t part)
 {
-    (void)on;
+    (void)part;
 }
 
 #endif

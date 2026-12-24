@@ -131,9 +131,13 @@ void led_ring_notice(void)
 }
 
 #if CONFIG_TFN_STARTUP_ANIM
-void led_ring_startup(bool on)
+void led_ring_startup(led_start_t part)
 {
-    CHANGE(s.r.start_at = on ? ms_now() : 0);
+    const int64_t t = ms_now();
+    CHANGE(s.r.start_at = part == LED_START_OFF    ? 0
+                          : part == LED_START_WORD ? t
+                                                   : s.r.start_at;
+           s.r.start_go = part == LED_START_BANG ? t : 0);
 }
 #endif
 

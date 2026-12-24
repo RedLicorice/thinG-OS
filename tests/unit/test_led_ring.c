@@ -58,18 +58,23 @@ int main(void)
     CHECK(led_ring_draw(&r, 9000 + LR_PULSE_MS / 2, s_px) && lit(200) == 12 && s_px[0][2] < 20);
     CHECK(led_ring_draw(&r, 11000, s_px) && lit(0) == 12);  // (the notice still breathes)
     CHECK(!led_ring_draw(&r, 9000 + LR_BREATHS * LR_BREATH_MS, s_px) && lit(0) == 0);
-    // the start animation: dark, a flash, the light that turns, one more flash, then the glow with no step
+    // the start animation: dark, a flash, then a light that turns as long as the logo waits for the system
     r = ring();
     r.start_at = 1000;
     CHECK(led_ring_draw(&r, 1100, s_px) && lit(0) == 0);
     CHECK(led_ring_draw(&r, 1200, s_px) && lit(200) == 12);
-    CHECK(led_ring_draw(&r, 2400, s_px) && lit(0) == 12 && lit(40) == 0);
-    CHECK(led_ring_draw(&r, 2610, s_px) && lit(250) == 12);
-    CHECK(led_ring_draw(&r, 3240, s_px) && s_px[0][0] > 200 && s_px[11][0] > s_px[10][0] &&
+    CHECK(led_ring_draw(&r, 2380, s_px) && lit(0) == 12 && lit(40) == 0);
+    const int64_t turn = 1000 + LR_HOLD_MS + 5 * LR_LAP_MS;
+    CHECK(led_ring_draw(&r, turn, s_px) && s_px[0][0] > s_px[11][0] && s_px[11][0] > s_px[10][0] && s_px[1][0] < 40);
+    CHECK(led_ring_draw(&r, turn + LR_LAP_MS / 2, s_px) && s_px[6][0] > 100 && s_px[7][0] < 40);
+    // the system is ready: a flash, the light that turns to the top, then the glow with no step
+    r.start_go = 9000;
+    CHECK(led_ring_draw(&r, 9000 + 1610 - LR_HOLD_MS, s_px) && lit(250) == 12);
+    CHECK(led_ring_draw(&r, 9000 + 2240 - LR_HOLD_MS, s_px) && s_px[0][0] > 200 && s_px[11][0] > s_px[10][0] &&
           s_px[1][0] < s_px[0][0] / 2);
-    CHECK(led_ring_draw(&r, 1000 + LR_START_MS - 1, s_px));
+    CHECK(led_ring_draw(&r, 9000 + LR_START_MS - LR_HOLD_MS - 1, s_px));
     const int last = s_px[6][0];
-    CHECK(!led_ring_draw(&r, 1000 + LR_START_MS, s_px) && abs(last - s_px[6][0]) < 4);
+    CHECK(!led_ring_draw(&r, 9000 + LR_START_MS - LR_HOLD_MS, s_px) && abs(last - s_px[6][0]) < 4);
     // the setting OFF: dark, and no frames
     r = ring();
     r.light = 0;

@@ -846,14 +846,14 @@ static UINT j_out(JDEC *jd, void *bm, JRECT *r)
     }
     return 1;
 }
-bool sysui_splash(void)
+void sysui_splash(void)
 {
     if (!store_get("splash_on", 0)) {
-        return false;
+        return;
     }
     FILE *fp = fopen("/data/splash.jpg", "rb");
     if (!fp) {
-        return false;
+        return;
     }
     fseek(fp, 0, SEEK_END);
     long n = ftell(fp);
@@ -880,7 +880,7 @@ bool sysui_splash(void)
     heap_caps_free(buf);
     heap_caps_free(work);
     if (!ok) {
-        return false;
+        return;
     }
     board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());
     board_backlight(g_settings.brightness);
@@ -905,7 +905,6 @@ bool sysui_splash(void)
         vTaskDelay(pdMS_TO_TICKS(30));
     }
     input_flush();
-    return true;
 }
 
 // ---------------------------------------------------------------- the speaker sweep

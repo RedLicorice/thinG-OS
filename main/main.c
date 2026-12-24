@@ -434,6 +434,20 @@ static void start_home(int64_t t)
     }
 }
 
+// The logo of the start stays until this is true: the board knows the time (a board with no clock chip gets it from the
+// network), or it cannot get it.
+static bool start_ready(void)
+{
+    app_task_calls();  // (the calls of the other tasks do not wait for the end of the logo)
+    if (clock_time_ok() || !wifi_saved() || wifi_user_off()) {
+        return true;
+    }
+    if (wifi_ip()[0]) {
+        clock_sync();  // (not before: a request with no network is lost, and the next one comes 5 s later)
+    }
+    return false;
+}
+
 void app_main(void)
 {
     s_calls = xQueueCreate(16, sizeof(void (*)(void)));
@@ -483,6 +497,9 @@ void app_main(void)
     led_ring_init();
     usb_audio_boot();    // SOUND TO USB (the setting): the board as a USB sound input
     board_backlight(0);  // on after the first frame
+    if (!rfn_radio_boot()) {
+        startup_anim_begin(app_menu.round);  // the logo, while the start goes on
+    }
 
     for (size_t i = 0; i < sizeof(ALL_APPS) / sizeof(ALL_APPS[0]); i++) {
         if (ALL_APPS[i]->init) {
@@ -506,8 +523,9 @@ void app_main(void)
     tfn_pool_init();  // the pool (tfn_pool.h): the roster file and the NVS secrets (no pool: as before)
 
     vTaskDelay(pdMS_TO_TICKS(20));  // first IMU samples
+    startup_anim_join();
     switch_app(&app_menu, tfn_now_ms());
-    const bool splash = sysui_splash();  // the start picture, when the manager set one
+    sysui_splash();  // the start picture, when the manager set one
     if (tfn_safe_mode()) {
         sysui_message("SAFE MODE: THE INSTALLED APPS DO NOT LOAD UNTIL THE NEXT START", 10);
     }
@@ -521,10 +539,8 @@ void app_main(void)
     mai_active_at = mai_touch_at = mai_hand_at = tfn_now_ms();
     imu_gravity_phys(&mai_ref_g[0], &mai_ref_g[1], &mai_ref_g[2]);
     power_init();
-    alarm_init();  // the alarms of CLOCK and the clock chip (alarm.h)
-    if (!splash && !rfn_radio_boot()) {
-        startup_anim_run(start_home);  // the logo, then the first frame of the home screen
-    }
+    alarm_init();                               // the alarms of CLOCK and the clock chip (alarm.h)
+    startup_anim_end(start_home, start_ready);  // the logo waits for the system, then the home screen comes
 
     s_fps_t0 = tfn_now_ms();
     for (;;) {
