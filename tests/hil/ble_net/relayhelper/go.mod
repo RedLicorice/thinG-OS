@@ -2,7 +2,7 @@ module relayhelper
 
 go 1.27.4
 
-require github.com/RedLicorice/tfn-companion/core v0.0.0
+require github.com/RedLicorice/thinG-companion/core v0.0.0
 
 require (
 	github.com/google/btree v1.1.2 // indirect
@@ -13,4 +13,4 @@ require (
 	gvisor.dev/gvisor v0.0.0-20261221214144-a3d0ba14ccbe // indirect
 )
 
-replace github.com/RedLicorice/tfn-companion/core => ../../../../../tfn-companion/core
+replace github.com/RedLicorice/thinG-companion/core => ../../../../../thinG-companion/core

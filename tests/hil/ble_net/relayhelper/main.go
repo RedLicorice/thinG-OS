@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/RedLicorice/tfn-companion/core/relay"
-	"github.com/RedLicorice/tfn-companion/core/wire"
+	"github.com/RedLicorice/thinG-companion/core/relay"
+	"github.com/RedLicorice/thinG-companion/core/wire"
 )
 
 func main() {

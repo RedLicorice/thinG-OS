@@ -1,6 +1,6 @@
 # BLE NET end-to-end test on Linux: a bleak central that bonds with the board, subscribes to tx and runs the Go relay
 # core (relayhelper.bin) as the phone side. Usage: central.py <board address> <seconds> [helper]
-# The helper: `go build -o relayhelper.bin` in relayhelper/ (needs the tfn-companion checkout next to tfn-os). The
+# The helper: `go build -o relayhelper.bin` in relayhelper/ (needs the thinG-companion checkout next to tfn-os). The
 # board must run a test firmware with CONFIG_TFN_BLE_NET_TEST_ANY_BOND=y (a bonded PC stands in for the iPhone).
 # interop.c: the firmware wire codec against the same helper over pipes, no radio.
 import asyncio
