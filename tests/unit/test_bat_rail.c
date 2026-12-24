@@ -1,5 +1,5 @@
 // The unit test of the battery of a board that measures its supply (main/bat_rail.h): the plug in and out, a low USB, the
-// estimate on the charger, a start on the USB.
+// estimate on the charger, a start on the USB, the trim of the scale.
 // Build and run: python tests/unit/run.py
 #include "bat_rail.h"
 #include <stdio.h>
@@ -26,39 +26,46 @@ static void run(bat_rail_t *b, float mv, bool pc, int kept, int secs)
 
 int main(void)
 {
-    bat_rail_t b = {.pct = -1};
+    bat_rail_t b = {.pct = -1, .trim = 1};
     run(&b, 3700, false, 50, 2);
     CHECK(!b.usb && (int)b.pct == 30);
     // the plug goes in: the charge does not jump to the voltage of the USB, and it goes up slowly
-    run(&b, 4250, false, 50, 2);
+    run(&b, 4620, false, 50, 2);
     CHECK(b.usb && (int)b.pct == 30);
-    run(&b, 4210, false, 50, 900);
+    run(&b, 4580, false, 50, 900);
     CHECK(b.usb && (int)b.pct == 40);
-    // a long time on the charger: full, not more
-    run(&b, 4250, false, 50, 4 * 3600);
-    CHECK(b.usb && b.pct == 100);
-    // the plug goes out: the cell again, at once
+    // the plug goes out after a short charge: the cell again, at once, and no trim
     run(&b, 3950, false, 50, 2);
-    CHECK(!b.usb && (int)b.pct == 72);
-    // a weak USB, under the voltage of a full cell: the jump tells it
-    run(&b, 4130, false, 50, 60);
+    CHECK(!b.usb && (int)b.pct == 72 && b.trim == 1);
+    // a weak USB: the jump tells it
+    run(&b, 4350, false, 50, 60);
     CHECK(b.usb && (int)b.pct == 72);
-    // a full cell after the plug: the cell as soon as it is under the lowest USB
-    run(&b, 4130, false, 50, 4 * 3600);
-    run(&b, 4070, false, 50, 60);
-    CHECK(!b.usb && (int)b.pct == 88);
+    // a full cell is never the USB
+    bat_rail_t f = {.pct = -1, .trim = 1};
+    run(&f, 4200, false, 50, 60);
+    CHECK(!f.usb && f.pct == 100);
     // a PC with a weak cable: still the USB
-    run(&b, 4100, true, 50, 60);
+    run(&b, 4250, true, 50, 60);
     CHECK(b.usb);
     // a start on the USB: the charge that was saved
-    bat_rail_t c = {.pct = -1};
-    run(&c, 4133, false, 35, 2);
+    bat_rail_t c = {.pct = -1, .trim = 1};
+    run(&c, 4500, false, 35, 2);
     CHECK(c.usb && (int)c.pct == 35);
     // noise between the two values does not change the source
-    bat_rail_t d = {.pct = -1};
-    run(&d, 4250, false, 35, 20);
-    run(&d, 4110, false, 35, 60);
-    CHECK(d.usb);
+    run(&c, 4360, false, 35, 60);
+    CHECK(c.usb);
+    // a long time on the charger: full; the plug goes out: the full cell corrects a scale that is 4 % low
+    run(&c, 4500, false, 35, 5 * 3600);
+    CHECK(c.usb && c.pct == 100);
+    run(&c, 3965, false, 35, 2);
+    CHECK(!c.usb && c.trim > 1.04f && c.trim < 1.043f && (int)c.mv == BAT_RAIL_FULL_MV && c.pct > 90);
+    run(&c, 3552, false, 35, 20);  // (3700 mV)
+    CHECK((int)c.pct == 29 || (int)c.pct == 30);
+    // a value that is too far away is not an error of the scale (an empty or bad cell)
+    run(&c, 4500, false, 35, 6 * 3600);
+    const float old = c.trim;
+    run(&c, 3300, false, 35, 2);
+    CHECK(!c.usb && c.trim == old);
     puts(s_fail ? "bat_rail: FAIL" : "bat_rail: OK");
     return s_fail != 0;
 }

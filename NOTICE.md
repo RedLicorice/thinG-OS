@@ -238,6 +238,13 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
   1.3.5, Copyright 2023-2026 Espressif Systems (Shanghai) CO LTD.
 - **Licence:** the Apache License 2.0 (`components/elf_loader/license.txt`).
 
+## The ADC calibration of the ESP32-S31 (ESP-IDF)
+
+- **Files:** `boards/f318/adc_s31.h` (changed: only the unit ADC2 and its P channels, with the public driver of
+  ESP-IDF 6.1).
+- **Source:** [ESP-IDF](https://github.com/espressif/esp-idf) 6.1.1, Copyright 2026 Espressif Systems (Shanghai) CO LTD.
+- **Licence:** the Apache License 2.0.
+
 ## TJpgDec (the JPEG decoder on the Tab5)
 
 - **Files:** `third_party/tjpgd/tjpgd_p4.c` (only for the ESP32-P4: the ESP32-S3 has TJpgDec in its ROM) and
