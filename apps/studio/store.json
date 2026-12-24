@@ -1,6 +1,5 @@
 {
  "studio": {
-  "en": "A song sequencer with 6 tracks: drums, bass, chords, keys, lead and voice. 16 instruments, 8 patterns of 16 or 32 steps, a song chain, and voice samples that you record with the microphone. It saves 4 songs, exports, and loads MIDI files.",
-  "he": "סקוונסר שירים עם 6 ערוצים: תופים, בס, אקורדים, קלידים, סולו וקול. 16 כלים, 8 תבניות של 16 או 32 צעדים, שרשרת שיר ודגימות קול שמקליטים במיקרופון. שומר 4 שירים, מייצא וטוען קבצי MIDI."
+  "en": "A song sequencer with 6 tracks: drums, bass, chords, keys, lead and voice. 16 instruments, 8 patterns of 16 or 32 steps, a song chain, and voice samples that you record with the microphone. It saves 4 songs, exports, and loads MIDI files."
  }
 }

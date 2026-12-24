@@ -1,6 +1,5 @@
 {
  "pads": {
-  "en": "Chord pads with an arpeggiator, beats and an 8-bar sequencer. Hold a pad to play its chord, with many fingers at once. A colour strip sets the chord type, and sliders change cutoff, range, gate and mix. Tilt changes the sound. Export your loop.",
-  "he": "פדים של אקורדים עם ארפג'יאטור, ביטים וסקוונסר של 8 תיבות. החזיקו פד כדי לנגן את האקורד, גם בכמה אצבעות יחד. פס צבע קובע את סוג האקורד, ומחוונים משנים את CUTOFF, RANGE, GATE ו-MIX. ההטיה משנה את הצליל. אפשר לייצא את הלופ."
+  "en": "Chord pads with an arpeggiator, beats and an 8-bar sequencer. Hold a pad to play its chord, with many fingers at once. A colour strip sets the chord type, and sliders change cutoff, range, gate and mix. Tilt changes the sound. Export your loop."
  }
 }

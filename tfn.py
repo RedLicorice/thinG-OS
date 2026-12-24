@@ -10,6 +10,7 @@
                 [--store-pub K --ota-pub K]     (a release build: the public keys that main/tfn_release_keys.h holds)
   python tfn.py flash <kind> --port P [--first-time] [--dry-run]
   python tfn.py publish <kind> [--notes TEXT]    sign the build and put it into the folder of the update server
+  python tfn.py store [--out DIR]                build and sign the apps of apps_gos/store_list.json: the app store
   python tfn.py monitor --port P                the console of a board (DTR and RTS stay low: no reset)
   python tfn.py test [--quick] [--only a,b]     the host checks of CI
   python tfn.py sim [--headless] [args]         the desktop simulator (simulator/run.py, or smoke.py --headless)
@@ -885,6 +886,57 @@ def cmd_publish(a):
     return 0
 
 
+def same_package(a, b):
+    """True when two package folders have the same app: only the build number (code=) and the signature differ."""
+    def facts(d):
+        out = {}
+        for f in os.listdir(d):
+            if f in ('manifest.txt', 'app.elf', 'icon.bin', 'watch.elf'):
+                with open(os.path.join(d, f), 'rb') as h:
+                    out[f] = h.read()
+        out['manifest.txt'] = [x for x in out.get('manifest.txt', b'').split(b'\n') if not x.startswith(b'code=')]
+        return out
+    return os.path.isdir(a) and os.path.isdir(b) and facts(a) == facts(b)
+
+
+def cmd_store(a):
+    """Build the apps of the store list and make the signed static store (sdk/docs/store.md). An app that did not change
+    keeps its build number, so the boards show an update only for an app that did."""
+    index = tool_module('store_index')
+    with open(a.list, encoding='utf-8') as f:
+        doc = json.load(f)
+    if not os.path.isfile(a.key):
+        raise Stop('no store key %s' % a.key)
+    pkgs = os.path.join(ROOT, 'build_dev', 'store_pkgs')
+    shutil.rmtree(pkgs, ignore_errors=True)
+    for app in doc['apps']:
+        if run([sys.executable, os.path.join(ROOT, 'sdk', 'tools', 'mk_app.py'), 'app_' + app, '--kinds',
+                ','.join(doc['kinds']), '--nosign'], False, cwd=ROOT):
+            raise Stop('the app %s does not build' % app)
+        old = [os.path.join(a.out, 'apps', app, k) for k in doc['kinds']]
+        new = [os.path.join(ROOT, 'sdk', 'out', app, k) for k in doc['kinds']]
+        for k in new:
+            if not os.path.isfile(os.path.join(k, 'manifest.txt')):
+                raise Stop('no package %s: build the firmware of that kind first (python tfn.py build)' % k)
+        keep = all(same_package(o, n) for o, n in zip(old, new))
+        print('%s: %s' % (app, 'no change' if keep else 'NEW'))
+        for src, k in zip(old if keep else new, doc['kinds']):
+            shutil.copytree(src, os.path.join(pkgs, app, k))
+    # (a new folder, then the swap: an app that left the list also leaves the store)
+    tmp = a.out.rstrip('/') + '.new'
+    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        index.make(pkgs, tmp, a.key, kinds=doc['kinds'])
+        index.check_store(index.folder_getter(tmp), index.parse_pub(a.key), doc['kinds'])
+    except index.StoreError as e:
+        raise Stop(str(e))
+    shutil.rmtree(a.out, ignore_errors=True)
+    os.replace(tmp, a.out)
+    shutil.rmtree(pkgs)
+    print('STORE OK: %d apps in %s' % (len(doc['apps']), a.out))
+    return 0
+
+
 def cmd_monitor(a):
     try:
         import serial
@@ -1133,6 +1185,11 @@ def parser():
     s.add_argument('--key', default=os.path.expanduser('~/.config/tfn-ota/ota.pem'), help='the private update key')
     s.add_argument('--dir', default=os.path.expanduser('~/.local/share/tfn-updates'), help='the folder of the server')
     s.add_argument('--build-dir', default='')
+    s = sub.add_parser('store', help='build and sign the apps of the store list: the static store')
+    s.add_argument('--list', default=os.path.join(ROOT, 'apps_gos', 'store_list.json'), help='the kinds and the apps')
+    s.add_argument('--key', default=os.path.expanduser('~/.config/tfn-ota/store.pem'), help='the private store key')
+    s.add_argument('--out', default=os.path.join(ROOT, 'build_dev', 'store'),
+                   help='the store folder; its packages of before keep their build number when nothing changed')
     s = sub.add_parser('monitor', help='the console of a board')
     s.add_argument('--port', required=True, help='the port (also a pyserial URL, for example loop://)')
     s.add_argument('--baud', type=int, default=115200)
@@ -1178,6 +1235,8 @@ def main(argv=None):
             return cmd_flash(a)
         if a.cmd == 'publish':
             return cmd_publish(a)
+        if a.cmd == 'store':
+            return cmd_store(a)
         if a.cmd == 'monitor':
             return cmd_monitor(a)
         if a.cmd == 'test':

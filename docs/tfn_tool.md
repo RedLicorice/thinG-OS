@@ -35,6 +35,7 @@ On Linux, your user must be in the group of the serial ports (`dialout` on most 
 | `tfn ports [--mac] [--all]` | Shows the serial ports with their USB VID:PID and the kinds that can have that ID. It opens no port. `--mac` reads the MAC of each board with esptool: this resets the board. |
 | `tfn build <kind> [--version X.Y.Z --store-pub K --ota-pub K [--ota-mode M]] [--dry-run]` | Builds the firmware with `idf.py` into `build_dev/<kind>`. The sdkconfig of the kind is `build_dev/<kind>/sdkconfig`. `--version` makes a release build (the default is a DEV build with the version `DEV-<time>-<random>`). |
 | `tfn flash <kind> --port P [--first-time] [--dry-run]` | Writes the build to a board by USB. |
+| `tfn store [--out DIR]` | Builds the apps of `apps_gos/store_list.json` and makes the signed app store (`sdk/docs/store.md`, section 7). |
 | `tfn monitor --port P` | Shows the console of a board. A line that you type goes to the console. DTR and RTS stay low, so the board does not reset. |
 | `tfn test [--quick] [--only a,b] [--list]` | Runs the host checks of CI. `--quick` does not build the fuzz. |
 | `tfn sim [--headless] [args]` | Starts the simulator (`simulator/run.py`). `--headless` runs the smoke test of all apps with no window and no sound (`simulator/smoke.py --headless`). The other arguments go to the script. |

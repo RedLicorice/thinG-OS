@@ -231,8 +231,9 @@ A copy, a delete and an install are jobs with a progress bar and STOP.
 ## 6. The STORE
 
 The STORE gets apps from a manager on your network. A board with no manager gets them from the static store: a
-web site with a signed list of the apps and the app files (the default is the site of the public release,
-`TFN_STATIC_STORE_URL` in `main/tfn_defaults.h`). A trusted store key must sign the list (section 6.2).
+web site with a signed list of the apps and the app files (the default is the store of thinG OS, the GitHub page of
+[thinG-OS-apps](https://github.com/RedLicorice/thinG-OS-apps): `TFN_STATIC_STORE_URL` in `main/tfn_defaults.h`). A
+trusted store key must sign the list (section 6.2).
 
 - **The tabs:** FOR YOU (the recommended apps that are not on the board), GAMES, UTIL, UPDATES (the installed apps that
   have a newer version), INSTALLED. A tap on the tab name, or a swipe up or down, goes to the next tab. A swipe left or

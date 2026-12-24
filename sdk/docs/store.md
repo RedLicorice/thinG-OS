@@ -156,6 +156,17 @@ The web page `store.html` of the site reads the index, checks its signature, and
 of its size and SHA-256. The person installs the files with the web page of the board (`/apps`, "Install an app
 file") or from the SD card (FILES > INSTALL). The STORE app of the board reads only a manager now.
 
+**The store of thinG OS** is the branch `gh-pages` of [thinG-OS-apps](https://github.com/RedLicorice/thinG-OS-apps):
+https://redlicorice.github.io/thinG-OS-apps/store/. The list of its apps and board kinds is `apps_gos/store_list.json`.
+After the firmware builds of those kinds (`tfn.py build <kind>`) and `sh sdk/tools/host/build.sh watcher`:
+
+```
+python tfn.py store --out <clone of gh-pages>/store
+```
+
+It builds each app, keeps the package of an app that did not change (so no board sees an update of it), signs all with
+the store key (`~/.config/tfn-ota/store.pem`, never in git) and checks the result. Then commit and push `gh-pages`.
+
 ### 7.1 The data packs of the static store
 
 An app that reads big files from the SD card (pictures, music) has a data pack. The file `pack.json` in the app

@@ -20,9 +20,14 @@
 #endif
 
 // The public key of the app store: an uncompressed P-256 point (65 byte values, the first one 0x04). The private key
-// stays with the store. With no key (all zeros), the check of each signature fails, so the board installs no signed app.
+// stays with the store. The default is the key of the store of thinG OS (TFN_STATIC_STORE_URL; key ID db7248674ae7ec99).
+// With no key (0), the check of each signature fails, so the board installs no signed app.
 #ifndef TFN_STORE_PUBKEY_BYTES
-#define TFN_STORE_PUBKEY_BYTES 0
+#define TFN_STORE_PUBKEY_BYTES                                                                                         \
+    0x04, 0xec, 0xbc, 0x3b, 0xae, 0x99, 0x76, 0x48, 0xd9, 0x87, 0xea, 0xf8, 0x3d, 0xee, 0xfc, 0x06, 0xf4, 0xf9, 0xc9,  \
+            0x65, 0x43, 0x2d, 0x49, 0x85, 0x12, 0x41, 0xc4, 0xcb, 0xbd, 0x34, 0xae, 0x3b, 0x07, 0xc6, 0x2d, 0x17,      \
+            0xa4, 0x1c, 0x6b, 0x12, 0xea, 0x62, 0x64, 0x63, 0x0c, 0x57, 0x88, 0x0b, 0x50, 0x98, 0x7f, 0x5b, 0x55,      \
+            0xcb, 0x69, 0xaa, 0xbd, 0xb3, 0x84, 0x81, 0x5b, 0x48, 0x08, 0x20, 0x6d
 #endif
 // A second built-in key of the app store (the same form): room for a new store key. With no key (all zeros), only key
 // 1 and the keys that the board owner adds (SETUP > TRUSTED PUBLISHERS, main/tfn_pub.h) count.
@@ -34,7 +39,7 @@
 // the app files of sdk/tools/store_index.py. A board with no manager uses it (the store source AUTO), and the board
 // owner can set another address. HTTPS only.
 #ifndef TFN_STATIC_STORE_URL
-#define TFN_STATIC_STORE_URL "https://tfnos.github.io/tfn-os/store/"
+#define TFN_STATIC_STORE_URL "https://redlicorice.github.io/thinG-OS-apps/store/"
 #endif
 // The store source of a board with no setting (main/tfn_sstore.h): 0 = AUTO (the manager when the board knows one,
 // else the static store), 1 = MGR (the manager only: the board never asks the static store), 2 = STATIC.

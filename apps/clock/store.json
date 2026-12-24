@@ -1,6 +1,5 @@
 {
  "clock": {
-  "en": "A big clock face with the date, alarms that ring also when another app is open (snooze, days, sounds, a night mode) and a world clock of 46 cities. The board keeps the time in its clock chip. English and Hebrew.",
-  "he": "שעון גדול עם התאריך, השכמות שמצלצלות גם כשאפליקציה אחרת פתוחה (נודניק, ימים, צלילים, מצב לילה) ושעון עולמי של 46 ערים. הלוח שומר את השעה בשבב השעון. אנגלית ועברית."
+  "en": "World clock, alarms, a timer and a stopwatch. The alarms ring also when another app is open (snooze, days, sounds, a night mode). The board keeps the time in its clock chip."
  }
 }
