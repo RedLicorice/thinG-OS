@@ -9,6 +9,8 @@
 
 static int s_act = -1;         // the zone that the finger holds now (it shows brighter)
 static int s_act_arg;          //  (and its arg)
+static int s_knob;             // what the knob turns (rs_input.inc THE KNOB): E_CENTRE, B_SWING, P_*, E_BAND or E_NONE
+static int s_knob_step = -1;   //  (E_BAND: this step; -1: the whole ring)
 static int64_t s_now;          // the time of the frame (ms)
 static float s_ph;             // the place of the arm: 16th notes from the start
 static int64_t s_flash_t[NR];  // the last step that sounded on each ring: when
@@ -272,7 +274,11 @@ static void centre_static(void)
 {
     float rc = L.rc, k = rc / 50;
     p_disc(L.cx, L.cy, rc, rgb(14, 16, 28), 256, false);
-    p_ring(L.cx, L.cy, rc - 0.8f * k, 1.6f * k, s_act == E_CENTRE ? rgb(160, 170, 255) : C_EDGE, 256, false);
+    p_ring(L.cx, L.cy, rc - 0.8f * k, 1.6f * k,
+           s_act == E_CENTRE                   ? rgb(160, 170, 255)
+           : BOARD_WHEEL && s_knob == E_CENTRE ? C_GOLD
+                                               : C_EDGE,
+           256, false);
     char b[16];
     snprintf(b, sizeof b, "%d", P->bpm);
     const font_t *f = L.kind == L_BAR ? L.fv : MF(rc > 40 ? &MF_N28 : &MF_N20);
@@ -315,7 +321,12 @@ static void rim_static(void)
         bool act = s_act == h->id;
         float a0 = h->e + 0.02f, a1 = h->f - 0.02f, am = (h->e + h->f) / 2;
         p_arc(L.cx, L.cy, rm, L.R - L.rim0 - 2 * k, a0, a1, act ? rgb(40, 44, 76) : rgb(17, 19, 32), 256, false);
-        p_arc(L.cx, L.cy, L.rim0 + 2 * k, 2 * k, a0, a1, act ? rgb(170, 180, 255) : C_EDGE, 256, false);
+        const bool knob = BOARD_WHEEL && s_knob == h->id;
+        p_arc(L.cx, L.cy, L.rim0 + 2 * k, (knob ? 4 : 2) * k, a0, a1,
+              knob  ? C_GOLD
+              : act ? rgb(170, 180, 255)
+                    : C_EDGE,
+              256, false);
         char lbl[40], val[40];
         int ic;
         elem_text(h->id, h->arg, lbl, val, &ic);
@@ -358,6 +369,9 @@ static void zoom_step(int k)
     const ring_t *g = &P->r[s_sel];
     float dr = zoom_dot(g->n), x, y, pr, kk = L.s;
     zoom_dot_pos(k, &x, &y, &pr);
+    if (BOARD_WHEEL && s_knob == E_BAND && s_knob_step == k) {
+        p_ring(x, y, dr * 1.25f, 2.4f * kk, C_GOLD, 256, false);
+    }
     bool on = audible(P, s_sel);
     int f = on ? 100 : 35;
     if (g->vel[k]) {
@@ -383,7 +397,9 @@ static void pad_static(const hit_t *h)
     bool act = s_act == h->id;
     float rm = (L.pin + L.pout) / 2, am = (h->e + h->f) / 2, k = L.s;
     p_arc(L.cx, L.cy, rm, L.pout - L.pin, h->e + 0.03f, h->f - 0.03f, rcol(s_sel, act ? 28 : 12), 256, false);
-    p_arc(L.cx, L.cy, L.pout - 1.5f * k, 2 * k, h->e + 0.03f, h->f - 0.03f, rcol(s_sel, act ? 90 : 40), 256, false);
+    const bool knob = BOARD_WHEEL && s_knob == h->id;
+    p_arc(L.cx, L.cy, L.pout - 1.5f * k, (knob ? 4 : 2) * k, h->e + 0.03f, h->f - 0.03f,
+          knob ? C_GOLD : rcol(s_sel, act ? 90 : 40), 256, false);
     char lbl[40], val[40];
     int ic;
     elem_text(h->id, h->arg, lbl, val, &ic);

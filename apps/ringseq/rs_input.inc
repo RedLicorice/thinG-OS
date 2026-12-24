@@ -29,9 +29,19 @@ static void edit_start(void)
     }
     s_dirty = true;
 }
+// the first thing that the knob turns on a screen: the tempo, the ring
+static void knob_first(void)
+{
+    s_knob = s_view == V_MAIN ? E_CENTRE : s_view == V_RING ? E_BAND : s_view == V_KEY ? K_KEY : E_NONE;
+    s_knob_step = -1;
+}
 static void view_go(int v)
 {
+    const bool same = v == s_view && s_knob != E_BAND;  // (the next ring: the knob keeps HITS, STEPS ...)
     s_view = v;
+    if (!same) {
+        knob_first();
+    }
     s_act = -1;
     lay_build();
     bg_all();
@@ -124,26 +134,32 @@ static float twist_unit(int id)
         return rad(4);  // LEVEL: 1 for each 4 degrees (the base gets steps of 1)
     }
 }
+static void bpm_set(int b)
+{
+    b = b < 40 ? 40 : b > 240 ? 240 : b;
+    if (b != P->bpm) {
+        P->bpm = (uint8_t)b;
+        s_dirty = true;
+        bg_hit(hit_find(E_CENTRE, 0));
+        bg_hit(hit_find(B_PLAY, 0));
+    }
+}
+static void swing_set(int b)
+{
+    b = b < 50 ? 50 : b > 75 ? 75 : b;
+    if (b != P->swing) {
+        edit_start();
+        P->swing = (uint8_t)b;
+        bg_hit(hit_find(B_SWING, 0));
+    }
+}
 static void twist_apply(void)
 {
     int u = (int)(T.acc / twist_unit(T.id) + (T.acc < 0 ? -0.5f : 0.5f));
     if (T.id == E_CENTRE) {
-        int b = T.base + u;
-        b = b < 40 ? 40 : b > 240 ? 240 : b;
-        if (b != P->bpm) {
-            P->bpm = (uint8_t)b;
-            s_dirty = true;
-            bg_hit(hit_find(E_CENTRE, 0));
-            bg_hit(hit_find(B_PLAY, 0));
-        }
+        bpm_set(T.base + u);
     } else if (T.id == B_SWING) {
-        int b = T.base + u;
-        b = b < 50 ? 50 : b > 75 ? 75 : b;
-        if (b != P->swing) {
-            edit_start();
-            P->swing = (uint8_t)b;
-            bg_hit(hit_find(B_SWING, 0));
-        }
+        swing_set(T.base + u);
     } else {
         int i = T.id - P_HITS;
         param_set(i, T.base + u);
@@ -356,6 +372,8 @@ static void tap_ring(int id, int arg)
         break;
     case E_BAND:
     case E_LANE:
+        s_knob = E_BAND;
+        s_knob_step = P->r[s_sel].vel[T.step] ? -1 : T.step;  // (a tap that lights a step gives it to the knob)
         step_tap(T.step);
         break;
     case P_HITS:
@@ -385,31 +403,102 @@ static void tap_ring(int id, int arg)
         break;
     }
 }
+static void key_pick(int id, int arg)
+{
+    if (id == K_KEY) {
+        P->key = (uint8_t)arg;
+    } else {
+        P->mode = (uint8_t)arg;
+    }
+    s_dirty = true;
+    if (!s_run && !audio_muted()) {
+        ring_t *g = &P->r[R_CHORD];
+        uint8_t v = g->vel[0];
+        int8_t no = g->note[0];
+        g->vel[0] = 2;
+        g->note[0] = 0;
+        preview(R_CHORD, 0);
+        g->vel[0] = v;
+        g->note[0] = no;
+    }
+    bg_all();
+}
 static void tap_other(int id, int arg)
 {
     if (id == K_KEY || id == K_MODE) {
         undo_push();
-        if (id == K_KEY) {
-            P->key = (uint8_t)arg;
-        } else {
-            P->mode = (uint8_t)arg;
-        }
-        s_dirty = true;
-        if (!s_run && !audio_muted()) {
-            ring_t *g = &P->r[R_CHORD];
-            uint8_t v = g->vel[0];
-            int8_t no = g->note[0];
-            g->vel[0] = 2;
-            g->note[0] = 0;
-            preview(R_CHORD, 0);
-            g->vel[0] = v;
-            g->note[0] = no;
-        }
-        bg_all();
+        key_pick(id, arg);
     } else if (id == K_DONE || id == E_CENTRE || id == B_BACK) {
         view_go(V_MAIN);
     } else if (id == S_SLOT) {
         slot_go(arg, false);
+    }
+}
+
+// ---------------------------------------------------------------- THE KNOB (BOARD_WHEEL)
+// A turn changes the thing with the gold mark (s_knob). On the rings: the tempo, or SWING after a tap on it. In a ring:
+// the ring turns; after a tap on HITS, STEPS, SOUND or LEVEL that value; after a tap that lights a step its note (a drum:
+// its accent). So the first tap on a control only gives it to the knob, the next one does what it says. In KEY: the key.
+
+#define KNOB_REST_MS 1500  // the turns with no longer rest than this are one change for UNDO
+
+static bool knob_value(int id)
+{
+    return L.kind == L_ROUND && (id == B_SWING || (id >= P_HITS && id <= P_LVL));
+}
+// a tap on the control id: true = the knob took it, and the tap does nothing more
+static bool knob_take(int id)
+{
+    if (!BOARD_WHEEL) {
+        return false;
+    }
+    const bool take = knob_value(id) && s_knob != id;
+    if (take) {
+        s_knob = id;
+        s_knob_step = -1;
+        bg_all();
+    } else if (id == E_CENTRE && s_view == V_MAIN && s_knob != E_CENTRE) {
+        knob_first();
+        bg_all();
+    }
+    return take;
+}
+static void knob_ring(int w)
+{
+    ring_t *g = &P->r[s_sel];
+    const int k = s_knob_step;
+    if (k >= 0 && k < g->n && g->vel[k]) {
+        step_value(k, (melodic(s_sel) ? g->note[k] : g->vel[k]) + w);
+    } else {
+        edit_start();
+        ring_rotate(g, w);
+        bg_values();
+    }
+}
+// each frame: the clicks since the last one
+static void knob_update(void)
+{
+    static int64_t s_at;
+    const int w = BOARD_WHEEL ? input_wheel() : 0;
+    if (!w) {
+        return;
+    }
+    if (s_now - s_at > KNOB_REST_MS && !T.down) {
+        T.edit = false;  // (a new change: UNDO goes back to here)
+    }
+    s_at = s_touch_ms = s_now;
+    if (s_knob == E_CENTRE) {
+        bpm_set(P->bpm + w);
+    } else if (s_knob == B_SWING) {
+        swing_set(P->swing + w);
+    } else if (s_knob == E_BAND) {
+        knob_ring(w);
+    } else if (s_knob == K_KEY) {
+        edit_start();
+        key_pick(K_KEY, ((P->key + 7 * w) % 12 + 12) % 12);  // (the keys of the circle go in fifths)
+    } else if (s_knob >= P_HITS && s_knob <= P_LVL) {
+        const int i = s_knob - P_HITS;
+        param_set(i, param_get(i) + w * (i == 3 ? 5 : 1));
     }
 }
 
@@ -593,6 +682,9 @@ static void input(const input_event_t *ev)
     } else if (ev->kind == IN_TAP && !T.moved && T.id != E_NONE) {
         int id = T.id;
         T.id = E_NONE;
+        if (knob_take(id)) {
+            return;
+        }
         if (s_view == V_MAIN) {
             tap_main(id, T.arg, T.x0, T.y0);
         } else if (s_view == V_RING) {
