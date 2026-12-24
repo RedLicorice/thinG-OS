@@ -1,7 +1,10 @@
 // THE START ANIMATION (startup_anim.h). A frame is a function of the time only: a slow frame makes the motion less
 // smooth, never longer. All positions are pixels of a screen of 466 x 466 from its middle; the drawing functions scale
 // them to the frame. The G is a small watch face: 53 ticks, one each 6 degrees, and the 7 free places are its opening.
-// It runs on the app task. Its memory (about 90 KB of PSRAM) lives only while it runs.
+// It runs on the app task. Its memory (about 550 KB of PSRAM, 24 KB of internal RAM) lives only while it runs.
+// THE SPEED: the frame buffer is in PSRAM, which the flush reads at the same time. So a frame clears only the tiles that
+// the last frame in this buffer drew on, the lights and the edges have no square root for each pixel, and the home
+// screen is drawn one time, while the word stands still.
 #include "startup_anim.h"
 
 #if CONFIG_TFN_STARTUP_ANIM
@@ -35,6 +38,7 @@ static const char *TAG = "start";
 #define SPIN  300.0f   // the turn of the pieces round the screen, degrees
 #define ORBIT 219.0f   // the radius of their way
 
+#define NEAR   10
 #define DOTS   ((int)(sizeof SA_DOTS / sizeof SA_DOTS[0]))
 #define TICKS  53
 #define PIECES 60
@@ -43,8 +47,14 @@ static const char *TAG = "start";
 
 #define SPARKS 790
 #define DUST   240
-#define LUT    256   // the steps of a glow, by the square of the distance
-#define GLOW   1024  // the same for the light behind all
+#define LUT    128  // the steps of a glow, by the square of the distance
+#define LEVELS 16   // the steps of its light
+#define FAINT                                                                                                          \
+    3  // the edge of a glow with less than 3 / 31 of red is not drawn: nobody sees it, and it is half of the area
+#define GLOW   1024  // the steps of the light behind all
+#define TILE   16    // the frame in tiles of 16 x 16, 32 bits for a row of tiles
+#define TROWS  32
+#define T_HOME 1.38f  // the home screen is drawn into its copy
 
 typedef struct {
     uint8_t r, g, b;
@@ -68,9 +78,14 @@ typedef struct {
     uint8_t colour;
 } dust_t;
 typedef struct {
-    float angle, way, r_in, r_out, push, start, width;
+    float r_in, r_out, push, start, width;
+    pt_t dir, tick;  // the way out of the G, the way to its tick (the length 1)
     bool gold, hour;
 } piece_t;
+typedef struct {
+    float t, land, c, s;  // a time, how far the pieces are on their ticks, the turn of all of them
+} moment_t;
+typedef uint32_t lut_t[3][LEVELS][LUT + 1];
 typedef struct {
     float scale, cx, cy;  // the frame: px = cx + x * scale
     uint32_t seed;
@@ -78,9 +93,15 @@ typedef struct {
     piece_t piece[PIECES];
     spark_t spark[SPARKS];
     dust_t dust[DUST];
-    col_t glow[3][LUT];  // white, gold, light gold
+    lut_t *glow;               // white, gold, light gold; spread colours (px_add)
+    uint8_t last[3][LEVELS];   // the first step that is too weak to see
+    uint32_t dirty[2][TROWS];  // the tiles with a picture, for each of the two frame buffers
+    uint16_t *first;           // the frame buffer of dirty[0]
+    uint16_t *home;            // the copy of the home screen
+    uint32_t lit[TROWS];       // its tiles that are not black
     uint16_t back[GLOW];
     int mx, my, mw, mh;  // the mask of "thin" in the frame
+    uint8_t *near;       // for each pixel of the mask: the way to the nearest dot of its letter, x NEAR
     uint8_t mask[];
 } anim_t;
 
@@ -150,89 +171,169 @@ static inline int imin(int a, int b)
 {
     return a < b ? a : b;
 }
-static inline void px_mix(uint16_t *p, col_t c, int k)  // k = 0..256
+// A colour in 32 bits with free bits over each part: green in the high half, red and blue in the low half.
+#define SPREAD 0x07E0F81Fu
+static inline uint32_t spread(uint16_t be)
 {
-    const int d = __builtin_bswap16(*p), r = d >> 11, g = d >> 5 & 63, b = d & 31;
-    const int v = (r + (((c.r >> 3) - r) * k >> 8)) << 11 | (g + (((c.g >> 2) - g) * k >> 8)) << 5 |
-                  (b + (((c.b >> 3) - b) * k >> 8));
-    *p = __builtin_bswap16((uint16_t)v);
+    const uint32_t d = __builtin_bswap16(be);
+    return (d | d << 16) & SPREAD;
 }
-static inline void px_add(uint16_t *p, col_t c, int k)
+static inline uint16_t pack(uint32_t v)
 {
-    const int d = __builtin_bswap16(*p);
-    const int r = imin(31, (d >> 11) + (c.r * k >> 11)), g = imin(63, (d >> 5 & 63) + (c.g * k >> 10)),
-              b = imin(31, (d & 31) + (c.b * k >> 11));
-    *p = __builtin_bswap16((uint16_t)(r << 11 | g << 5 | b));
+    return __builtin_bswap16((uint16_t)(v | v >> 16));
+}
+static inline uint32_t spread_col(col_t c)
+{
+    return spread(rgb(c.r, c.g, c.b));
+}
+static inline void px_mix(uint16_t *p, uint32_t c, int k)  // k = 0..32
+{
+    const uint32_t d = spread(*p);
+    *p = pack((d + ((c - d) * (uint32_t)k >> 5)) & SPREAD);
+}
+static inline void px_add(uint16_t *p, uint32_t c)
+{
+    uint32_t v = spread(*p) + c;
+    const uint32_t rb = v & 0x00010020u, g = v & 0x08000000u;  // (the bits over a full part)
+    v |= (rb - (rb >> 5)) | (g - (g >> 6));
+    *p = pack(v & SPREAD);
 }
 
-// a thick line with round ends and a smooth edge; a point is a disc
-static void line(const anim_t *a, pt_t p, pt_t q, float width, col_t c, float alpha)
+// ---------------------------------------------------------------- the tiles
+static inline uint32_t bits(int from, int to)  // the bits from..to
 {
-    const float x0 = a->cx + p.x * a->scale, y0 = a->cy + p.y * a->scale, dx = (q.x - p.x) * a->scale,
-                dy = (q.y - p.y) * a->scale, r = width * a->scale / 2, len2 = dx * dx + dy * dy,
-                inv = len2 > 0.0001f ? 1 / len2 : 0, far2 = (r + 0.5f) * (r + 0.5f),
-                in2 = r > 0.5f ? (r - 0.5f) * (r - 0.5f) : 0;
-    const int k = (int)(alpha * 256);
-    if (r <= 0 || k <= 0) {
+    return (0xFFFFFFFFu >> (31 - to)) & (0xFFFFFFFFu << from);
+}
+static inline uint32_t *dirty_now(anim_t *a)
+{
+    return a->dirty[g_fb != a->first];
+}
+// a picture comes into this box
+static inline void touch(anim_t *a, int xa, int ya, int xb, int yb)
+{
+    if (xa > xb || ya > yb) {
         return;
     }
-    const int xa = imax(0, (int)floorf(fminf(x0, x0 + dx) - r - 0.5f)),
-              xb = imin(gfx_w - 1, (int)ceilf(fmaxf(x0, x0 + dx) + r + 0.5f)),
-              ya = imax(0, (int)floorf(fminf(y0, y0 + dy) - r - 0.5f)),
-              yb = imin(gfx_h - 1, (int)ceilf(fmaxf(y0, y0 + dy) + r + 0.5f));
+    const uint32_t m = bits(xa / TILE, xb / TILE);
+    for (int y = ya / TILE; y <= yb / TILE; y++) {
+        dirty_now(a)[y] |= m;
+    }
+}
+// calls fn for each run of tiles in the mask of a row
+static void each_run(anim_t *a, uint32_t m, int ty, void (*fn)(anim_t *a, int x, int w, int y, int k), int k)
+{
+    while (m) {
+        const int from = __builtin_ctz(m);
+        const uint32_t rest = ~(m >> from);
+        const int n = rest ? __builtin_ctz(rest) : 32, x = from * TILE, w = imin(gfx_w - x, n * TILE);
+        for (int y = ty * TILE; y < imin(gfx_h, (ty + 1) * TILE); y++) {
+            fn(a, x, w, y, k);
+        }
+        m &= n + from >= 32 ? 0 : ~bits(from, from + n - 1);
+    }
+}
+static void clear_run(anim_t *a, int x, int w, int y, int k)
+{
+    (void)a;
+    (void)k;
+    memset(row_of(y) + x, 0, (size_t)w * sizeof(uint16_t));
+}
+static void clear_frame(anim_t *a)
+{
+    uint32_t *d = dirty_now(a);
+    for (int ty = 0; ty * TILE < gfx_h; ty++) {
+        each_run(a, d[ty], ty, clear_run, 0);
+        d[ty] = 0;
+    }
+}
+
+// ---------------------------------------------------------------- shapes
+// a thick line with round ends and a smooth edge; a point is a disc
+static void line(anim_t *a, pt_t p, pt_t q, float width, col_t colour, float alpha)
+{
+    const float x0 = a->cx + p.x * a->scale, y0 = a->cy + p.y * a->scale, dx = (q.x - p.x) * a->scale,
+                dy = (q.y - p.y) * a->scale, r = width * a->scale / 2, len2 = dx * dx + dy * dy, far = r + 0.5f,
+                inv = len2 > 0.01f ? 1 / len2 : 0, far2 = far * far, in2 = r > 0.5f ? (r - 0.5f) * (r - 0.5f) : 0,
+                k = alpha * 32, gain = k / (far2 - in2);
+    if (r <= 0 || k < 1) {
+        return;
+    }
+    const uint32_t c = spread_col(colour);
+    const int xa = imax(0, (int)floorf(fminf(x0, x0 + dx) - far)),
+              xb = imin(gfx_w - 1, (int)(fmaxf(x0, x0 + dx) + far)),
+              ya = imax(0, (int)floorf(fminf(y0, y0 + dy) - far)),
+              yb = imin(gfx_h - 1, (int)(fmaxf(y0, y0 + dy) + far));
+    touch(a, xa, ya, xb, yb);
+    // (a row of a steep line: only the part near the line)
+    const bool steep = inv > 0 && fabsf(dy) > 0.5f;
+    const float lean = steep ? dx / dy : 0, half = steep ? far * sqrtf(1 + lean * lean) : 0;
     for (int y = ya; y <= yb; y++) {
         uint16_t *row = row_of(y);
-        const float py = (float)y + 0.5f - y0;
-        for (int x = xa; x <= xb; x++) {
+        const float py = (float)y + 0.5f - y0, mid = x0 + py * lean;
+        const int from = steep ? imax(xa, (int)(mid - half)) : xa, to = steep ? imin(xb, (int)(mid + half)) : xb;
+        for (int x = from; x <= to; x++) {
             const float px = (float)x + 0.5f - x0, u = clamp01((px * dx + py * dy) * inv), ex = px - u * dx,
                         ey = py - u * dy, d2 = ex * ex + ey * ey;
             if (d2 < far2) {
-                px_mix(row + x, c, d2 <= in2 ? k : (int)((float)k * clamp01(r + 0.5f - sqrtf(d2))));
+                px_mix(row + x, c, (int)(d2 <= in2 ? k : (far2 - d2) * gain));
             }
         }
     }
 }
-static void disc(const anim_t *a, float x, float y, float r, col_t c)
+static void disc(anim_t *a, float x, float y, float r, col_t c)
 {
     line(a, (pt_t){x, y}, (pt_t){x, y}, 2 * r, c, 1);
 }
 
 // a small light: it adds to the picture. size = its diameter
-static void glow(const anim_t *a, float x, float y, float size, int colour, float alpha)
+static void glow(anim_t *a, float x, float y, float size, int colour, float alpha)
 {
     const float r = size * a->scale / 2, x0 = a->cx + x * a->scale, y0 = a->cy + y * a->scale;
-    const int k = (int)(clamp01(alpha) * 256);
-    if (r < 0.5f || k < 3) {
+    const int level = (int)(clamp01(alpha) * (LEVELS - 1) + 0.5f), last = a->last[colour][level];
+    if (r < 0.5f || !last) {
         return;
     }
-    const float step = (float)LUT / (r * r);
-    const int xa = imax(0, (int)(x0 - r)), xb = imin(gfx_w - 1, (int)(x0 + r)), ya = imax(0, (int)(y0 - r)),
-              yb = imin(gfx_h - 1, (int)(y0 + r));
+    const uint32_t *lut = (*a->glow)[colour][level];
+    const float step = (float)LUT / (r * r), far2 = (float)last / step, far = sqrtf(far2);
+    if (x0 + far < 0 || y0 + far < 0 || x0 - far >= (float)gfx_w || y0 - far >= (float)gfx_h) {
+        return;
+    }
+    const int ya = imax(0, (int)(y0 - far)), yb = imin(gfx_h - 1, (int)(y0 + far));
+    touch(a, imax(0, (int)(x0 - far)), ya, imin(gfx_w - 1, (int)(x0 + far)), yb);
     for (int py = ya; py <= yb; py++) {
+        const float dy = (float)py + 0.5f - y0, half2 = far2 - dy * dy;
+        if (half2 <= 0) {
+            continue;
+        }
+        const float half = sqrtf(half2), dy2 = dy * dy;
         uint16_t *row = row_of(py);
-        const float dy = (float)py + 0.5f - y0;
-        for (int px = xa; px <= xb; px++) {
+        const int xb = imin(gfx_w - 1, (int)(x0 + half));
+        for (int px = imax(0, (int)(x0 - half)); px <= xb; px++) {
             const float dx = (float)px + 0.5f - x0;
-            const int i = (int)((dx * dx + dy * dy) * step);
-            if (i < LUT) {
-                px_add(row + px, a->glow[colour][i], k);
+            const int i = (int)((dx * dx + dy2) * step);
+            if (i < last) {
+                px_add(row + px, lut[i]);
             }
         }
     }
 }
 
 // one part of a ring in one row
-static void ring_span(uint16_t *row, int from, int to, float x0, float dy2, float r, float half, int k)
+static void ring_span(anim_t *a, int y, int from, int to, float x0, float dy2, float r, float half, float k)
 {
-    for (int x = imax(0, from); x <= imin(gfx_w - 1, to); x++) {
+    from = imax(0, from);
+    to = imin(gfx_w - 1, to);
+    touch(a, from, y, to, y);
+    uint16_t *row = row_of(y);
+    for (int x = from; x <= to; x++) {
         const float dx = (float)x + 0.5f - x0, d = fabsf(sqrtf(dx * dx + dy2) - r);
         if (d < half + 0.5f) {
-            px_add(row + x, GOLD_HI, (int)((float)k * clamp01(half + 0.5f - d)));
+            px_add(row + x, spread_col(col_mix((col_t){0, 0, 0}, GOLD_HI, k * clamp01(half + 0.5f - d))));
         }
     }
 }
 // a thin circle of light round (x, 0)
-static void ring(const anim_t *a, float x, float radius, float width, float alpha)
+static void ring(anim_t *a, float x, float radius, float width, float alpha)
 {
     const float r = radius * a->scale, half = width * a->scale / 2, x0 = a->cx + x * a->scale, out = r + half + 1,
                 in = r - half - 1;
@@ -242,9 +343,8 @@ static void ring(const anim_t *a, float x, float radius, float width, float alph
             continue;
         }
         const float xo = sqrtf(out * out - dy2), xi = in > 0 && dy2 < in * in ? sqrtf(in * in - dy2) : 0;
-        const int k = (int)(alpha * 256);
-        ring_span(row_of(y), (int)(x0 - xo), (int)(x0 - xi), x0, dy2, r, half, k);
-        ring_span(row_of(y), (int)(x0 + xi) + (xi <= 0), (int)(x0 + xo), x0, dy2, r, half, k);
+        ring_span(a, y, (int)(x0 - xo), (int)(x0 - xi), x0, dy2, r, half, alpha);
+        ring_span(a, y, (int)(x0 + xi) + (xi <= 0), (int)(x0 + xo), x0, dy2, r, half, alpha);
     }
 }
 
@@ -252,7 +352,7 @@ static void ring(const anim_t *a, float x, float radius, float width, float alph
 // the colour of a glow at u = 0..1 from its middle
 static col_t glow_at(col_t c, float u)
 {
-    const float k = u < 0.16f ? mix(1, 0.95f, u / 0.16f)
+    const float k = u < 0.16f  ? mix(1, 0.95f, u / 0.16f)
                     : u < 0.4f ? mix(0.95f, 0.28f, (u - 0.16f) / 0.24f)
                                : mix(0.28f, 0, clamp01((u - 0.4f) / 0.6f));
     return col_mix((col_t){0, 0, 0}, col_mix((col_t){255, 255, 255}, c, clamp01(u / 0.16f)), k);
@@ -278,6 +378,42 @@ static void mask_make(anim_t *a)
             const float top = mix((float)mask_px(ix, iy), (float)mask_px(ix + 1, iy), u),
                         low = mix((float)mask_px(ix, iy + 1), (float)mask_px(ix + 1, iy + 1), u);
             a->mask[y * a->mw + x] = (uint8_t)(mix(top, low, v) + 0.5f);
+        }
+    }
+}
+
+// the way from each pixel of a letter to the nearest dot of that letter
+static void near_make(anim_t *a)
+{
+    for (int l = 0; l < 4; l++) {
+        const int x0 = l ? (int)(SA_THIN_END[l - 1] * a->scale) : 0,
+                  x1 = imin(a->mw, (int)(SA_THIN_END[l] * a->scale) + 2);
+        for (int y = 0; y < a->mh; y++) {
+            for (int x = x0; x < x1; x++) {
+                if (!a->mask[y * a->mw + x]) {
+                    continue;
+                }
+                const float px = ((float)(a->mx + x) + 0.5f - a->cx) / a->scale,
+                            py = ((float)(a->my + y) + 0.5f - a->cy) / a->scale;
+                float near2 = 600;
+                for (int i = 0; i < DOTS; i++) {
+                    const float dx = SA_DOTS[i].x - px, dy = SA_DOTS[i].y - py;
+                    near2 = SA_DOTS[i].letter == l ? fminf(near2, dx * dx + dy * dy) : near2;
+                }
+                a->near[y * a->mw + x] = (uint8_t)(sqrtf(near2) * NEAR);
+            }
+        }
+    }
+}
+static void glow_make(anim_t *a)
+{
+    const col_t c[3] = {WHITE, GOLD, GOLD_HI};
+    for (int i = 0; i < 3 * LEVELS * LUT; i++) {
+        const int k = i / LUT / LEVELS, level = i / LUT % LEVELS, step = i % LUT;
+        const col_t v = glow_at(c[k], sqrtf(((float)step + 0.5f) / LUT));
+        (*a->glow)[k][level][step] = spread_col(col_mix((col_t){0, 0, 0}, v, (float)level / (LEVELS - 1)));
+        if (((*a->glow)[k][level][step] & 0xF800) >> 11 >= FAINT) {
+            a->last[k][level] = (uint8_t)(step + 1);
         }
     }
 }
@@ -356,28 +492,53 @@ static void pieces_make(anim_t *a)
     for (int i = 0; i < PIECES; i++) {
         piece_t *p = &a->piece[i];
         if (i < TICKS) {
-            *p = (piece_t){.angle = tick_angle(i), .way = tick_angle(i), .r_in = tick_in(i), .r_out = G_R - G_W / 2,
-                           .start = T_BANG, .width = G_W, .gold = true};
+            *p = (piece_t){.dir = polar(1, tick_angle(i)),
+                           .r_in = tick_in(i),
+                           .r_out = G_R - G_W / 2,
+                           .start = T_BANG,
+                           .width = G_W,
+                           .gold = true};
         } else {
             const float x = SA_DOTS[FROM[i - TICKS]].x - SA_G_X, y = SA_DOTS[FROM[i - TICKS]].y, r = hypotf(x, y);
-            *p = (piece_t){.angle = -42.0f + 6.0f * (float)(i - TICKS), .way = deg_of(x, y), .r_in = r, .r_out = r,
-                           .start = T_BANG + r / WAVE, .width = 10.3f};
+            *p = (piece_t){.dir = {x / r, y / r}, .r_in = r, .r_out = r, .start = T_BANG + r / WAVE, .width = 10.3f};
         }
+        const float angle = i < TICKS ? tick_angle(i) : -42.0f + 6.0f * (float)(i - TICKS);
+        p->tick = polar(1, angle);
         p->push = 70 + 110 * rnd(a);
-        p->hour = (int)p->angle % 30 == 0;
+        p->hour = (int)angle % 30 == 0;
     }
 }
 
+static void anim_free(anim_t *a)
+{
+    if (a) {
+        heap_caps_free(a->glow);
+        heap_caps_free(a->home);
+        heap_caps_free(a);
+    }
+}
 static anim_t *anim_make(void)
 {
     const float scale = (float)gfx_w / 466.0f;
     const int mx = (int)(SA_THIN_X * scale), my = (int)(SA_THIN_Y * scale),
               mw = (int)ceilf((SA_THIN_X + SA_THIN_W) * scale) + 1 - mx,
               mh = (int)ceilf((SA_THIN_Y + SA_THIN_H) * scale) + 1 - my;
-    anim_t *a = heap_caps_calloc(1, sizeof *a + (size_t)(mw * mh), MALLOC_CAP_SPIRAM);
+    anim_t *a = heap_caps_calloc(1, sizeof *a + (size_t)(mw * mh) * 2, MALLOC_CAP_SPIRAM);
     if (!a) {
         return NULL;
     }
+    a->home = heap_caps_malloc((size_t)(gfx_w * gfx_h) * sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+    a->glow = heap_caps_calloc(1, sizeof *a->glow, MALLOC_CAP_INTERNAL);
+    if (!a->glow) {  // (little internal RAM: it is only slower)
+        a->glow = heap_caps_calloc(1, sizeof *a->glow, MALLOC_CAP_SPIRAM);
+    }
+    if (!a->home || !a->glow || gfx_w > TILE * TROWS || gfx_h > TILE * TROWS) {
+        anim_free(a);
+        return NULL;
+    }
+    a->near = a->mask + mw * mh;
+    a->first = g_fb;
+    memset(a->dirty, 0xFF, sizeof a->dirty);
     a->scale = scale;
     a->cx = (float)gfx_w / 2;
     a->cy = (float)gfx_h / 2;
@@ -387,12 +548,8 @@ static anim_t *anim_make(void)
     a->mw = mw;
     a->mh = mh;
     mask_make(a);
-    for (int i = 0; i < LUT; i++) {
-        const float u = sqrtf(((float)i + 0.5f) / LUT);
-        a->glow[0][i] = glow_at(WHITE, u);
-        a->glow[1][i] = glow_at(GOLD, u);
-        a->glow[2][i] = glow_at(GOLD_HI, u);
-    }
+    near_make(a);
+    glow_make(a);
     for (int i = 0; i < DOTS + TICKS; i++) {
         burst_t *b = i < DOTS ? &a->dot[i] : &a->tick[i - DOTS];
         *b = (burst_t){fmodf((float)i * 137.508f, 360), 80 + 135 * sqrtf(rnd(a))};
@@ -407,7 +564,7 @@ static anim_t *anim_make(void)
 // the light behind all: the first burst in the middle, or the explosion of the G. It also clears the frame.
 static void draw_back(anim_t *a, float t)
 {
-    float x = 0, small, big, k_small = 1, k_big = 0.7f;
+    float x = 0, small, big;
     if (t < T_BANG) {
         const float grow = 1 - out3(seg(t, 0.01f, 0.07f)), pull = seg(t, 0.08f, 0.04f), u = 1 - seg(t, 0.12f, 0.07f);
         float core = 1 - grow;
@@ -423,28 +580,31 @@ static void draw_back(anim_t *a, float t)
         big = 760 * flash;
     }
     const float rs = small * a->scale / 2, rb = big * a->scale / 2, r = fmaxf(rs, rb);
+    clear_frame(a);
     if (r < 1) {
-        gfx_fill(0);
         return;
     }
     for (int i = 0; i < GLOW; i++) {
         const float d = r * sqrtf(((float)i + 0.5f) / GLOW);
-        const col_t s = d < rs ? glow_at(GOLD_HI, d / rs) : (col_t){0, 0, 0}, b = d < rb ? glow_at(GOLD, d / rb) : (col_t){0, 0, 0};
-        a->back[i] = 0;
-        px_add(&a->back[i], s, (int)(k_small * 256));
-        px_add(&a->back[i], b, (int)(k_big * 256));
+        const col_t s = d < rs ? glow_at(GOLD_HI, d / rs) : (col_t){0, 0, 0},
+                    b = d < rb ? glow_at(GOLD, d / rb) : (col_t){0, 0, 0};
+        a->back[i] = pack(spread_col(s));
+        px_add(&a->back[i], spread_col(col_mix((col_t){0, 0, 0}, b, 0.7f)));
     }
-    const float x0 = a->cx + x * a->scale, step = GLOW / (r * r);
+    const int x0 = (int)(a->cx + x * a->scale), y0 = (int)a->cy, r2 = (int)(r * r);
+    const uint32_t step = (uint32_t)(GLOW * 65536.0f / (r * r));
     for (int y = 0; y < gfx_h; y++) {
-        uint16_t *row = row_of(y);
-        const float dy = (float)y + 0.5f - a->cy, half2 = r * r - dy * dy, half = half2 > 0 ? sqrtf(half2) : 0;
-        const int xa = imin(gfx_w, imax(0, (int)(x0 - half))), xb = imin(gfx_w, imax(xa, (int)(x0 + half)));
-        memset(row, 0, (size_t)xa * sizeof *row);
-        for (int px = xa; px < xb; px++) {
-            const float dx = (float)px + 0.5f - x0;
-            row[px] = a->back[imin(GLOW - 1, (int)((dx * dx + dy * dy) * step))];
+        const int dy2 = (y - y0) * (y - y0);
+        if (dy2 >= r2) {
+            continue;
         }
-        memset(row + xb, 0, (size_t)(gfx_w - xb) * sizeof *row);
+        uint16_t *row = row_of(y);
+        const int half = (int)sqrtf((float)(r2 - dy2)), xa = imax(0, x0 - half), xb = imin(gfx_w - 1, x0 + half);
+        touch(a, xa, y, xb, y);
+        for (int px = xa; px <= xb; px++) {
+            const uint32_t d2 = (uint32_t)(dy2 + (px - x0) * (px - x0));
+            row[px] = a->back[d2 * step >> 16 & (GLOW - 1)];
+        }
     }
 }
 
@@ -457,7 +617,7 @@ static inline pt_t between(pt_t a, pt_t b, float u)
     return (pt_t){mix(a.x, b.x, u), mix(a.y, b.y, u)};
 }
 
-static void draw_lights(const anim_t *a, float t)
+static void draw_lights(anim_t *a, float t)
 {
     for (int i = 0; i < SPARKS; i++) {
         const spark_t *s = &a->spark[i];
@@ -495,36 +655,35 @@ static float ink_of(int letter, float t)
     const float u = 1 - seg(t, T_FORM + FLY + last - 0.02f, FILL);
     return 1 - u * u;
 }
-// a letter: its mask inside the discs of the ink (r = their radius; 0 = the letter is full), outside of the wave
-static void draw_letter(const anim_t *a, int letter, float ink, float wave)
+// a letter: its mask inside the discs of the ink, outside of the wave (the wave comes from the right)
+static void draw_letter(anim_t *a, int letter, float ink, float wave)
 {
     const int x0 = letter ? (int)(SA_THIN_END[letter - 1] * a->scale) : 0,
-              x1 = imin(a->mw, (int)ceilf(SA_THIN_END[letter] * a->scale) + 1);
-    const float gx = a->cx + SA_G_X * a->scale, wave2 = wave > 0 ? wave * wave * a->scale * a->scale : 0;
+              x1 = imin(a->mw, (int)(SA_THIN_END[letter] * a->scale) + 2);
+    const float gx = a->cx + SA_G_X * a->scale - (float)a->mx, w2 = wave > 0 ? wave * wave * a->scale * a->scale : 0,
+                wet = mix(5.17f, INK, ink) * NEAR;
+    const uint32_t c = spread_col(WHITE);
+    const uint16_t full = pack(c);
+    touch(a, a->mx + x0, a->my, a->mx + x1 - 1, a->my + a->mh - 1);
     for (int y = 0; y < a->mh; y++) {
         uint16_t *row = row_of(a->my + y) + a->mx;
-        const uint8_t *m = a->mask + y * a->mw;
+        const uint8_t *m = a->mask + y * a->mw, *near = a->near + y * a->mw;
         const float py = (float)(a->my + y) + 0.5f - a->cy;
-        for (int x = x0; x < x1; x++) {
-            const float px = (float)(a->mx + x) + 0.5f;
-            if (!m[x] || (px - gx) * (px - gx) + py * py < wave2) {
+        const int end = w2 > py * py ? imin(x1, (int)(gx - sqrtf(w2 - py * py))) : x1;
+        for (int x = x0; x < end; x++) {
+            if (!m[x]) {
                 continue;
             }
-            float k = 1;
-            if (ink < 1) {
-                float near2 = 1e9f;
-                const float ux = (px - a->cx) / a->scale, uy = py / a->scale;
-                for (int i = 0; i < DOTS; i++) {
-                    const float dx = SA_DOTS[i].x - ux, dy = SA_DOTS[i].y - uy;
-                    near2 = SA_DOTS[i].letter == letter ? fminf(near2, dx * dx + dy * dy) : near2;
-                }
-                k = clamp01((mix(5.17f, INK, ink) - sqrtf(near2)) * a->scale + 0.5f);
+            const float k = ink < 1 ? clamp01((wet - (float)near[x]) * (1.0f / NEAR) + 0.5f) : 1;
+            if (k >= 1 && m[x] >= 252) {
+                row[x] = full;
+            } else {
+                px_mix(row + x, c, (int)(k * (float)((m[x] + 4) >> 3)));
             }
-            px_mix(row + x, WHITE, (int)(k * (float)(m[x] + (m[x] >> 7))));
         }
     }
 }
-static void draw_thin(const anim_t *a, float t)
+static void draw_thin(anim_t *a, float t)
 {
     const float wave = (t - T_BANG) * WAVE;
     if (t < T_BOOM || wave > 400) {
@@ -546,12 +705,13 @@ static void draw_thin(const anim_t *a, float t)
         disc(a, p.x, p.y, mix(2.6f, 5.17f, pop), WHITE);
     }
 }
-static void draw_g(const anim_t *a, float t)
+static void draw_g(anim_t *a, float t)
 {
     if (t < T_BOOM || t >= T_BANG) {
         return;
     }
-    const float u = seg(t, T_BANG - 0.12f, 0.12f), tight = u * u * u, size = 1 - 0.13f * tight, shine = seg(t, 1.08f, 0.42f);
+    const float u = seg(t, T_BANG - 0.12f, 0.12f), tight = u * u * u, size = 1 - 0.13f * tight,
+                shine = seg(t, 1.08f, 0.42f);
     for (int i = 0; i < TICKS; i++) {
         const float f = inout3(seg(t, T_TICKS - 0.3f + tick_late(i), 0.4f)), out = G_R - G_W / 2;
         const float near = (shine * 1.4f - 0.2f - (float)i / (TICKS - 1)) / 0.12f;
@@ -568,22 +728,37 @@ static void draw_g(const anim_t *a, float t)
     }
 }
 
-// the two ends of a piece: first straight out of the G, then on its way round the screen, then a tick of the face
-static void piece_at(const piece_t *p, float t, pt_t end[2])
+static moment_t moment(float t)
 {
-    const float age = fmaxf(0, t - p->start), away = p->push * (1 - expf(-9 * age)), s = smooth(seg(age, 0.03f, 0.46f)),
-                land = smooth(seg(t, T_LAND - 0.2f, 0.2f)),
-                angle = p->angle + SPIN * (out3(seg(t, T_BANG, T_LAND - T_BANG)) - 1);
-    const pt_t dir = polar(1, p->way), turn = polar(1, angle);
-    const float from[2] = {p->r_in + away, p->r_out + away},
-                r[2] = {mix(ORBIT, p->hour ? 207.5f : 214.5f, land), mix(ORBIT, 222.7f, land)};
+    const float turn = SPIN * (out3(seg(t, T_BANG, T_LAND - T_BANG)) - 1);
+    const pt_t p = polar(1, turn);
+    return (moment_t){t, smooth(seg(t, T_LAND - 0.2f, 0.2f)), p.x, p.y};
+}
+// the two ends of a piece: first straight out of the G, then on its way round the screen, then a tick of the face
+static void piece_at(const piece_t *p, const moment_t *m, pt_t end[2])
+{
+    const float age = fmaxf(0, m->t - p->start), away = p->push * (1 - expf(-9 * age)),
+                s = smooth(seg(age, 0.03f, 0.46f)), from[2] = {p->r_in + away, p->r_out + away},
+                r[2] = {mix(ORBIT, p->hour ? 207.5f : 214.5f, m->land), mix(ORBIT, 222.7f, m->land)};
+    const pt_t turn = {p->tick.x * m->c - p->tick.y * m->s, p->tick.x * m->s + p->tick.y * m->c};
     for (int i = 0; i < 2; i++) {
-        end[i] = between((pt_t){SA_G_X + dir.x * from[i], dir.y * from[i]}, (pt_t){turn.x * r[i], turn.y * r[i]}, s);
+        end[i] = between((pt_t){SA_G_X + p->dir.x * from[i], p->dir.y * from[i]}, (pt_t){turn.x * r[i], turn.y * r[i]},
+                         s);
     }
 }
-static void draw_pieces(const anim_t *a, float t, float alpha)
+static void draw_pieces(anim_t *a, float t, float alpha)
 {
-    const float land = smooth(seg(t, T_LAND - 0.2f, 0.2f));
+    enum {
+        TAIL = 4
+    };
+    if (t < T_BANG) {
+        return;
+    }
+    moment_t m[TAIL + 1];
+    for (int k = 0; k <= TAIL; k++) {
+        m[k] = moment(fmaxf(T_BANG, t - 0.055f * (float)k / TAIL));
+    }
+    const float land = m[0].land;
     for (int i = 0; i < PIECES; i++) {
         const piece_t *p = &a->piece[i];
         if (t < p->start) {
@@ -592,38 +767,54 @@ static void draw_pieces(const anim_t *a, float t, float alpha)
         const float w = mix(p->width, p->hour ? 3.5f : mix(3.4f, 2, land), smooth(seg(t, p->start, 0.35f)));
         const col_t c = p->gold ? GOLD : WHITE;
         pt_t now[2], old[2];
-        piece_at(p, t, now);
+        piece_at(p, &m[0], now);
         pt_t from = now[0];
-        for (int k = 1; k <= 5 && land < 1; k++) {  // the tail: the places of the last 55 ms
-            piece_at(p, fmaxf(p->start, t - 0.011f * (float)k), old);
-            line(a, from, old[0], w * (1 - 0.1f * (float)k), c, 0.5f * (1 - (float)k / 6) * (1 - land));
+        for (int k = 1; k <= TAIL && land < 1 && m[k].t >= p->start; k++) {  // the tail: the places of the last 55 ms
+            piece_at(p, &m[k], old);
+            line(a, from, old[0], w * (1 - 0.12f * (float)k), c, 0.5f * (1 - (float)k / (TAIL + 1)) * (1 - land));
             from = old[0];
         }
         line(a, now[0], now[1], w, p->gold ? col_mix(GOLD, HOT, 1 - seg(t, p->start, 0.25f)) : c, alpha);
     }
 }
 
-// the frame of the home screen, k = 0..32 of its light
-static void fade(int k)
+// ---------------------------------------------------------------- the home screen
+static void home_copy(anim_t *a, void (*home)(int64_t t))
 {
-    uint16_t *p = g_fb;
-    for (int i = gfx_w * gfx_h; i > 0; i--, p++) {
-        if (*p) {
-            // (green in the high half, red and blue in the low half: each has 5 free bits above it)
-            uint32_t d = __builtin_bswap16(*p);
-            d = ((d | d << 16) & 0x07E0F81F) * (uint32_t)k >> 5 & 0x07E0F81F;
-            *p = __builtin_bswap16((uint16_t)(d | d >> 16));
+    home(esp_timer_get_time() / 1000);
+    gfx_clip_reset();
+    memcpy(a->home, g_fb, (size_t)(gfx_w * gfx_h) * sizeof(uint16_t));
+    for (int y = 0; y < gfx_h; y++) {
+        const uint16_t *row = a->home + y * gfx_w;
+        for (int x = 0; x < gfx_w; x++) {
+            a->lit[y / TILE] |= row[x] ? 1u << (x / TILE) : 0;
         }
+    }
+    memset(dirty_now(a), 0xFF, sizeof a->dirty[0]);
+}
+static void fade_run(anim_t *a, int x, int w, int y, int k)
+{
+    const uint16_t *from = a->home + y * gfx_w + x;
+    uint16_t *to = row_of(y) + x;
+    for (int i = 0; i < w; i++) {
+        to[i] = from[i] ? pack(spread(from[i]) * (uint32_t)k >> 5 & SPREAD) : 0;
+    }
+}
+// the copy of the home screen with k / 32 of its light
+static void draw_home(anim_t *a, int k)
+{
+    clear_frame(a);
+    for (int ty = 0; ty * TILE < gfx_h; ty++) {
+        each_run(a, a->lit[ty], ty, fade_run, k);
+        dirty_now(a)[ty] = a->lit[ty];
     }
 }
 
-static void frame(anim_t *a, float t, void (*home)(int64_t t))
+static void frame(anim_t *a, float t)
 {
     const float face = inout2(seg(t, T_FACE, T_END - T_FACE));
     if (face > 0) {
-        home(esp_timer_get_time() / 1000);
-        gfx_clip_reset();
-        fade((int)(face * 32));
+        draw_home(a, (int)(face * 32));
     } else {
         draw_back(a, t);
     }
@@ -645,6 +836,7 @@ void startup_anim_run(void (*home)(int64_t t))
     }
     const int64_t t0 = esp_timer_get_time();
     int frames = 0;
+    bool copy = false;
     led_ring_startup(true);
     for (;;) {
         const float t = (float)(esp_timer_get_time() - t0) / 1e6f;
@@ -656,7 +848,11 @@ void startup_anim_run(void (*home)(int64_t t))
         if (touch || t >= T_END) {
             break;
         }
-        frame(a, t, home);
+        if (t >= T_HOME && !copy) {
+            copy = true;
+            home_copy(a, home);
+        }
+        frame(a, t);
         board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());  // (it waits until the frame before is out)
         if (!frames++) {
             board_backlight(g_settings.brightness);
@@ -664,13 +860,14 @@ void startup_anim_run(void (*home)(int64_t t))
     }
     const int ms = (int)((esp_timer_get_time() - t0) / 1000);
     ESP_LOGI(TAG, "%d frames in %d ms", frames, ms);
-    home(esp_timer_get_time() / 1000);  // (the home screen with nothing over it: its next own frame can be a second away)
+    home(esp_timer_get_time() /
+         1000);  // (the home screen with nothing over it: its next own frame can be a second away)
     board_lcd_flush(gfx_swap(), gfx_orient() | gfx_frame_bits());
     if (ms < (int)(T_END * 1000)) {
         led_ring_startup(false);
         input_flush();
     }
-    heap_caps_free(a);
+    anim_free(a);
 }
 
 #endif  // CONFIG_TFN_STARTUP_ANIM
