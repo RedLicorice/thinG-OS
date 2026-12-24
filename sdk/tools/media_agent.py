@@ -84,6 +84,25 @@ def parse_volume(text):
     return min(int(m[1]), 100) if m else -1
 
 
+class Newest:
+    """A fast turn of a knob sends many values: while one is on its way to run(), only the newest one waits."""
+
+    def __init__(self, run):
+        self.run, self.value = run, None  # (value: None = nothing to do)
+
+    async def put(self, value):
+        busy, self.value = self.value is not None, value
+        if busy:
+            return
+        done = None
+        try:
+            while self.value != done:
+                done = self.value
+                await self.run(done)
+        finally:
+            self.value = None
+
+
 class Desktop:
     """The players and the volume of this computer. changed is set at each change."""
 
@@ -91,6 +110,8 @@ class Desktop:
         self.bus = None
         self.players = {}  # bus name -> {"owner", "name", "props", "at"}
         self.vol = -1
+        self.volume = Newest(self.set_volume)
+        self.place = Newest(self.seek)
         self.changed = asyncio.Event()
 
     async def call(self, dest, iface, member, sig="", body=(), path=PATH):
@@ -154,25 +175,46 @@ class Desktop:
                 self.changed.set()
 
     async def state(self):
+        # (a value on its way goes over the old one: the board must not jump back in the middle of a turn)
+        vol = self.volume.value if self.volume.value is not None else self.vol
         name = choose(self.players)
         if name is None:
-            return message(None, {}, None, self.vol)
+            return message(None, {}, None, vol)
         p = self.players[name]
         try:
             pos = (await self.call(name, PROPS, "Get", "ss", [PLAYER, "Position"]))[0].value
         except (RuntimeError, IndexError, AttributeError):
             pos = None
-        return message(p["name"], p["props"], pos, self.vol)
+        if self.place.value is not None:
+            pos = self.place.value * 1e6
+        return message(p["name"], p["props"], pos, vol)
 
-    async def command(self, cmd):
+    async def command(self, cmd, to=None):
         if cmd in ("vol_up", "vol_down"):
-            step = 5 if cmd == "vol_up" else -5
-            vol = max(0, min(100, (self.vol if self.vol >= 0 else 50) + step))
-            await self.pactl("set-sink-volume", SINK, f"{vol}%")
+            now = self.volume.value if self.volume.value is not None else self.vol if self.vol >= 0 else 50
+            await self.volume.put(max(0, min(100, now + (5 if cmd == "vol_up" else -5))))
+            return
+        if cmd == "seek":
+            await self.place.put(float(to))
             return
         name = choose(self.players)
         if cmd in CMDS and name:
             await self.call(name, PLAYER, CMDS[cmd])
+
+    async def set_volume(self, vol):
+        await self.pactl("set-sink-volume", SINK, f"{vol}%")
+        self.vol = vol
+
+    async def seek(self, to):
+        name = choose(self.players)
+        if not name:
+            return
+        track = (self.players[name]["props"].get("Metadata") or {}).get("mpris:trackid")
+        if track:
+            await self.call(name, PLAYER, "SetPosition", "ox", [track, int(to * 1e6)])
+        else:  # (a player with no track id knows only a way from the place now)
+            pos = (await self.call(name, PROPS, "Get", "ss", [PLAYER, "Position"]))[0].value
+            await self.call(name, PLAYER, "Seek", "x", [int(to * 1e6) - pos])
 
     @staticmethod
     async def pactl(*args):
@@ -217,6 +259,7 @@ class Board:
         auth = base64.b64encode(f":{password}".encode()).decode()
         self.headers = {"Authorization": f"Basic {auth}"} if password else {}
         self.wake = asyncio.Event()
+        self.jobs = set()  # (asyncio keeps no strong reference to a task)
 
     async def send(self, ws):
         await ws.send(json.dumps({"hello": self.name}))
@@ -231,13 +274,22 @@ class Board:
             await self.wake.wait()
             await asyncio.sleep(0.15)  # (a new track is some signals in a row: one message)
 
+    async def obey(self, cmd, to):
+        try:
+            await self.desktop.command(cmd, to)
+        except (ValueError, TypeError, IndexError, AttributeError, RuntimeError) as e:
+            LOG.warning("%s: %s: %s", self.addr, cmd, e)
+
     async def receive(self, ws):
         async for text in ws:
             try:
-                cmd = json.loads(text).get("cmd")
-                LOG.debug("%s -> %s", self.addr, cmd)
-                await self.desktop.command(cmd)
-            except (ValueError, AttributeError, RuntimeError) as e:
+                msg = json.loads(text)
+                LOG.debug("%s -> %s", self.addr, msg)
+                # (a task: a player that answers late must not hold the next click)
+                t = asyncio.create_task(self.obey(msg.get("cmd"), msg.get("to")))
+                self.jobs.add(t)
+                t.add_done_callback(self.jobs.discard)
+            except (ValueError, AttributeError) as e:
                 LOG.warning("%s: %s", self.addr, e)
 
     async def run(self):

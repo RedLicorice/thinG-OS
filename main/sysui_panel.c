@@ -583,8 +583,15 @@ int sysui_panel_tick(int64_t now, bool allow)
         if (w) {
             s_wheel_used = true;
             if (SYSUI_DRAWER) {  // (it has no ring: a turn is the VOLUME, as the knob of a radio)
-                slider_set(PC_VOL, slider_get(PC_VOL) + 0.05f * (float)w);
-                slider_end();
+#if CONFIG_TFN_WATCHFACE
+                const bool took = dw_wheel(w);
+#else
+                const bool took = false;
+#endif
+                if (!took) {
+                    slider_set(PC_VOL, slider_get(PC_VOL) + 0.05f * (float)w);
+                    slider_end();
+                }
             } else if (s_focus < 0) {
                 s_focus = PC_RESUME;
             } else if (s_adjust) {

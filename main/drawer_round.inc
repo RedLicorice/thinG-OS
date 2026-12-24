@@ -581,6 +581,13 @@ static void dw_input(const input_event_t *ev)
         nround_input(ev);
     }
 }
+#if BOARD_WHEEL
+// w clicks of the knob. true = the page took them; else they are the VOLUME of the board
+static bool dw_wheel(int w)
+{
+    return !s_dw.slide && (s_dw.page == DP_MEDIA || s_dw.page == DP_SRC) && md_turn(w);
+}
+#endif
 // BACK: a notice to its list, the sources to the music, a side page to the one before it, the controls to the app
 static void dw_back(void)
 {

@@ -475,7 +475,13 @@ void con_tap(char *cmd)
 void con_wheel(char *cmd)
 {
     // the wheel: the raw count and the steps, for N seconds (a line when they change)
+    // "wheel turn <n>": n clicks as from the wheel (tests: the drawer, an app that reads the wheel)
     char *a = strtok(NULL, " \t\r\n");
+    if (a && !strcmp(a, "turn")) {
+        a = strtok(NULL, " \t\r\n");
+        input_wheel_add(a ? atoi(a) : 1);
+        return;
+    }
     int secs = a ? atoi(a) : 10, last = 1 << 30;
     if (secs > 60) {
         secs = 60;

@@ -1,7 +1,10 @@
 // NOW PLAYING of the drawer (included in drawer_round.inc): what plays, its keys, and the list of the sources above it.
 // The rim is the track: it fills as the music goes on. A tap on the name of the source, or a swipe down, brings the list
 // (media_hub.h: the phone, the board, the connected devices); a tap there takes a source and goes back.
+// A board with a knob (BOARD_WHEEL) has a switch in place of the - and + keys: a turn of the knob is the VOLUME of the
+// source that shows, or its place in the TRACK (md_turn()).
 // The caller calls md_read() once for each frame and for each touch.
+#include "led_ring.h"
 #include "media_hub.h"
 
 #define MD_RIM_R   214
@@ -18,6 +21,60 @@ static void md_read(void)
     s_md.n = media_list(s_md.src);
     s_md.cur = media_current(s_md.src, s_md.n);
 }
+
+#if BOARD_WHEEL
+#define MD_SEEK_S                                                                                                      \
+    5.0f  // the seconds of a click in the track; a long track has more: MD_SEEK_PARTS clicks for all of it
+#define MD_SEEK_PARTS 120.0f
+
+static int s_md_track = -1;  // the store "md_knob": 1 = the knob is the place in the track (-1: not read yet)
+// what the knob does now: TRACK only with a source that can seek
+static bool md_track(const media_src_t *s)
+{
+    if (s_md_track < 0) {
+        s_md_track = store_get("md_knob", 0) != 0;
+    }
+    return s_md_track && media_can_seek(s);
+}
+static void md_track_set(bool on)
+{
+    s_md_track = on;
+    store_set("md_knob", on);
+}
+// w clicks of the knob on this page. false = they are not for the source (THIS WATCH: the VOLUME of the board)
+static bool md_turn(int w)
+{
+    md_read();
+    const media_src_t *s = &s_md.src[s_md.cur];
+    if (!s->here || s->id == MEDIA_SRC_BOARD) {
+        return false;
+    }
+    if (md_track(s)) {
+        const float dur = s->now.dur, step = fmaxf(MD_SEEK_S, dur / MD_SEEK_PARTS);
+        const float to = fminf(fmaxf(media_pos(&s->now, tfn_now_ms()) + step * (float)w, 0), dur);
+        media_seek(s, to, w);
+        led_ring_arc((int)to, (int)dur + 1);
+        return true;
+    }
+    for (int i = abs(w); i > 0; i--) {
+        media_cmd(s, w > 0 ? MEDIA_VOL_UP : MEDIA_VOL_DOWN);
+        md_read();  // (the volume after this step)
+    }
+    if (s->now.volume >= 0) {
+        led_ring_arc(s->now.volume, 100);
+    }
+    return true;
+}
+// the switch: VOLUME at the left (DH_VDOWN), TRACK at the right (DH_VUP)
+static void md_seg(int h, int *x, int *y, int *w, int *hh)
+{
+    *w = px(104);
+    *hh = px(40);
+    *x = X(h == DH_VDOWN ? 129 : 233);
+    *y = Y(352);
+}
+#endif
+
 static bool md_music(const media_src_t *s)
 {
     return s->here && (s->now.title[0] || s->now.artist[0]);
@@ -56,18 +113,32 @@ static int md_hit(int page, int x, int y)
         }
         return DH_NONE;
     }
-    for (int h = DH_PREV; h <= DH_VUP; h++) {
+    for (int h = DH_PREV; h <= (BOARD_WHEEL ? DH_NEXT : DH_VUP); h++) {
         md_key(h, &bx, &by, &a);
         if (rl_hit(x, y, bx, by, a)) {
             return h;
         }
     }
+#if BOARD_WHEEL
+    for (int h = DH_VDOWN; h <= DH_VUP; h++) {
+        md_seg(h, &bx, &by, &a, &b);
+        if (ui_hit(x, y, bx, by, a, b, 0)) {
+            return h;
+        }
+    }
+#endif
     return y >= Y(40) && y < Y(108) && abs(x - X(233)) < px(130) ? DH_SRC : DH_NONE;
 }
 // a key: true = the page goes back to NOW PLAYING
 static bool md_act(int h)
 {
     static const int CMD[] = {MEDIA_PREV, MEDIA_TOGGLE, MEDIA_NEXT, MEDIA_VOL_DOWN, MEDIA_VOL_UP};
+#if BOARD_WHEEL
+    if (h == DH_VDOWN || h == DH_VUP) {
+        md_track_set(h == DH_VUP);
+        return false;
+    }
+#endif
     if (h >= DH_PREV && h <= DH_VUP) {
         media_cmd(&s_md.src[s_md.cur], CMD[h - DH_PREV]);
         return false;
@@ -134,6 +205,31 @@ static const char *md_why(const media_src_t *s, const char **more)
         return st.paired ? "WAITING FOR THE IPHONE" : "NO IPHONE PAIRED";
     }
 }
+#if BOARD_WHEEL
+static void md_knob(const media_src_t *s)
+{
+    const bool track = md_track(s);
+    int x, y, w, hh;
+    md_seg(DH_VDOWN, &x, &y, &w, &hh);
+    f466_box(x, y, 2 * w, hh, hh / 2, THEME_GLASS_KEY);
+    for (int h = DH_VDOWN; h <= DH_VUP; h++) {
+        const bool on = s->here && track == (h == DH_VUP);
+        char b[16] = "TRACK";
+        md_seg(h, &x, &y, &w, &hh);
+        if (on || s_dw.hit == h) {
+            f466_box(x, y, w, hh, hh / 2, s_dw.hit == h ? THEME_GLASS_PRESS : THEME_GLASS_GOLD);
+        }
+        if (h == DH_VDOWN) {
+            snprintf(b, sizeof b, s->here && s->now.volume >= 0 ? "VOL %d%%" : "VOLUME", s->now.volume);
+        }
+        const bool can = h == DH_VDOWN ? s->here : media_can_seek(s);
+        ui_text_c(&KF_NAME, x + w / 2, y + (hh + KF_NAME.asc) / 2 - 1, b,
+                  theme_role(on    ? (theme_glass() ? THEME_R_WHITE : THEME_R_ON_SOLID)
+                             : can ? THEME_R_TEXT
+                                   : THEME_R_TEXT_2));
+    }
+}
+#else
 static void md_volume_key(int h, uint16_t c)
 {
     int x, y, r;
@@ -144,6 +240,7 @@ static void md_volume_key(int h, uint16_t c)
         tfd_rrect(x - px(2), y - px(9), px(4), 2 * px(9), px(2), c, 256);
     }
 }
+#endif
 static void md_page(int64_t now)
 {
     const media_src_t *s = &s_md.src[s_md.cur];
@@ -185,10 +282,14 @@ static void md_page(int64_t now)
                                     : MEDIA_TOGGLE,
                      (float)x, (float)y, s_k, s->now.state == MEDIA_PLAYING, c);
     }
+#if BOARD_WHEEL
+    md_knob(s);
+#else
     md_volume_key(DH_VDOWN, s->here ? t1 : t2);
     md_volume_key(DH_VUP, s->here ? t1 : t2);
     snprintf(line, sizeof line, s->now.volume >= 0 ? "%d%%" : "VOL", s->now.volume);
     ui_text_c(&KF_NAME, X(233), Y(378), line, t2);
+#endif
 }
 static void md_sources(void)
 {

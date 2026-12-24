@@ -3,6 +3,7 @@
 #include "media_hub.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "audio.h"
 #include "ios_link.h"
@@ -122,6 +123,54 @@ void media_choose(uint32_t id)
     store_set("md_src", id);
 }
 
+// the socket of the device s (-1: it is gone); it also gets the new state of now at once: the device tells the true one
+// some 0.1 s later, and the next click of a fast turn must start from here
+static int dev_change(const media_src_t *s, const media_now_t *now)
+{
+    int fd = -1;
+    LOCK();
+    for (int i = 0; i < MEDIA_DEVS; i++) {
+        if (s_dev[i].name[0] && dev_id(s_dev[i].name) == s->id) {
+            fd = s_dev[i].fd;
+            s_dev[i].now.volume = now->volume;
+            s_dev[i].now.pos = now->pos;
+            s_dev[i].now.at = now->at;
+        }
+    }
+    UNLOCK();
+    return fd;
+}
+
+bool media_can_seek(const media_src_t *s)
+{
+    return s->here && s->id != MEDIA_SRC_BOARD && s->now.dur > 0 && s->now.pos >= 0;
+}
+void media_seek(const media_src_t *s, float to, int way)
+{
+    enum {
+        SKIP_FORWARD = 9,  // (RemoteCommandID of Apple's media service)
+        SKIP_BACKWARD = 10
+    };
+    if (!media_can_seek(s)) {
+        return;
+    }
+    if (s->id == MEDIA_SRC_PHONE) {
+        for (int i = abs(way); i > 0; i--) {
+            ios_link_media_cmd(way > 0 ? SKIP_FORWARD : SKIP_BACKWARD);
+        }
+        return;
+    }
+    media_now_t now = s->now;
+    now.pos = to < 0 ? 0 : to > now.dur ? now.dur : to;
+    now.at = tfn_now_ms();
+    const int fd = dev_change(s, &now);
+    if (fd >= 0 && s_send) {
+        char b[40];
+        snprintf(b, sizeof b, "{\"cmd\":\"seek\",\"to\":%.1f}", (double)now.pos);
+        s_send(fd, b);
+    }
+}
+
 void media_cmd(const media_src_t *s, int cmd)
 {
     static const char *const NAME[] = {"play", "pause", "toggle", "next", "prev", "vol_up", "vol_down"};
@@ -131,14 +180,12 @@ void media_cmd(const media_src_t *s, int cmd)
     if (s->id == MEDIA_SRC_PHONE) {
         ios_link_media_cmd(cmd);
     } else if (s->id != MEDIA_SRC_BOARD) {
-        LOCK();
-        int fd = -1;
-        for (int i = 0; i < MEDIA_DEVS; i++) {
-            if (s_dev[i].name[0] && dev_id(s_dev[i].name) == s->id) {
-                fd = s_dev[i].fd;
-            }
+        media_now_t now = s->now;
+        if (now.volume >= 0 && (cmd == MEDIA_VOL_UP || cmd == MEDIA_VOL_DOWN)) {
+            const int v = now.volume + (cmd == MEDIA_VOL_UP ? 5 : -5);
+            now.volume = v < 0 ? 0 : v > 100 ? 100 : v;
         }
-        UNLOCK();
+        const int fd = dev_change(s, &now);
         if (fd >= 0 && s_send) {
             char b[40];
             snprintf(b, sizeof b, "{\"cmd\":\"%s\"}", NAME[cmd]);

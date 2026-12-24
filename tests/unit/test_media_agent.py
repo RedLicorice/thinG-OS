@@ -3,6 +3,7 @@
 player, the message for the board, when a board gets a new one, the volume of pactl.
 Prints "MEDIA AGENT PY OK" at the end. Usage: python tests/unit/test_media_agent.py
 """
+import asyncio
 import importlib.util
 import json
 import sys
@@ -21,6 +22,32 @@ def load():
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     return mod
+
+
+async def turns(m):
+    """A fast turn of the knob: each click counts, and only the newest value goes to the computer."""
+    d, calls = m.Desktop(), []
+
+    async def pactl(*args):
+        await asyncio.sleep(0)
+        calls.append(args[-1])
+
+    async def call(name, iface, member, sig='', body=()):
+        await asyncio.sleep(0)
+        calls.append((member, *body))
+        return [mock.Mock(value=20_000_000)]
+    d.pactl, d.call, d.vol = pactl, call, 40
+    await asyncio.gather(*(d.command('vol_up') for _ in range(4)), d.command('vol_down'))
+    assert calls[-1] == '55%' and len(calls) == 2 and d.vol == 55 and d.volume.value is None
+
+    d.players['x'] = {'name': 'X', 'at': 1, 'props': {'PlaybackStatus': 'Playing', 'Metadata': {'mpris:trackid': '/t'}}}
+    calls.clear()
+    await asyncio.gather(*(d.command('seek', s) for s in (30, 35, 40)))
+    assert calls == [('SetPosition', '/t', 30_000_000), ('SetPosition', '/t', 40_000_000)] and d.place.value is None
+    d.players['x']['props']['Metadata'] = {}
+    calls.clear()
+    await d.command('seek', 25.5)
+    assert calls[-1] == ('Seek', 5_500_000)
 
 
 def main():
@@ -54,6 +81,7 @@ def main():
 
     assert m.parse_volume('Volume: front-left: 26214 /  40% / -23,88 dB') == 40
     assert m.parse_volume('Volume: 98304 / 150% / 10 dB') == 100 and m.parse_volume('') == -1
+    asyncio.run(turns(m))
     print('MEDIA AGENT PY OK')
 
 
