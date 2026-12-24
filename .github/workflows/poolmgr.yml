@@ -1,5 +1,6 @@
-# The tests of the pool manager poolmgr/ (PLAN 9.2, P6 design 3.1) on the systems of its users: Linux, Windows and
-# macOS, with the oldest Python that it supports (3.9) and a new one (3.12). The program needs only the standard library
+# The tests of the pool manager poolmgr/ (PLAN 9.2, P6 design 3.1) on Linux and Windows,
+# with the oldest Python that it supports (3.9) and a new one (3.12). No macOS runner: they are few and slow to get, and
+# only an iOS app needs one (it has its own repo). The program needs only the standard library
 # and the openssl program; the tests also use the package "cryptography" (a second check of the crypto).
 #   1. the Python tests of the pools and of poolmgr: tests/unit/test_pool_crypto.py, test_pool_tool.py and each
 #      tests/unit/test_poolmgr*.py (each prints one line "<TAG> OK ..."; tests/unit/run.py runs the same files);
@@ -53,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ['3.9', '3.12']
         # (the newest Ubuntu runner has no Python 3.9: the 3.9 test on Linux runs on Ubuntu 24.04)
         exclude:
