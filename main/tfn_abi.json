@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 42,
+"rev": 43,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -1585,6 +1585,7 @@
 "net2_send": 41,
 "net2_send_state": 41,
 "net2_sfx": 41,
+"net_online": 43,
 "nvs_close": 41,
 "nvs_commit": 41,
 "nvs_erase_all": 41,
@@ -13359,6 +13360,16 @@
 "watcher"
 ],
 "net2_sfx": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"net_online": [
 "am175",
 "am18",
 "cores3",

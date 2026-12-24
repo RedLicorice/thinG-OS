@@ -19,6 +19,7 @@
 #include "tfn/notify.h"
 #include "tfn/settings.h"
 #include "tfn/watch.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 #include "tfnet/tfnet.h"
 #include "oref/oref_core.inc"
@@ -50,7 +51,7 @@ static int fetch(void)
     if (!strncmp(s_cfg.url, "file:", 5)) {
         return oref_read_all(s_cfg.url + 5, s_body, HF_BODY_MAX);
     }
-    if (wifi_state() != WIFI_CONNECTED) {
+    if (!net_online()) {
         return -1;
     }
     int st = 0;

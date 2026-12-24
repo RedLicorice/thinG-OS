@@ -191,7 +191,6 @@ int64_t men_tb_lt;
 int men_tb_lx, men_tb_ly, men_tb_ls;
 char men_tb_clock[16] = "--:--";
 static int64_t s_tb_clock_at = -100000;
-static bool s_tb_sntp;
 
 static int tb_slot(int level)
 {
@@ -221,10 +220,6 @@ static void tb_clock(int64_t now)
         return;
     }
     s_tb_clock_at = now;
-    if (!s_tb_sntp && wifi_rssi() != 0) {  // (the WiFi is up: the time from the network, once)
-        s_tb_sntp = true;
-        clock_sync();
-    }
     if (!clock_time_ok()) {
         snprintf(men_tb_clock, sizeof men_tb_clock, "--:--");
         return;

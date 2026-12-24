@@ -12,6 +12,7 @@
 #include "esp_crt_bundle.h"  // (after esp_http_client.h: it needs the mbedTLS types)
 #include "power.h"
 #include "tfn_sstore.h"
+#include "net.h"
 #include "wifi.h"
 
 static const char *TAG = "tfn_sstore";
@@ -372,8 +373,8 @@ static int ss_catalog_locked(tfn_cat_t *out, int max, char *msg, int len)
 int tfn_sstore_catalog(tfn_cat_t *out, int max, char *msg, int len)
 {
     msg[0] = 0;
-    if (wifi_state() != WIFI_CONNECTED) {
-        snprintf(msg, len, "NO WIFI");
+    if (!net_online()) {
+        snprintf(msg, len, "NO NETWORK");
         return -1;
     }
     ss_load();
@@ -501,8 +502,8 @@ bool tfn_sstore_install(const char *id, int place, void (*progress)(int pct), ch
     bool ok = false;
     msg[0] = 0;
     memset(g, 0, sizeof g);
-    if (wifi_state() != WIFI_CONNECTED) {
-        snprintf(msg, len, "NO WIFI");
+    if (!net_online()) {
+        snprintf(msg, len, "NO NETWORK");
         return false;
     }
     ss_load();
@@ -535,8 +536,8 @@ bool tfn_sstore_get(const char *rel, uint8_t **buf, size_t *n, size_t max, char 
     msg[0] = 0;
     *buf = NULL;
     *n = 0;
-    if (wifi_state() != WIFI_CONNECTED) {
-        snprintf(msg, len, "NO WIFI");
+    if (!net_online()) {
+        snprintf(msg, len, "NO NETWORK");
         return false;
     }
     ss_load();

@@ -14,30 +14,28 @@
 #include "app.h"
 #include "board.h"
 #include "esp_crt_bundle.h"
-#include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
-#include "esp_netif.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "notify.h"
+#include "net.h"
 #include "nvs.h"
 #include "ota.h"
 #include "settings.h"
 #include "tfn_defaults.h"
 #include "tz.h"
 #include "web_util.h"
-#include "wifi.h"
 
 static const char *TAG = "updater";
 
 #define DAY_S       86400
-#define AFTER_IP_S  30     // a check waits this long after the WiFi came up (the clock, the other services first)
+#define AFTER_IP_S  30     // a check waits this long after the network came up (the clock, the other services first)
 #define RETRY_S     3600   // the automatic check again after a fault
 #define NET_MS      12000  // the timeout of the server
 #define RETRY_MS    2000   // the pause before a broken download goes on
@@ -139,7 +137,7 @@ static void check_arm(int after_s)
 }
 static void check_auto(void)  // (the app task: the timer of the daily check)
 {
-    if (updater_auto() && wifi_state() == WIFI_CONNECTED && !ota_busy()) {
+    if (updater_auto() && net_online() && !ota_busy()) {
         updater_check();
     }  // (no network: the event of the next connection arms it again)
 }
@@ -155,13 +153,11 @@ static void ip_up(void)
         check_arm(AFTER_IP_S);
     }
 }
-static void on_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
+static void on_net(bool online)
 {
-    (void)arg;
-    (void)base;
-    (void)id;
-    (void)data;
-    app_task_call(ip_up);
+    if (online) {
+        ip_up();
+    }
 }
 static int64_t to_local(int64_t u)
 {
@@ -318,8 +314,8 @@ void updater_check(void)
     if (s.st.state == UPD_CHECKING || s.st.state == UPD_LOADING) {
         return;
     }
-    if (wifi_state() != WIFI_CONNECTED) {
-        fail("NO WIFI");
+    if (!net_online()) {
+        fail("NO NETWORK");
         return;
     }
     updater_url(s.urls);
@@ -415,8 +411,8 @@ bool updater_install(const char **why)
         *why = "CHARGE THE BATTERY FIRST";
         return false;
     }
-    if (wifi_state() != WIFI_CONNECTED || ota_busy()) {
-        *why = "NOT NOW: NO WIFI";
+    if (!net_online() || ota_busy()) {
+        *why = "NOT NOW: NO NETWORK";
         return false;
     }
     *why = "NO MEMORY: CLOSE THE APPS";
@@ -491,7 +487,7 @@ void updater_init(void)
         ESP_LOGI(TAG, "off: this build does not check the signature of an update");
         return;
     }
-    esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_ip, NULL);
+    net_on_change(on_net);
     ip_up();
 }
 

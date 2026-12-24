@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 42: 1621 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 43: 1622 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -26,7 +26,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [MIDI ports](#midi-ports) (`usb_midi.h`, `ble_midi.h`)
 - [Bluetooth gamepad](#bluetooth-gamepad) (`bt_pad.h`, `pad_config.h`)
 - [Bluetooth service of an app](#bluetooth-service-of-an-app) (`gatt.h`)
-- [Network and radio](#network-and-radio) (`wifi.h`, `link.h`, `friends.h`, `net2.h`, `duo.h`, `duel.h`, `ha.h`, `lan.h`, `walkie.h`)
+- [Network and radio](#network-and-radio) (`net.h`, `wifi.h`, `link.h`, `friends.h`, `net2.h`, `duo.h`, `duel.h`, `ha.h`, `lan.h`, `walkie.h`)
 - [Drawing modules](#drawing-modules) (`qr.h`)
 - [Network and data modules](#network-and-data-modules) (`tfnet.h`)
 - [Other: alarm.h](#other-alarmh)
@@ -2162,6 +2162,16 @@ const char *tfn_gatt_busy(void);
 NULL, or why a central cannot connect now: "max connections" (all the links of the board are in use), "radio busy" (an app has the radio as a gamepad), "bluetooth off" (the stack did not start), "no service" (not the open app).
 
 ## Network and radio
+
+### `net.h`
+
+#### `net_online`
+
+```c
+bool net_online(void);
+```
+
+true: there is a way to the internet now (cheap: call it in each frame)
 
 ### `wifi.h`
 

@@ -20,6 +20,8 @@ void ble_net_stop(void);
 void ble_net_app_changed(void);
 // ios_link.c: IP frames flow now (the short connection interval of 15 ms; the host task)
 bool ble_net_busy(void);
+// the default route goes over BLE NET now: the board is online with no WiFi (net.c; any task)
+bool ble_net_routed(void);
 // console "ble net ...": the state, and an HTTP GET through the routes of the board (a test of the link)
 void ble_net_console(const char *a, const char *b);
 #define BLE_NET_USAGE " | ble net [get http://host/path]"
@@ -39,6 +41,10 @@ static inline void ble_net_app_changed(void)
 {
 }
 static inline bool ble_net_busy(void)
+{
+    return false;
+}
+static inline bool ble_net_routed(void)
 {
     return false;
 }

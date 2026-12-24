@@ -400,7 +400,7 @@ IPHONE turns the link off (the Bluetooth radio then stops); FORGET IPHONE remove
 
 ### 10.2 BLE NET: the network over the iPhone link
 
-A board with BLE NET (the option `CONFIG_TFN_BLE_NET`, on for the AMOLED-1.75C) gets a network connection through the
+A board with BLE NET (the option `CONFIG_TFN_BLE_NET`, on for the AMOLED-1.75C and the knob) gets a network connection through the
 companion app of the paired iPhone, over the same Bluetooth link:
 
 - the board is `10.77.0.2`, the iPhone `10.77.0.1` (the gateway and the DNS server); the apps of the board use it as
@@ -409,8 +409,10 @@ companion app of the paired iPhone, over the same Bluetooth link:
   reaches the board over it;
 - the web pages of the board answer on `http://10.77.0.2/`, behind the same web password as on the WiFi;
 - only the paired iPhone (the iPhone link above) may use it, always on an encrypted link;
-- while data flows, the link runs at its fastest speed (about 20 KB/s); 5 s after the last packet it goes back to the
-  slow interval that saves the battery.
+- while data flows, or while the app is on the screen of the iPhone, the link runs at its fastest speed (about 20 KB/s);
+  5 s after the last packet it goes back to the interval that saves the battery;
+- while the board is online this way, it looks for its saved WiFi less and less often (at last each 10 minutes) and AUTO
+  starts no hotspot.
 
 The console command `ble net` shows its state, and `ble net get http://host/path` loads a page through the routes of
 the board. The format of the link is in `main/ble_net_wire.h` (the companion app follows the same text).

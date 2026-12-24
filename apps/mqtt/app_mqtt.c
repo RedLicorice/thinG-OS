@@ -36,6 +36,7 @@
 #include "tfn/watch.h"
 #include "tfn/uikit.h"
 #include "tfn/watch.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 #include "tfdraw/tfdraw.h"
 #include "mq_net.h"
@@ -220,7 +221,7 @@ static float s_rate;  // messages a second
 static mqn_status_t s_st;
 static mqn_client_t s_cl[MQ_BRK_CLIENTS];
 static int s_last_state = -1;
-static bool s_wifi;
+static bool s_net;
 
 // the screens
 enum {
@@ -951,7 +952,7 @@ static void enter(int64_t now)
     }
     memset(&s_st, 0, sizeof s_st);
     s_last_state = -1;
-    s_wifi = wifi_state() == WIFI_CONNECTED;
+    s_net = net_online();
     s_rate_t = s_now;
     sysui_panel_items(&PANEL);
     if (!s_top || !s_str) {
@@ -990,6 +991,7 @@ static void update(int64_t now)
         }
     }
     pump();
+    s_net = net_online();
     mqn_status(&s_st);
     if (s_mode == 1) {
         mqn_clients(s_cl, MQ_BRK_CLIENTS);
@@ -999,7 +1001,6 @@ static void update(int64_t now)
         s_rate = (float)(s_rate_n - s_rate_n0) * 1000.0f / (float)(s_now - s_rate_t);
         s_rate_n0 = s_rate_n;
         s_rate_t = s_now;
-        s_wifi = wifi_state() == WIFI_CONNECTED;
     }
     if (s_now - s_acct_t > (s_scr == SC_SERVERS ? 1000 : 3000) &&
         s_scr != SC_KBD) {  // (the board page can change the account)

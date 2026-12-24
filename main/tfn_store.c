@@ -28,6 +28,7 @@
 #include "tfn_pub.h"
 #include "tfn_sstore.h"
 #include "vpn.h"
+#include "net.h"
 #include "wifi.h"
 
 static const char *TAG = "tfn_store";
@@ -237,8 +238,8 @@ static int mgr_get(const char *path, sink_t *s, char *msg, int len)
         snprintf(msg, len, "THE MANAGER HAS NOT SEEN THIS BOARD YET");
         return -1;
     }
-    if (wifi_state() != WIFI_CONNECTED) {
-        snprintf(msg, len, "NO WIFI");
+    if (!net_online()) {
+        snprintf(msg, len, "NO NETWORK");
         return -1;
     }
     const char *bases[2] = {s_vpn_only ? "" : s_lan, vpn_hub_ip() ? s_vpn : ""};

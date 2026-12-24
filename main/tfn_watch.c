@@ -1,4 +1,5 @@
 // TFN OS: the watchers (watch.h: watch.elf of an app on the watch task) and the secret store (main/tfn_app.c has the rest; tfn_app_priv.h).
+#include "net.h"
 #include "tfn_app_priv.h"
 #include "tfn_speech.h"
 #include "tfn_listen.h"
@@ -326,9 +327,8 @@ static void watch_task(void *arg)
         if (!any || (!force && (!every || now < s_wnext))) {
             continue;
         }
-        if (!wifi_ip()[0]) {  // (no network: a try each minute)
-            s_wnext = now + 60000;
-            continue;
+        if (!net_online()) {
+            continue;  // (due: the first round with a network)
         }
         // a 2-board link, or a game on the screen: the round waits (up to 15 minutes)
         if (!force && (link_in_use() || notify_game_now()) && (!wait_from || now - wait_from < 15 * 60000)) {

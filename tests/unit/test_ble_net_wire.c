@@ -22,7 +22,7 @@ static int s_fail;
 // ---------------------------------------------------------------- what the receiver saw
 #define LOG_MAX 64
 typedef struct {
-    char ev[LOG_MAX];  // H = hello, I = ip, B = stop with BYE, b = stop with no answer
+    char ev[LOG_MAX];  // H = hello, I = ip, B = stop with BYE, b = stop with no answer, A / a = active / not
     int ip_len[LOG_MAX];
     uint32_t ip_sum[LOG_MAX];
     int n;
@@ -61,11 +61,19 @@ static void on_stop(void *ctx, bool bye)
     }
 }
 
+static void on_active(void *ctx, bool on)
+{
+    seen_t *s = ctx;
+    if (s->n < LOG_MAX) {
+        s->ev[s->n++] = on ? 'A' : 'a';
+    }
+}
+
 static bnw_rx_t s_rx;
 static void rx_start(seen_t *s)
 {
     memset(s, 0, sizeof *s);
-    const bnw_rx_ops_t ops = {.hello = on_hello, .ip = on_ip, .stop = on_stop, .ctx = s};
+    const bnw_rx_ops_t ops = {.hello = on_hello, .ip = on_ip, .stop = on_stop, .active = on_active, .ctx = s};
     bnw_rx_init(&s_rx, &ops);
 }
 
@@ -185,6 +193,16 @@ static void test_rules(void)
         bnw_rx_feed(&s_rx, over[i], 3);
         CHECK(s.n == 1 && s.ev[0] == 'B');
     }
+    // ACTIVE: only after the HELLO of the phone; one with no payload says nothing; a longer one (a later version) counts
+    rx_start(&s);
+    s_sn = 0;
+    put(BNW_ACTIVE, (const uint8_t[]){1}, 1);
+    put(BNW_HELLO, HELLO1, 2);
+    put(BNW_ACTIVE, (const uint8_t[]){1}, 1);
+    put(BNW_ACTIVE, NULL, 0);
+    put(BNW_ACTIVE, (const uint8_t[]){0, 7}, 2);
+    bnw_rx_feed(&s_rx, s_stream, s_sn);
+    CHECK(s.n == 3 && !memcmp(s.ev, "HAa", 3));
     // BYE of the phone: a stop with no answer; nothing after it
     rx_start(&s);
     s_sn = 0;

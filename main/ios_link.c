@@ -25,10 +25,12 @@
 // After a disconnection the board advertises fast (20-30 ms) for 30 s, then slow (about 420 ms): the bonded phone
 // connects again by itself.
 //
-// THE POWER. Once the services are read, the board asks for a long connection interval (405-420 ms, peripheral latency
-// 3, supervision timeout 6 s: inside the rules of the Apple Accessory Design Guidelines: interval min >= 15 ms, min +
+// THE POWER. Once the services are read, the board asks for a long connection interval (90-105 ms, peripheral latency
+// 15, supervision timeout 6 s: inside the rules of the Apple Accessory Design Guidelines: interval min >= 15 ms, min +
 // 15 ms <= max, max x (latency + 1) <= 2 s, timeout > 3 x max x (latency + 1), timeout 6 s); a short one (30-45 ms)
-// only while NOW PLAYING shows (its keys). The controller sleeps between the events (BT modem sleep, the main
+// only while NOW PLAYING shows (its keys). The latency, not the interval, gives the rest: the board can skip 15 events and
+// listens each 1.7 s, as with 420 ms and latency 3; but new parameters apply 6 events after the answer of the phone
+// (0.6 s, not 2.5 s), and the board can send at each event, so BLE NET wakes sooner. The controller sleeps between the events (BT modem sleep, the main
 // crystal as its clock: this board has no 32 kHz crystal), so the light sleep of the STANDBY (power.c) stays on.
 // A power off or a deep sleep drops the link: the time of the last link is kept (store "ios_seen"), and at the next
 // connection the notices that were on the phone before it (ANCS: pre-existing, with their date) are not added again;
@@ -1101,9 +1103,9 @@ static void conn_params(bool fast)
 {
     // (units: 1.25 ms for the interval, 10 ms for the timeout)
     struct ble_gap_upd_params p = {
-            .itvl_min = fast ? 24 : 324,  // 30 ms : 405 ms
-            .itvl_max = fast ? 36 : 336,  // 45 ms : 420 ms
-            .latency = fast ? 0 : 3,
+            .itvl_min = fast ? 24 : 72,  // 30 ms : 90 ms
+            .itvl_max = fast ? 36 : 84,  // 45 ms : 105 ms
+            .latency = fast ? 0 : 15,
             .supervision_timeout = 600,  // 6 s
     };
     s_fast = fast;

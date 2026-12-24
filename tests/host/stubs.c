@@ -857,6 +857,11 @@ wifi_state_t wifi_state(void)
 {
     return WIFI_IDLE;
 }
+#include "tfn/net.h"
+bool net_online(void)
+{
+    return wifi_state() == WIFI_CONNECTED;
+}
 int wifi_rssi(void)
 {
     return -60;

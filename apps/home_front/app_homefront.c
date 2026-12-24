@@ -29,6 +29,7 @@
 #include "tfn/sysui.h"
 #include "tfn/uikit.h"
 #include "tfn/watch.h"
+#include "tfn/net.h"
 #include "tfn/wifi.h"
 #include "tfdraw/tfdraw.h"
 #ifdef ESP_PLATFORM
@@ -258,7 +259,7 @@ static void net_tick(void)
     if (s_now < s_next_at) {
         return;
     }
-    if (wifi_state() != WIFI_CONNECTED) {
+    if (!net_online()) {
         s_link = 3;
         s_next_at = s_now + 2000;
         return;

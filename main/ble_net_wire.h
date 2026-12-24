@@ -4,8 +4,9 @@
 // Each direction is one byte stream (the rx writes, the tx notifications), cut anywhere, made of frames:
 //   [type u8][len u16 little endian][payload: len bytes]
 // HELLO {version, flags} is the first frame each way; IP carries one IPv4 packet (at most 1280 bytes); BYE stops the
-// relay; STATE {wifi_ip, the id of the open app} goes from the board to the phone. Every other type has at most 255
-// bytes and is skipped.
+// relay; STATE {wifi_ip, the id of the open app} goes from the board to the phone; ACTIVE {1 or 0} from the phone to
+// the board: the companion app is on the screen of the phone or not. Every type but IP has at most 255 bytes; an unknown
+// one is skipped.
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -14,6 +15,7 @@ enum {
     BNW_IP = 1,
     BNW_BYE = 2,
     BNW_STATE = 3,
+    BNW_ACTIVE = 4,
 };
 #define BNW_VERSION  1
 #define BNW_HDR      3     // the type and the length
@@ -29,6 +31,7 @@ typedef struct {
     void (*ip)(void *ctx, const uint8_t *pkt, int n);  // an IP frame (only after the HELLO of the phone)
     void (*stop)(void *ctx,
                  bool bye);  // the relay stops: bye = the board answers BYE (an error), else the phone sent BYE
+    void (*active)(void *ctx, bool on);  // ACTIVE (only after the HELLO of the phone)
     void *ctx;
 } bnw_rx_ops_t;
 

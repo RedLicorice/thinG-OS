@@ -25,7 +25,8 @@
 //
 // THE SPEED. The first IP frame (each way) asks for the 2M PHY and the short connection interval (15 ms: ios_link.c
 // owns the connection parameters of the iPhone and asks for it while ble_net_busy()); a one-shot timer, armed again by
-// each IP frame, gives the link back to the long interval of ios_link.c after IDLE_MS with no IP frame.
+// each IP frame, gives the link back to the long interval of ios_link.c after IDLE_MS with no IP frame. While the
+// companion app is on the screen of the phone (ACTIVE), the short interval stays: the next tap has no wait.
 #include "sdkconfig.h"
 #if CONFIG_TFN_BLE_NET
 #include <stdio.h>
@@ -59,6 +60,7 @@
 #include "web_server.h"
 #include "ble_net.h"
 #include "ble_net_wire.h"
+#include "net.h"
 
 static const char *TAG = "blenet";
 
@@ -98,6 +100,7 @@ static uint32_t s_ip_out;                     // the tcpip task queued an IP fra
 static volatile bool s_state_due;             // STATE changed (WiFi, the open app): the pump sends it
 static uint32_t s_blocked;                    // the pump waits for a buffer of the pool
 static uint32_t s_kicked;  // the pump is on the queue of the host task (32 bits: native atomics, no libatomic)
+static bool s_active;      // the companion app is on the screen of the phone
 static bool s_sent_wifi;   // the last STATE that went
 static char s_sent_app[32];
 static uint32_t s_n_rx_ip, s_n_tx_ip, s_n_rx_drop, s_n_tx_drop, s_n_notes;
@@ -116,7 +119,7 @@ static bool s_pool_ok;
 // the network (the tcpip task, unless noted)
 static struct netif s_nif;
 static bool s_nif_made, s_nif_up;
-static bool s_routed;            // BLE NET is the default route, 10.77.0.1 the DNS server
+static volatile bool s_routed;   // BLE NET is the default route, 10.77.0.1 the DNS server
 static struct netif *s_def_was;  // the default interface that esp_netif chose (given back after BLE NET)
 static ip_addr_t s_dns_was;
 static volatile bool s_wifi_ip;  // the WiFi station has an IP address (the event task)
@@ -162,7 +165,25 @@ static void speed(bool busy)
 static void ip_frame(void)
 {
     speed(true);
-    ble_timer_arm(&s_idle_t, IDLE_MS);
+    if (!s_active) {
+        ble_timer_arm(&s_idle_t, IDLE_MS);
+    }
+}
+
+// ACTIVE of the phone, or its end (BYE, a new stream, the end of the session)
+static void active_set(bool on)
+{
+    if (on == s_active) {
+        return;
+    }
+    s_active = on;
+    ESP_LOGI(TAG, "the companion app is %s", on ? "on the screen: the short interval stays" : "not on the screen");
+    if (on) {
+        ble_timer_stop(&s_idle_t);
+        speed(true);
+    } else {
+        ble_timer_arm(&s_idle_t, IDLE_MS);
+    }
 }
 
 static void idle_end(void)
@@ -220,6 +241,7 @@ static esp_err_t route_apply(void *ctx)
         }
         ESP_LOGI(TAG, "the default route goes back to %c%c", n ? n->name[0] : '-', n ? n->name[1] : '-');
     }
+    net_changed();
     return ESP_OK;
 }
 
@@ -389,6 +411,7 @@ static void relay_stop(bool bye)
     s_run = false;
     xSemaphoreGive(s_qlock);
     link_set(false);
+    active_set(false);
     ble_timer_stop(&s_idle_t);
     speed(false);
 }
@@ -397,6 +420,7 @@ static void on_hello(void *ctx, bool again)
 {
     (void)ctx;
     ESP_LOGI(TAG, "a %sHELLO of the phone: a new stream", again ? "new " : "");
+    active_set(false);  // (the phone says it again after its HELLO)
     stream_start();
     link_set(true);
 }
@@ -426,7 +450,13 @@ static void on_stop(void *ctx, bool bye)
     pump();
 }
 
-static const bnw_rx_ops_t RX_OPS = {.hello = on_hello, .ip = on_ip, .stop = on_stop};
+static void on_active(void *ctx, bool on)
+{
+    (void)ctx;
+    active_set(on);
+}
+
+static const bnw_rx_ops_t RX_OPS = {.hello = on_hello, .ip = on_ip, .stop = on_stop, .active = on_active};
 
 // the end of the session: the subscription or the link went
 static void sess_end(const char *why)
@@ -703,6 +733,11 @@ void ble_net_app_changed(void)
     }
 }
 
+bool ble_net_routed(void)
+{
+    return s_routed;
+}
+
 bool ble_net_busy(void)
 {
     return s_busy;
@@ -747,8 +782,9 @@ void ble_net_console(const char *a, const char *b)
     const struct netif *d = netif_default;
     char dns[16];
     ipaddr_ntoa_r(dns_getserver(0), dns, sizeof dns);
-    ESP_LOGI(TAG, "conn %d, subscribed %d, stream %d, link %s, fast %d; WiFi IP %d; default %c%c, DNS %s", s_conn,
-             s_sub, s_run, s_up ? "UP" : "down", s_busy, s_wifi_ip, d ? d->name[0] : '-', d ? d->name[1] : '-', dns);
+    ESP_LOGI(TAG, "conn %d, subscribed %d, stream %d, link %s, fast %d, active %d; WiFi IP %d; default %c%c, DNS %s",
+             s_conn, s_sub, s_run, s_up ? "UP" : "down", s_busy, s_active, s_wifi_ip, d ? d->name[0] : '-',
+             d ? d->name[1] : '-', dns);
     ESP_LOGI(TAG, "IP frames in %lu (dropped %lu), out %lu (dropped %lu), notifications %lu, queue %lu bytes",
              (unsigned long)s_n_rx_ip, (unsigned long)s_n_rx_drop, (unsigned long)s_n_tx_ip, (unsigned long)s_n_tx_drop,
              (unsigned long)s_n_notes, (unsigned long)s_q.len);

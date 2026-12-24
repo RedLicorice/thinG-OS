@@ -98,7 +98,7 @@ static const char *const TEXT[T_N][2] = {
         {"A NEW TRY IN %d S", "ניסיון נוסף בעוד %d שניות"},
         {"REFUSED", "נדחה"},
         {"LISTENING", "מאזין"},
-        {"NO WIFI", "אין חיבור לרשת"},
+        {"NO NETWORK", "אין חיבור לרשת"},
         {"OFF", "כבוי"},
         {"TOPICS", "נושאים"},
         {"STREAM", "זרם"},

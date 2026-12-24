@@ -36,6 +36,11 @@ static void frame(bnw_rx_t *r)
             r->ops.ip(r->ops.ctx, r->buf, r->len);
         }
         return;
+    case BNW_ACTIVE:
+        if (r->peer_hello && r->len) {
+            r->ops.active(r->ops.ctx, r->buf[0] != 0);
+        }
+        return;
     case BNW_BYE:
         stop(r, false);  // (the receiver of BYE stops with no answer)
         return;

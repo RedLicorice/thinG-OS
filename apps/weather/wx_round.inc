@@ -651,7 +651,7 @@ static void rd_dial(int page, const wx_t *w, int64_t now)
 // the middle of NOW with no data: the state, and a key to try again
 static void rd_no_data(int64_t t)
 {
-    if (!s_wifi) {
+    if (!s_net) {
         no_wifi(X(233), Y(180), px(300));
         return;
     }
