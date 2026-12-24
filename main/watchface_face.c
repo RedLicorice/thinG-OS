@@ -189,7 +189,7 @@ static void input_of(int face, cwf_in_t *f)
     if (f->ok) {
         snprintf(f->date, sizeof f->date, "%s %d %s", DAYS[m.wd % 7], m.d, MONTHS[(m.mo + 11) % 12]);
     } else {
-        snprintf(f->date, sizeof f->date, "THE CLOCK IS NOT SET");
+        snprintf(f->date, sizeof f->date, "WAITING FOR THE TIME");
     }
     alarm_line(f, &z, tv.tv_sec);
     if (opt & OPT_NO_ALARM) {

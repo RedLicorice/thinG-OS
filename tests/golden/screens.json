@@ -55,6 +55,7 @@
   {"name": "nero_panel", "frame": "am175", "lang": "en", "nvs": {"theme": 1},
    "steps": [["drag", 233, 4, 233, 280, 250], ["wait", 1500]]},
   {"name": "nero_face", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["wait", 1000]]},
+  {"name": "nero_face_wait", "frame": "am175", "lang": "en", "epoch": 0, "nvs": {"theme": 1, "wf_col0": 4}, "steps": [["wait", 8000]]},
   {"name": "nero_face_retro", "frame": "am175", "lang": "en", "nvs": {"theme": 1, "wf_home": 1, "ck_face": 128}, "steps": [["wait", 1000]]},
   {"name": "nero_face_chrono", "frame": "am175", "lang": "en", "nvs": {"theme": 1, "wf_home": 1, "ck_face": 129}, "steps": [["wait", 1000]]},
   {"name": "nero_face_edit", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["hold", 233, 233, 700], ["wait", 3000]]},

@@ -518,14 +518,15 @@ static __attribute__((unused)) void cwf_digital(const cwf_in_t *f)
     const float R = (float)cwf_R;
     const uint16_t acc = cwf_nc(f->accent);
     gfx_fill(CWF_BG);
-    // the seconds on the rim: 60 grey marks that take the colour of the face up to the second now
+    // the seconds on the rim: 60 grey marks that take the colour of the face up to the second now (with no time of day
+    // yet: only the mark of the second now, so the face shows that it waits)
     for (int i = 0; i < 60 && f->secs; i++) {
-        const bool on = f->ok && i <= f->s;
+        const bool on = f->ok ? i <= f->s : i == f->s;
         cwf_tick(cwf_cx, cwf_cy, i * CWF_TAU / 60, R * 0.955f, R * (i % 5 ? 0.92f : 0.89f), i % 5 ? 2.0f : 3.5f,
                  on ? acc : CWF_TICK, 256);
     }
     cwf_status(f, cwf_cx, cwf_cy - R * 0.60f, CWF_DIM, CWF_BG, true);
-    tfd_text_c(&KF_NAME, cwf_cx, (int)(cwf_cy - R * 0.36f), f->date, f->ok ? CWF_DIM : CWF_WARN, (int)(R * 1.5f));
+    tfd_text_c(&KF_NAME, cwf_cx, (int)(cwf_cy - R * 0.36f), f->date, CWF_DIM, (int)(R * 1.5f));
     char t[16] = "--:--";
     if (f->ok) {
         snprintf(t, sizeof t, f->h24 ? "%02d:%02d" : "%d:%02d", f->h24 ? f->h : (f->h + 11) % 12 + 1, f->mi);

@@ -24,7 +24,8 @@ The steps of a script (the points are in the view of the app, as smoke.py gives 
   ["key", "PWR" | "BOOT", ms]   a push of a key
   ["tilt", tx, ty]              the tilt of the board (-1..1), as the sliders of the window
 The keys of a screen: "name", "steps", "lang" ("en" or "he": SETUP > APP LANGUAGE), "nvs" (more NVS keys of the
-namespace arcade, u32 values), "weather" (true: WEATHER has places with a forecast, weather_data.py), "frame" (the board of simulator/build.py --frame: "lcd349", the default; "cores3", the 320
+namespace arcade, u32 values), "weather" (true: WEATHER has places with a forecast, weather_data.py), "epoch" (the time of day at the start in place of
+FIXED_EPOCH; 0 = the clock is not set), "frame" (the board of simulator/build.py --frame: "lcd349", the default; "cores3", the 320
 x 240 frame; "watcher" and "am175", the round boards; "tab5", the tablet UI). The points of a script are points of the
 view (as the user sees the panel): a round board has a square view (the Watcher 412 x 412, the AMOLED-1.75C 466 x 466),
 the Tab5 a view of 720 x 1280 (1280 x 720 in landscape).
@@ -168,7 +169,7 @@ def make_data(name, screen):
 
 def run_screen(lib, screen, out_png):
     data = make_data(file_id(screen), screen)
-    board = T.Board(lib, data, headless=True, fixed=SEED)
+    board = T.Board(lib, data, headless=True, fixed=SEED, epoch=screen.get("epoch", T.FIXED_EPOCH))
     board.run(1500, REAL_LIMIT_S)               # the start: the menu
     pose = follow(board)
     for step in screen["steps"]:

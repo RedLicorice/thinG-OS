@@ -2922,7 +2922,7 @@ __attribute__((weak)) bool timer_set(const ctimer_t *t, int n)
 }
 __attribute__((weak)) bool clock_time_ok(void)
 {
-    return true;
+    return time(NULL) > 1735689600;  // (as alarm.c)
 }
 __attribute__((weak)) void clock_sync(void)
 {
