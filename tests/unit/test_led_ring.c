@@ -1,7 +1,9 @@
 // The unit test of the ring of lights (main/led_ring_core.h): what shows for each event, its end, its place.
 // Build and run: python tests/unit/run.py
+#define CONFIG_TFN_STARTUP_ANIM 1
 #include "led_ring_core.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 static int s_fail;
 #define CHECK(c)                                                                                                       \
@@ -56,6 +58,18 @@ int main(void)
     CHECK(led_ring_draw(&r, 9000 + LR_PULSE_MS / 2, s_px) && lit(200) == 12 && s_px[0][2] < 20);
     CHECK(led_ring_draw(&r, 11000, s_px) && lit(0) == 12);  // (the notice still breathes)
     CHECK(!led_ring_draw(&r, 9000 + LR_BREATHS * LR_BREATH_MS, s_px) && lit(0) == 0);
+    // the start animation: dark, a flash, the light that turns, one more flash, then the glow with no step
+    r = ring();
+    r.start_at = 1000;
+    CHECK(led_ring_draw(&r, 1100, s_px) && lit(0) == 0);
+    CHECK(led_ring_draw(&r, 1200, s_px) && lit(200) == 12);
+    CHECK(led_ring_draw(&r, 2400, s_px) && lit(0) == 12 && lit(40) == 0);
+    CHECK(led_ring_draw(&r, 2610, s_px) && lit(250) == 12);
+    CHECK(led_ring_draw(&r, 3240, s_px) && s_px[0][0] > 200 && s_px[11][0] > s_px[10][0] &&
+          s_px[1][0] < s_px[0][0] / 2);
+    CHECK(led_ring_draw(&r, 1000 + LR_START_MS - 1, s_px));
+    const int last = s_px[6][0];
+    CHECK(!led_ring_draw(&r, 1000 + LR_START_MS, s_px) && abs(last - s_px[6][0]) < 4);
     // the setting OFF: dark, and no frames
     r = ring();
     r.light = 0;

@@ -130,6 +130,13 @@ void led_ring_notice(void)
     CHANGE(s.r.notice_at = ms_now());
 }
 
+#if CONFIG_TFN_STARTUP_ANIM
+void led_ring_startup(bool on)
+{
+    CHANGE(s.r.start_at = on ? ms_now() : 0);
+}
+#endif
+
 void led_ring_alarm(int ms)
 {
     const int64_t t = ms_now();

@@ -97,7 +97,7 @@ def golden_path(screen):
 # ---------------------------------------------------------------- one screen (in its own process)
 def preset_nvs(data, screen):
     """The NVS keys of the script, before the start (simulator/src/sim_nvs.c: namespace, key, type, value)."""
-    keys = dict(screen.get("nvs", {}))
+    keys = {"start_anim": 0, **screen.get("nvs", {})}    # (no start animation: the script starts at the menu)
     if "lang" in screen:
         keys["lang_all"] = 1 if screen["lang"] == "he" else 0
     lines = ["arcade\t%s\t04\t%d\n" % (k, int(v)) for k, v in sorted(keys.items())]

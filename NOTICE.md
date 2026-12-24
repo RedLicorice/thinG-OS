@@ -275,6 +275,14 @@ The code of other projects is in `third_party/<name>/`, each folder with its lic
   [JetBrains Mono](docs/licenses/JetBrainsMono-OFL.txt)). The glyph data in `main/theme_font.inc` is under the same
   licence.
 
+## The word of the start animation
+
+- **File:** `main/startup_anim_data.inc` (the word "thin" as a bitmap, made from the outlines of Lato; the G is the own
+  mark of thinG OS).
+- **Source:** [Lato](https://www.latofonts.com), Copyright 2010-2015 by tyPoland Lukasz Dziedzic, with the Reserved
+  Font Name "Lato".
+- **Licence:** the [SIL Open Font License 1.1](docs/licenses/Lato-OFL.txt).
+
 ## The colour tokens of Minerva
 
 - **File:** `third_party/minerva_theme/palette.json` (the look "amoled" of `tools/theme/palette.json` of the

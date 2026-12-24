@@ -46,8 +46,8 @@ void sysui_draw(void);
 // A touch: true = the system layer used it (the app must not get it).
 bool sysui_input(const input_event_t *ev);
 // The start picture: /data/splash.jpg when store "splash_on" is 1; it shows for store "splash_s" seconds (a touch ends
-// it). Call once at start, after the first app has set the screen.
-void sysui_splash(void);
+// it). Call once at start, after the first app has set the screen. False = there is no start picture.
+bool sysui_splash(void);
 // The speaker sweep: a sine tone at each frequency from f0 to f1 (step df, ms each), the level of the microphone for
 // each (out[] gets n values); false = no microphone. Blocks for about n * ms (the web server task).
 bool sysui_sweep(int f0, int f1, int df, int ms, float *out, int nmax, int *n);

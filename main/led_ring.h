@@ -19,8 +19,11 @@ void led_ring_step_isr(int way);        // the interrupt of the knob: one step, 
 void led_ring_arc(int value, int max);  // a value that the user changes now (the volume); it can be over max
 void led_ring_notice(void);             // the banner of a notice shows
 void led_ring_alarm(int ms);            // an alarm sounds for ms
-void led_ring_refresh(void);            // the theme or the turn of the picture changed
-void led_ring_console(char *args);      // the console "ring"
+#if CONFIG_TFN_STARTUP_ANIM
+void led_ring_startup(bool on);  // the start animation begins; false = a touch ended it (startup_anim.h)
+#endif
+void led_ring_refresh(void);        // the theme or the turn of the picture changed
+void led_ring_console(char *args);  // the console "ring"
 
 #else
 
@@ -45,6 +48,10 @@ static inline void led_ring_alarm(int ms)
 }
 static inline void led_ring_refresh(void)
 {
+}
+static inline void led_ring_startup(bool on)
+{
+    (void)on;
 }
 
 #endif

@@ -17,6 +17,7 @@
 #include "tfn_pool.h"
 #include "radio_play.h"
 #include "standby.h"
+#include "startup_anim.h"
 #include "tfn/companion.h"
 #include "rotate.h"
 #include "dial.h"
@@ -421,6 +422,18 @@ static void app_task_calls(void)
     }
 }
 
+// The picture under the end of the start animation.
+static void start_home(int64_t t)
+{
+    mai_app->update(t);
+    gfx_clip_reset();
+    if (standby_on()) {
+        standby_draw(t);  // (the watch face is a layer over the menu)
+    } else {
+        mai_app->render(t);
+    }
+}
+
 void app_main(void)
 {
     s_calls = xQueueCreate(16, sizeof(void (*)(void)));
@@ -494,7 +507,7 @@ void app_main(void)
 
     vTaskDelay(pdMS_TO_TICKS(20));  // first IMU samples
     switch_app(&app_menu, tfn_now_ms());
-    sysui_splash();  // the start picture, when the manager set one
+    const bool splash = sysui_splash();  // the start picture, when the manager set one
     if (tfn_safe_mode()) {
         sysui_message("SAFE MODE: THE INSTALLED APPS DO NOT LOAD UNTIL THE NEXT START", 10);
     }
@@ -509,6 +522,9 @@ void app_main(void)
     imu_gravity_phys(&mai_ref_g[0], &mai_ref_g[1], &mai_ref_g[2]);
     power_init();
     alarm_init();  // the alarms of CLOCK and the clock chip (alarm.h)
+    if (!splash && !rfn_radio_boot()) {
+        startup_anim_run(start_home);  // the logo, then the first frame of the home screen
+    }
 
     s_fps_t0 = tfn_now_ms();
     for (;;) {

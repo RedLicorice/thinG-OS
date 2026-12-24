@@ -117,6 +117,7 @@ libs/interfont/stocks_font.inc
 main/apps_all.inc
 main/keeper_font.inc
 main/theme_font.inc
+main/startup_anim_data.inc
 main/layout_table.inc
 main/menu_font.inc
 main/tab5_panels.inc

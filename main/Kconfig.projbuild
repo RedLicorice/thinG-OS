@@ -166,6 +166,15 @@ menu "thinG OS"
             (TFN_OTA_SIG_ENFORCE, or TFN_OTA_ENFORCE in main/tfn_local.h). The server: docs/updates.md.
             When it is off, the code is not in the build.
 
+    config TFN_STARTUP_ANIM
+        bool "The start animation: the logo of thinG OS (a round panel)"
+        depends on TFN_TARGET_AMOLED175 || TFN_TARGET_F318
+        default n
+        help
+            main/startup_anim.c: 2.5 s at the start of the board. The logo appears and explodes, and its ticks become
+            the ticks at the edge of the home screen; the ring of lights of a knob follows. A touch ends it. A start
+            picture of the manager comes in its place. When it is off, the code is not in the build.
+
     config TFN_SELFTEST
         bool "Self-test: open each app, tap to start, log the frame rate"
         default n
