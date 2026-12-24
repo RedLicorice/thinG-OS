@@ -2,7 +2,7 @@
 //
 // Lay the board flat on a table and turn it like the dial of a safe (the gyro reads the turn,
 // imu_dial()), or drag a finger around the dial (always possible; the only control on the
-// CoreS3-SE). Each number makes a tick. Near the number of the current wheel the tick is a
+// CoreS3-SE), or turn the knob of a board that has one (BOARD_WHEEL). Each number makes a tick. Near the number of the current wheel the tick is a
 // deeper "thunk", the stethoscope shows a peak and the dial wobbles. Stop on the number and
 // hold still: the wheel catches. Set all the wheels and the door opens.
 // - From safe 3: the wheels need a direction (right, left, right ...), a fast turn makes
@@ -19,6 +19,8 @@
 #include "tfn/audio.h"
 #include "tfn/board.h"
 #include "tfn/gfx.h"
+#include "tfn/haptic.h"
+#include "tfn/input.h"
 #include "tfn/imu.h"
 #include "tfn/settings.h"
 #include "tfn/sysui.h"
@@ -113,7 +115,8 @@ typedef enum {
 } safe_state_t;
 typedef enum {
     MODE_TOUCH,
-    MODE_GYRO
+    MODE_GYRO,
+    MODE_KNOB
 } dial_mode_t;
 typedef enum {
     FAIL_ALARM,
@@ -158,6 +161,9 @@ static bool s_imu, s_flat;
 static float s_imu_prev;
 static bool s_touching;
 static float s_touch_a, s_touch_acc;
+#if BOARD_WHEEL
+static float s_knob_acc;  // the numbers that the knob still has to turn
+#endif
 
 // the guard: 0 = away, 1 = he comes (steps), 2 = he looks (freeze), 3 = he goes
 static int s_guard;
@@ -628,6 +634,7 @@ static void tick(int n, int64_t now)
             // the thunk: deep and loud, the deepest on the number
             voice(180 - 50 * k, 90, 70, W_TRI, (uint8_t)(55 + 25 * k), 0, 0);
             voice(700, 300, 25, W_NOISE, 16, 90, 0);
+            haptic_play(HAPTIC_BUMP);  // (a board with a motor: the fingers feel it too)
             s_steth_kick = 0.75f + 0.25f * k;
             s_wobble = 1;
         } else {
@@ -642,6 +649,38 @@ static void tick(int n, int64_t now)
 }
 
 // ---------------------------------------------------------------- play
+
+#if BOARD_WHEEL
+// THE KNOB: a click is one number. A quick spin turns more numbers for a click, as the dial is 100 numbers long: it is
+// also the noise and the "too fast to hear". The dial glides to each click, it does not jump. The numbers of this frame:
+static float knob_turn(float dt)
+{
+    const float v = fabsf(s_speed);
+    s_knob_acc += (float)input_wheel() * (v < 7 ? 1.0f : v < 16 ? 2.0f : 3.0f);
+    const float k = dt * 22, d = fabsf(s_knob_acc) < 0.02f || k > 1 ? s_knob_acc : s_knob_acc * k;
+    s_knob_acc -= d;
+    if (d != 0) {
+        s_mode = MODE_KNOB;
+    }
+    return d;
+}
+#endif
+// the numbers that the finger and the knob turn in this frame
+static float hand_turn(float dt)
+{
+    float d = 0;
+    if (s_touch_acc != 0) {
+        s_mode = MODE_TOUCH;
+        d = s_touch_acc;
+        s_touch_acc = 0;
+    }
+#if BOARD_WHEEL
+    d += knob_turn(dt);
+#else
+    (void)dt;
+#endif
+    return d;
+}
 
 static void update_play(float dt, int64_t now)
 {
@@ -661,11 +700,7 @@ static void update_play(float dt, int64_t now)
         }
     }
     s_imu_prev = dial;
-    if (s_touch_acc != 0) {
-        s_mode = MODE_TOUCH;
-        dpos += s_touch_acc;
-        s_touch_acc = 0;
-    }
+    dpos += hand_turn(dt);
     if (dpos > 25) {
         dpos = 25;
     }
@@ -871,11 +906,14 @@ static void safe_enter(int64_t now)
         s_band = heap_caps_malloc(BAND_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     }
     s_last = now;
-    s_imu = (app_board_caps() & APP_NEEDS_IMU) != 0;
+    s_imu = !BOARD_WHEEL && (app_board_caps() & APP_NEEDS_IMU) != 0;  // (a knob: no gyro)
     s_imu_prev = imu_dial();
-    s_mode = MODE_TOUCH;
+    s_mode = BOARD_WHEEL ? MODE_KNOB : MODE_TOUCH;
     s_touching = false;
     s_touch_acc = 0;
+#if BOARD_WHEEL
+    s_knob_acc = 0;
+#endif
 }
 
 static void safe_leave(void)
@@ -963,6 +1001,10 @@ static void safe_update(int64_t now)
         update_play(dt, now);
     } else {
         s_imu_prev = imu_dial();
+#if BOARD_WHEEL
+        (void)input_wheel();  // (a turn before the start is not a turn of the dial)
+        s_knob_acc = 0;
+#endif
         s_speed *= 0.8f;
         s_hold = 0;
         if (s_state == ST_TITLE) {
@@ -1398,14 +1440,18 @@ static void hud_round(int64_t now)
     }
     // the control and the hint on the lower shoulders
     int pw = D * 18 / 100, ph = D * 7 / 100;
-    r_rbox(D * 12 / 100, D * 76 / 100, pw, ph, ph / 2, s_mode == MODE_GYRO ? rgb(40, 90, 60) : rgb(60, 50, 90), C_EDGE,
+    r_rbox(D * 12 / 100, D * 76 / 100, pw, ph, ph / 2, s_mode == MODE_TOUCH ? rgb(60, 50, 90) : rgb(40, 90, 60), C_EDGE,
            1);
-    r_text(&KF_LABEL, D * 12 / 100 + pw / 2, D * 76 / 100 + ph / 2 + 6, s_mode == MODE_GYRO ? "GYRO" : "TOUCH", C_TEXT);
-    const char *hint = s_wrong_t > 0         ? "WRONG WAY!"
-                       : s_fast_t > 0        ? "SLOWER"
-                       : s_guard == 1        ? "STEPS..."
-                       : s_mode == MODE_GYRO ? "TURN IT"
-                                             : (s_imu ? "OR LAY FLAT" : "DRAG IT");
+    r_text(&KF_LABEL, D * 12 / 100 + pw / 2, D * 76 / 100 + ph / 2 + 6,
+           s_mode == MODE_GYRO   ? "GYRO"
+           : s_mode == MODE_KNOB ? "KNOB"
+                                 : "TOUCH",
+           C_TEXT);
+    const char *hint = s_wrong_t > 0          ? "WRONG WAY!"
+                       : s_fast_t > 0         ? "SLOWER"
+                       : s_guard == 1         ? "STEPS..."
+                       : s_mode != MODE_TOUCH ? "TURN IT"
+                                              : (s_imu ? "OR LAY FLAT" : "DRAG IT");
     uint16_t hc = s_wrong_t > 0 ? C_RED : (s_fast_t > 0 || s_guard == 1) ? rgb(255, 200, 60) : C_DIM;
     r_text(&KF_LABEL, D * 79 / 100, D * 80 / 100, hint, hc);
 }
@@ -1416,7 +1462,7 @@ static void title_round(int64_t now)
     int D = SCR_W, cx = D / 2, w = D * 60 / 100, h = D * 50 / 100, x = cx - w / 2, y = D / 2 - h / 2;
     r_text(r_fit(&KF_TITLE, "SAFE CRACKER", D * 56 / 100), cx, D * 12 / 100, "SAFE CRACKER", C_GOLD);
     r_rbox(x, y, w, h, D / 14, rgb(14, 12, 10), C_GOLD_D, 2);
-    r_text(&KF_TEXT, cx, y + D * 8 / 100, "LAY IT FLAT AND TURN IT,", C_TEXT);
+    r_text(&KF_TEXT, cx, y + D * 8 / 100, BOARD_WHEEL ? "TURN THE KNOB," : "LAY IT FLAT AND TURN IT,", C_TEXT);
     r_text(&KF_TEXT, cx, y + D * 13 / 100, "OR DRAG THE DIAL", C_DIM);
     r_text(&KF_BIG, cx, y + D * 20 / 100, "CLUNK = NEAR!", C_GOLD);
     r_text(&KF_TEXT, cx, y + D * 26 / 100, "HOLD STILL ON IT", C_TEXT);
@@ -2018,6 +2064,7 @@ static void safe_icon(int x, int y, int s)
 const app_t app_safe = {
         .name = "SAFE",
         .landscape = true,
+        .wheel = BOARD_WHEEL,   // the knob is the dial
         .round = APP_ROUND_HI,  // the round frame of the panel: the dial in the middle of the circle
         .needs = 0,
         .init = safe_init,
