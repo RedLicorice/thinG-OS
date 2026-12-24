@@ -17,7 +17,7 @@
 void startup_anim_begin(int round);
 // Waits until the word is complete and the task has ended: the drawing belongs to the caller again.
 void startup_anim_join(void);
-// Shows the word until ready() is true (it is called for each frame; 10 s at most), then the explosion and the home
+// Shows the word until ready() is true (it is called for each frame; 6 s at most), then the explosion and the home
 // screen. A touch ends it. home(t) draws the frame of the home screen into g_fb.
 void startup_anim_end(void (*home)(int64_t t), bool (*ready)(void));
 

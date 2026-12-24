@@ -37,7 +37,7 @@ static const char *TAG = "start";
 #define T_END   2.50f
 
 #define HOLD_MIN 0.7f   // the word stays at least so long
-#define HOLD_MAX 10.0f  // and at most until this time after the start (no network, so no time of day)
+#define HOLD_MAX 6.0f   // and at most until this time after the start (no network, so no time of day)
 #define SHINE_AT 1.08f  // the first light runs over the G
 #define SHINE    0.42f  // one turn of the light
 #define LAP      1.1f   // the time from one turn to the next
