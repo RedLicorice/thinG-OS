@@ -1187,6 +1187,8 @@ void speech_init(void)
 {
 }
 #endif
+bool tfn_safe_mode(void) { return false; }
+void tfn_safe_leave(void) {}
 const tfn_entry_t *tfn_entry(int i)
 {
     (void)i;

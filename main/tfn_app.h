@@ -73,6 +73,7 @@ typedef struct {
 // main.c, at start: the safe mode (the BOOT key held), the crash guard, the list of the installed apps.
 void tfn_init(void);
 bool tfn_safe_mode(void);
+void tfn_safe_leave(void);  // a restart with the installed apps
 // The installed apps (all states; the menu takes the ones with tfn_runs()).
 int tfn_count(void);
 const tfn_entry_t *tfn_entry(int i);

@@ -20,10 +20,13 @@
 #include "tab5_kbd.h"
 #include "tfn_speech.h"
 #include "esp_log.h"
+#include "esp_system.h"
+#include "settings.h"
 
 // TFN OS: no installed apps (the menu has the apps of this build; an app file of the store is Xtensa code)
 void tfn_init(void) { ESP_LOGI("tfn", "the simulator: no installed apps (each app of main/apps.json is built in)"); }
-bool tfn_safe_mode(void) { return false; }
+bool tfn_safe_mode(void) { return store_get("sim_safe", 0) != 0; }  // (a golden screen sets it)
+void tfn_safe_leave(void) { esp_restart(); }
 void tfn_tick(void) {}
 void tfn_icon_cache_free(void) {}   // (no icon files of installed apps here)
 void tfn_icon_ask(bool on) { (void)on; }   // (the icon reader: no icon files here)

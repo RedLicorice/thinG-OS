@@ -254,8 +254,8 @@ through wrappers in `main/tfn_app.c`). At the close, it frees what the app did n
 handles of ESP-IDF are the work of the app: it must give them back in `leave()` (`sdk/docs/raw.md` section 5).
 
 **The crash guard:** the id of the open app is in RTC memory. A panic or a watchdog reset in the app counts one. Two
-counts with no clean close between them stop the app (the state `stopped`). **The safe mode:** hold the BOOT key of
-the 3.49 at the start, and no installed app loads.
+counts with no clean close between them stop the app (the state `stopped`). **The safe mode:** hold the BOOT key at
+the start, and no installed app loads. On a round panel the first tile of the menu then restarts the board with them.
 
 ### 4.4 The ABI
 

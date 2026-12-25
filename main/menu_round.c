@@ -141,6 +141,21 @@ void men_round_update(int64_t now, float dt)
     s_rsel_of[rlevel_slot()] = men_car.sel;
 }
 
+// the tile of the safe mode: a round arrow (a restart) on the warning colour
+static void r_safe_tile(int x, int y, int s)
+{
+    const uint16_t bg = THEME_MENU_BAT_WARN, ink = THEME_MENU_FAV_EDGE;
+    const float cx = (float)x + (float)s / 2, cy = (float)y + (float)s / 2, r = (float)s * 0.27f;
+    ui_rrect(x, y, s, s, s / 6, bg);
+    ui_ring((int)cx, (int)cy, (int)r, s / 11 + 1, ink, 255);
+    const float gap[] = {cx,           cy, cx + r * 0.35f, cy - r * 1.7f, cx + r * 1.7f, cy - r * 1.7f, cx + r * 1.7f,
+                         cy - r * 0.1f};
+    men_fill_poly(gap, 4, bg);
+    const float a = (float)s * 0.13f, hx = cx + r * 0.3f, hy = cy - r * 0.86f;
+    const float head[] = {hx - a * 0.3f, hy - a, hx + a * 1.2f, hy + a * 0.1f, hx - a * 0.3f, hy + a * 1.2f};
+    men_fill_poly(head, 3, ink);
+}
+
 // the content of the tile of item i (carousel.h: the glow and the edge are around it)
 static void r_tile(int i, int x, int y, int s, bool sel, void *ctx)
 {
@@ -165,6 +180,8 @@ static void r_tile(int i, int x, int y, int s, bool sel, void *ctx)
                 gfx_fill_rect(x, y + s - 9, w, 9, THEME_MENU_HOLD_FILL);
             }
         }
+    } else if (it->kind == IT_SAFE) {
+        r_safe_tile(x, y, s);
     } else {
         gfx_clip_box(x, y, x + s, y + s);  // (the square frame of the group tile is out: the corners are round)
         men_draw_cat_tile(it->cat, x, y, s, false, it->kind == IT_BACK, sel);
@@ -175,7 +192,10 @@ static void r_tile(int i, int x, int y, int s, bool sel, void *ctx)
 static const char *r_name(int i)
 {
     const item_t *it = &men_items[i];
-    return it->kind == IT_APP ? it->app->name : it->kind == IT_BACK ? "BACK" : men_gname(it->cat);
+    return it->kind == IT_APP    ? it->app->name
+           : it->kind == IT_BACK ? "BACK"
+           : it->kind == IT_SAFE ? "SAFE MODE"
+                                 : men_gname(it->cat);
 }
 
 void men_round_render(int64_t now)
@@ -227,6 +247,8 @@ void men_round_render(int64_t now)
             char to[24];
             men_back_to(to, sizeof to);
             ui_text_c(&KF_LABEL, cx, base + RS(20), to, THEME_MENU_ROUND_TEXT_SOFT);
+        } else if (men_items[men_car.sel].kind == IT_SAFE) {
+            ui_text_c(&KF_LABEL, cx, base + RS(20), "TAP: RESTART WITH YOUR APPS", THEME_MENU_ROUND_TEXT_SOFT);
         }
     } else {
         ui_text_c(&KF_BIG, cx, R_CY + 8, "NO APPS", THEME_MENU_ROUND_EMPTY);

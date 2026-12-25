@@ -60,6 +60,8 @@
   {"name": "nero_face_chrono", "frame": "am175", "lang": "en", "nvs": {"theme": 1, "wf_home": 1, "ck_face": 129}, "steps": [["wait", 1000]]},
   {"name": "nero_face_edit", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["hold", 233, 233, 700], ["wait", 3000]]},
   {"name": "nero_face_set", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["hold", 233, 233, 700], ["wait", 2500], ["tap", 233, 424], ["wait", 900]]},
+  {"name": "nero_safe", "frame": "am175", "lang": "en", "nvs": {"theme": 1, "sim_safe": 1}, "steps": [["wait", 500], ["tap", 233, 233], ["wait", 800], ["drag", 380, 233, 120, 240, 180], ["wait", 1500]]},
+  {"name": "classic_safe", "frame": "am175", "lang": "en", "nvs": {"sim_safe": 1}, "steps": [["wait", 500], ["tap", 233, 233], ["wait", 800], ["drag", 380, 233, 120, 240, 180], ["wait", 1500]]},
   {"name": "nero_notes", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["drag", 120, 233, 380, 240, 180], ["wait", 1200]]},
   {"name": "nero_note", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["drag", 120, 233, 380, 240, 180], ["wait", 1200], ["tap", 233, 233], ["wait", 600]]},
   {"name": "nero_updates", "frame": "am175", "lang": "en", "nvs": {"theme": 1}, "steps": [["open", "SETUP"], ["wait", 800], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["drag", 290, 233, 175, 233, 200], ["wait", 900], ["tap", 233, 233], ["wait", 900], ["tap", 330, 342], ["wait", 900]]},

@@ -78,7 +78,8 @@ typedef struct {
 enum {
     IT_APP,
     IT_CAT,
-    IT_BACK
+    IT_BACK,
+    IT_SAFE  // the safe mode is on (a round panel): a tap restarts the board with the installed apps
 };
 typedef struct {
     uint8_t kind;

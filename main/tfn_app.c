@@ -730,6 +730,12 @@ bool tfn_safe_mode(void)
 {
     return tfa_safe;
 }
+void tfn_safe_leave(void)
+{
+    ESP_LOGI(TAG, "the safe mode ends: restart");
+    vTaskDelay(pdMS_TO_TICKS(150));  // (the click sound and the log line go out first)
+    esp_restart();
+}
 uint32_t tfn_gen(void)
 {
     return tfa_gen;

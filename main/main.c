@@ -527,7 +527,9 @@ void app_main(void)
     switch_app(&app_menu, tfn_now_ms());
     sysui_splash();  // the start picture, when the manager set one
     if (tfn_safe_mode()) {
-        sysui_message("SAFE MODE: THE INSTALLED APPS DO NOT LOAD UNTIL THE NEXT START", 10);
+        sysui_message(gfx_round() ? "SAFE MODE: YOUR APPS ARE HIDDEN. THE MENU BRINGS THEM BACK"
+                                  : "SAFE MODE: THE INSTALLED APPS DO NOT LOAD UNTIL THE NEXT START",
+                      10);
     }
     const app_t *start_app = menu_start_app();  // the startup app of the profile (the manager)
     if (start_app) {

@@ -370,8 +370,13 @@ void men_build_items(void)
         if (men_fav_on()) {
             add_favs(men_level);  // the favorites first
         }
-    } else if (men_lay.fav == FAVM_TOP) {
-        add_favs(-2);  // the favorites on the top level
+    } else {
+        if (gfx_round() && tfn_safe_mode()) {
+            men_items[men_n_items++] = (item_t){IT_SAFE, 0, NULL};  // (first: why the installed apps are not here)
+        }
+        if (men_lay.fav == FAVM_TOP) {
+            add_favs(-2);  // the favorites on the top level
+        }
     }
     for (int k = 0; k < men_nview; k++) {
         const lent_t *e = &men_view[k];
@@ -583,6 +588,9 @@ void men_open_item(int i)
     if (it->kind == IT_APP) {
         sfx_ui(SFX_CLICK);
         app_open(it->app);
+    } else if (it->kind == IT_SAFE) {
+        sfx_ui(SFX_CLICK);
+        tfn_safe_leave();
     } else if (it->kind == IT_BACK) {
         sfx_ui(SFX_BACK);
         men_go_level(men_gparent(men_level));

@@ -36,8 +36,9 @@ The keys:
   exact, let the board charge for 5 hours or more in all, switched on, then pull the plug: a full cell has a known voltage, and
   the board corrects its scale with it. The charger works alone and charges to 100 %, so the board has no CHARGE LIMIT.
 
-The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it
-when an installed app stops the board at each start.
+The safe mode: hold BOOT while the board starts. Then no installed app loads until the next start. Use it when an
+installed app stops the board at each start. On a round panel the menu then starts with the tile SAFE MODE: a tap on it
+restarts the board with your apps (they are only hidden, not deleted).
 
 ### 1.1 The watch face (the AMOLED-1.75C)
 
