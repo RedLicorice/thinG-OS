@@ -33,7 +33,7 @@ The keys:
   on. SETUP > DISPLAY has RING LIGHT and RING GLOW.
 - **The battery of the JC3636F318**: on USB the board cannot measure the cell, so the percent is an estimate: the last
   charge on the battery plus the time on the charger. Without USB it comes from the voltage of the cell. To make it more
-  exact, let the board charge for 5 hours or more, switched on, then pull the plug: a full cell has a known voltage, and
+  exact, let the board charge for 5 hours or more in all, switched on, then pull the plug: a full cell has a known voltage, and
   the board corrects its scale with it. The charger works alone and charges to 100 %, so the board has no CHARGE LIMIT.
 
 The safe mode: on the 3.49, hold BOOT while the board starts. Then no installed app loads until the next start. Use it

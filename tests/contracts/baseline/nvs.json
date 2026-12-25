@@ -145,6 +145,7 @@
    "drm_set",
    "exp_n",
    "f318_bat",
+   "f318_chg",
    "f318_drv",
    "f318_trim",
    "fav_%d",
