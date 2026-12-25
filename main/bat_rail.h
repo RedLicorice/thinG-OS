@@ -1,5 +1,5 @@
 // THE BATTERY OF A BOARD THAT MEASURES ITS SUPPLY, NOT ITS CELL (inside the OS; the JC3636F318). On the battery the
-// supply is the cell. On USB it is the 5 V of the USB after a diode (about 4.5 to 4.75 V), the charger works alone, and no
+// supply is the cell. On USB it is the 5 V of the USB after a diode (about 4.5 to 4.9 V), the charger works alone, and no
 // line tells the charge of the cell. So on USB the charge is an estimate: the last charge that the cell showed, plus the
 // time on the charger.
 // THE TRIM: the ADC of a chip with no calibration values can be wrong by some percent. But a cell that was on the charger
