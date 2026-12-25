@@ -84,6 +84,9 @@
   "GET /api/update": [
    "main/updater.c"
   ],
+  "GET /api/update/ws (websocket)": [
+   "main/updater.c"
+  ],
   "GET /api/usbphones": [
    "main/web_sys.c"
   ],
@@ -222,6 +225,7 @@
   "GET /api/splash",
   "GET /api/sweep",
   "GET /api/update",
+  "GET /api/update/ws (websocket)",
   "GET /api/usbphones",
   "GET /api/vpn",
   "GET /api/walkie",

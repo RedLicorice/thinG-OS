@@ -136,6 +136,12 @@ static inline bool upd_url(const char *urls, int i, char *o, size_t n)
     snprintf(o, n, "%.*s", (int)len, p);
     return true;
 }
+// the address after i (the first one again after the last)
+static inline int upd_url_next(const char *urls, int i)
+{
+    char u[UPD_URL];
+    return upd_url(urls, i + 1, u, sizeof u) ? i + 1 : 0;
+}
 // a setting that the board takes: one or two good addresses
 static inline bool upd_urls_ok(const char *urls)
 {
@@ -143,6 +149,45 @@ static inline bool upd_urls_ok(const char *urls)
     const char *c = strchr(urls, ',');
     return strlen(urls) < UPD_URL && upd_url(urls, 0, u, sizeof u) &&
            (!c || (upd_url(urls, 1, u, sizeof u) && !strchr(c + 1, ',')));
+}
+
+static inline int upd_percent(int done, int size)
+{
+    return size > 0 ? (int)((int64_t)done * 100 / size) : 0;
+}
+// the bytes of the longest start of s (at most n) with no half UTF-8 letter at its end
+static inline size_t upd_utf8_len(const char *s, size_t n)
+{
+    size_t len = strnlen(s, n), i = len;
+    while (i > 0 && ((unsigned char)s[i - 1] & 0xC0) == 0x80) {
+        i--;
+    }
+    if (i == 0) {
+        return 0;
+    }
+    const unsigned char c = (unsigned char)s[i - 1];
+    const size_t need = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+    return i - 1 + need == len ? len : i - 1;
+}
+// adds ,"name":"text" to the JSON b (n bytes, k used) and returns the new k; a text with no room is cut
+static inline size_t upd_json_str(char *b, size_t n, size_t k, const char *name, const char *text)
+{
+    const size_t len = upd_utf8_len(text, strlen(text));
+    k += (size_t)snprintf(b + k, n - k, ",\"%s\":\"", name);
+    for (size_t i = 0; i < len && k + 10 < n; i++) {  // (the longest escape, the end quote, the last brace)
+        const unsigned char c = (unsigned char)text[i];
+        if (c == '"' || c == '\\') {
+            b[k++] = '\\';
+            b[k++] = (char)c;
+        } else if (c < ' ') {
+            k += (size_t)snprintf(b + k, n - k, "\\u%04x", c);
+        } else {
+            b[k++] = (char)c;
+        }
+    }
+    b[k++] = '"';
+    b[k] = 0;
+    return k;
 }
 
 #define UPD_NIGHT_S (3 * 3600 + 600)  // the night install: 03:10 local time

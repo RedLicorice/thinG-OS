@@ -216,7 +216,7 @@ static esp_err_t recv_fail(httpd_req_t *req, int r, int done, int total)
     char m[200];
     if (r == RECV_NONE) {
         snprintf(m, sizeof m,
-                 "no data came for 60 s after %d of %d KB (the network link to the board stopped). The old "
+                 "no data came for too long after %d of %d KB (the network link to the board stopped). The old "
                  "firmware stays: try again",
                  done / 1024, total / 1024);
         return fail_c(req, "408 Request Timeout", "net_none", m);

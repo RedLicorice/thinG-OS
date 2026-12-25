@@ -9,7 +9,7 @@
                 [--ota-mode enforce|report]     main/tfn_release_keys.h, the OTA mode; else DEV-<time>-<random>)
                 [--store-pub K --ota-pub K]     (a release build: the public keys that main/tfn_release_keys.h holds)
   python tfn.py flash <kind> --port P [--first-time] [--dry-run]
-  python tfn.py publish <kind> [--notes TEXT]    sign the build and put it into the folder of the update server
+  python tfn.py publish <kind> [--notes TEXT]    sign the build and put it into the public feed of the updates
   python tfn.py store [--out DIR]                build and sign the apps of apps_gos/store_list.json: the app store
   python tfn.py monitor --port P                the console of a board (DTR and RTS stay low: no reset)
   python tfn.py test [--quick] [--only a,b]     the host checks of CI
@@ -852,8 +852,52 @@ def write_whole(path, data):
     os.replace(path + '.tmp', path)
 
 
+# the public feed of the updates: the folder firmware/ on the GitHub page of the apps repo (TFN_UPDATE_URL)
+FEED_REPO = 'https://github.com/RedLicorice/thinG-OS-apps'
+# what must never be in a public image: an address of a home network or of a VPN (100.64.0.0/10), a .local name, a home
+# folder, a private key with its data. The addresses that the firmware itself has are not private.
+PRIVATE_RX = re.compile(rb'(?<![0-9.])(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))'
+                        rb'\.\d{1,3}\.\d{1,3}(?![0-9.]|/\d)|[a-z0-9-]+\.local\b(?=[:/])|/home/[a-z0-9_-]+|/Users/[A-Za-z0-9_-]+|'
+                        rb'PRIVATE KEY-----\r?\n[A-Za-z0-9+/=]{20}')
+PRIVATE_OK = (b'192.168.4.1', b'10.77.0.1', b'10.77.0.2')
+# one private word on a line (a name, an email, the name of a WiFi): a file of the owner, never in git
+PRIVATE_WORDS = os.path.expanduser('~/.config/tfn-ota/private_words.txt')
+
+
+def private_data(data):
+    """The private values in the bytes of an image (PRIVATE_RX and the words of PRIVATE_WORDS)."""
+    found = {m.group(0) for m in PRIVATE_RX.finditer(data)} - set(PRIVATE_OK)
+    if os.path.isfile(PRIVATE_WORDS):
+        with open(PRIVATE_WORDS, encoding='utf-8') as f:
+            words = [w.strip() for w in f if w.strip()]
+        low = data.lower()
+        found |= {w.encode('utf-8') for w in words if w.lower().encode('utf-8') in low}
+    return sorted(x.decode('utf-8', 'replace') for x in found)
+
+
+def feed_git(folder, *args):
+    r = subprocess.run(['git', '-C', folder] + list(args), capture_output=True, text=True)
+    if r.returncode:
+        raise Stop('git %s: %s' % (args[0], r.stderr.strip()[-300:]))
+    return r.stdout.strip()
+
+
+def feed_open():
+    """A fresh clone of the public feed (the branch gh-pages) for one release."""
+    folder = os.path.join(ROOT, 'build_dev', 'feed')
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(os.path.dirname(folder), exist_ok=True)
+    mail = feed_git(ROOT, 'config', 'user.email')
+    if not mail.endswith('@users.noreply.github.com'):
+        raise Stop('git config user.email is not a no-reply address of GitHub: the commit would show it to all')
+    feed_git(ROOT, 'clone', '-q', '--depth', '1', '--branch', 'gh-pages', FEED_REPO, folder)
+    feed_git(folder, 'config', 'user.name', feed_git(ROOT, 'config', 'user.name'))
+    feed_git(folder, 'config', 'user.email', mail)
+    return folder
+
+
 def cmd_publish(a):
-    """Sign the build of a kind and put it into the folder of the update server (docs/updates.md)."""
+    """Sign the build of a kind and put it into the public feed, or into the folder --dir (docs/updates.md)."""
     doc, _ = kind_of(a.kind)
     sign = tool_module('fw_sign')
     image = os.path.join(build_dir(a, a.kind), doc['app_image'])
@@ -868,6 +912,13 @@ def cmd_publish(a):
                    'the line of "fw_sign.py pub" into %s and build again' % (a.key, LOCAL_HEADER))
     ver = image_facts(image)['version']
     name = '%s-%s.bin' % (a.kind, ver)
+    feed = ''
+    if not a.dir:
+        bad = private_data(data)
+        if bad:
+            raise Stop('the image has private data, it must not go public: %s' % ', '.join(bad))
+        feed = feed_open()
+        a.dir = os.path.join(feed, 'firmware')
     os.makedirs(a.dir, exist_ok=True)
     dst = os.path.join(a.dir, name)
     try:
@@ -882,6 +933,13 @@ def cmd_publish(a):
                  key=lambda f: os.path.getmtime(os.path.join(a.dir, f)))
     for f in old[:-1]:
         os.remove(os.path.join(a.dir, f))
+    if feed:
+        feed_git(feed, 'add', '-A', 'firmware')
+        feed_git(feed, 'commit', '-q', '-m', 'Firmware %s for %s' % (ver, a.kind))
+        feed_git(feed, 'push', '-q', 'origin', 'gh-pages')
+        shutil.rmtree(feed, ignore_errors=True)
+        print('%s %s is in the public feed (GitHub shows it after some minutes)' % (a.kind, ver))
+        return 0
     print('%s %s is in %s' % (a.kind, ver, a.dir))
     return 0
 
@@ -1179,11 +1237,12 @@ def parser():
     s.add_argument('--force', action='store_true', help='write a bootloader or a table that has no known MD5')
     s.add_argument('--yes', action='store_true', help='no question before a first-time flash')
     s.add_argument('--dry-run', action='store_true', help='print the commands only (no port is opened)')
-    s = sub.add_parser('publish', help='sign the build of a kind and put it into the folder of the update server')
+    s = sub.add_parser('publish', help='sign the build of a kind and put it into the public feed of the updates')
     s.add_argument('kind')
     s.add_argument('--notes', default='', help='one line: what is new (the board shows it)')
     s.add_argument('--key', default=os.path.expanduser('~/.config/tfn-ota/ota.pem'), help='the private update key')
-    s.add_argument('--dir', default=os.path.expanduser('~/.local/share/tfn-updates'), help='the folder of the server')
+    s.add_argument('--dir', default='', help='a folder of your own web server (default: the public feed, a push to '
+                   'the branch gh-pages of thinG-OS-apps)')
     s.add_argument('--build-dir', default='')
     s = sub.add_parser('store', help='build and sign the apps of the store list: the static store')
     s.add_argument('--list', default=os.path.join(ROOT, 'apps_gos', 'store_list.json'), help='the kinds and the apps')

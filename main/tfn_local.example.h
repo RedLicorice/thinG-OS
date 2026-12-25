@@ -12,7 +12,8 @@
 // #define TFN_OTA_PUBKEY1_BYTES 0x04, 0x11, 0x22, ...
 // #define TFN_OTA_PUBKEY2_BYTES 0x04, 0x33, 0x44, ...
 
-// Refuse each update that has no good signature, and get the updates from your own server (docs/updates.md).
+// Refuse each update that has no good signature; and an update server of your own in place of the public feed
+// (docs/updates.md).
 // #define TFN_OTA_ENFORCE 1
 // #define TFN_UPDATE_URL "http://192.168.1.10:8791"
 

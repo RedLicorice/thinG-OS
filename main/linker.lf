@@ -11,3 +11,14 @@ entries:
 # configure from the "psram" lists of main/apps.json (core, modules, apps), only for the objects of the build. A new
 # app: put its sources with static state into its "psram" list (16 KB of .bss in internal RAM stopped the web
 # server of the AMOLED once).
+
+# The WiFi interrupt of the ESP32-S31 runs also while the flash is written, when the cache is off. Its first calls in the
+# ROM (pm_on_isr, pm_on_isr_sleep) read g_pm of libpp.a, and ESP-IDF 6.1 puts all the .bss of libpp.a into the PSRAM
+# (SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY): a cache error, and a restart, in the middle of a firmware update when the line
+# of g_pm was not in the cache. So g_pm (1.2 KB) stays in the internal RAM. The interrupt of the ESP32-S3 reads no
+# variable of the PSRAM.
+[mapping:wifi_isr_state]
+archive: libpp.a
+entries:
+    if IDF_TARGET_ESP32S31 = y:
+        pm:g_pm (default)

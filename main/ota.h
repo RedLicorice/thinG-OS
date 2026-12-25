@@ -31,7 +31,7 @@ bool ota_slot_sig_ok(const void *part, char *code, size_t n);
 const char *ota_version(void);
 bool ota_busy(void);  // true while an update is written (main/layout.c waits)
 // An update that the board brings itself (updater.c): the web task runs it as a POST /api/ota of total bytes. recv: the
-// next bytes into dst: > 0 the bytes, 0 the end of the data, OTA_PULL_NONE no data for 60 s. end: the update is over
+// next bytes into dst: > 0 the bytes, 0 the end of the data, OTA_PULL_NONE no data for too long. end: the update is over
 // (ok: the board restarts). Both run in the web task. false: not now (no web server, another update).
 #define OTA_PULL_NONE (-1000)
 typedef int (*ota_pull_recv_t)(void *ctx, char *dst, int want);

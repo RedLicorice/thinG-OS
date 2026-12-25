@@ -16,7 +16,7 @@
 #define OTA_FLOW_TAG_PFX  14     // "@ARCADE-BOARD:" (the start of each board tag)
 
 // recv(): the codes of a fault (0 = the sender closed the connection)
-#define OTA_FLOW_RECV_NONE (-1000)  // no data for 60 s
+#define OTA_FLOW_RECV_NONE (-1000)  // no data for too long (POST /api/ota: 60 s)
 #define OTA_FLOW_RECV_ERR  (-1001)  // socket errors
 
 // step(): the steps that the panel shows

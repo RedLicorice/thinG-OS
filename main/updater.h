@@ -22,6 +22,7 @@ typedef struct {
     upd_info_t info;     // UPD_READY: the new firmware
     int64_t checked_at;  // the time of the last answer of the server (epoch s; 0 = none)
     char msg[48];        // UPD_FAILED: the reason
+    int done;            // UPD_LOADING: the bytes that the install took
     bool can;            // this build can install updates (it checks signatures, it has an address)
 } upd_status_t;
 

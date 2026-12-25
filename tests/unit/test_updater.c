@@ -57,9 +57,26 @@ static void addresses(void)
     CHECK(upd_url("http://pc.local:8791/,https://a.example/b", 0, u, sizeof u) && !strcmp(u, "http://pc.local:8791"));
     CHECK(upd_url("http://pc.local:8791/,https://a.example/b", 1, u, sizeof u) && !strcmp(u, "https://a.example/b"));
     CHECK(!upd_url("http://pc.local:8791", 1, u, sizeof u));
+    CHECK(upd_url_next("http://pc.local:8791,http://a.example", 0) == 1);
+    CHECK(upd_url_next("http://pc.local:8791,http://a.example", 1) == 0 &&
+          upd_url_next("http://pc.local:8791", 0) == 0);
     CHECK(!upd_urls_ok("") && !upd_urls_ok("ftp://pc.local/x") && !upd_urls_ok("http://"));
     CHECK(!upd_urls_ok("http://a b.local/") && !upd_urls_ok("http://pc.local,") && !upd_urls_ok("http://a.b.c,x"));
     CHECK(!upd_urls_ok("http://a.local,http://b.local,http://c.local"));
+}
+
+static void json(void)
+{
+    char b[200], c[40];
+    size_t k = (size_t)snprintf(b, sizeof b, "{\"a\":1");
+    k = upd_json_str(b, sizeof b, k, "n", "q\"b\\\n\xC3\xA8");
+    CHECK(!strcmp(b, "{\"a\":1,\"n\":\"q\\\"b\\\\\\u000a\xC3\xA8\"") && k == strlen(b));
+    k = upd_json_str(b, sizeof b, 0, "n", "ab\xE2\x82");  // (a letter that the end of the field cut)
+    CHECK(!strcmp(b, ",\"n\":\"ab\""));
+    k = upd_json_str(c, sizeof c, 0, "n", "0123456789012345678901234567890123456789");  // (no room: cut, still closed)
+    CHECK(k < sizeof c - 1 && c[k - 1] == '"' && !c[k]);
+    CHECK(upd_utf8_len("", 0) == 0 && upd_utf8_len("\xF0\x9F\x98\x80", 4) == 4 && upd_utf8_len("\xF0\x9F\x98", 3) == 0);
+    CHECK(upd_percent(0, 0) == 0 && upd_percent(3877600, 3877600) == 100 && upd_percent(38775, 3877600) == 0);
 }
 
 static void night(void)
@@ -76,6 +93,7 @@ int main(void)
     versions();
     addresses();
     night();
+    json();
     printf(s_fail ? "%d FAULTS\n" : "OK\n", s_fail);
     return s_fail != 0;
 }
