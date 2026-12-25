@@ -56,6 +56,8 @@ CONFIG_BT_NIMBLE_MAX_CCCDS=24
 CONFIG_HTTPD_WS_SUPPORT=y
 # the web password (main/web_auth.c) checks a WebSocket before its handshake
 CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
+# ... and tells the handler about it after the handshake
+CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
 # the sockets: 10 are too few. The web server uses up to 9 (7 connections, the listen socket, its
 # control socket); with the LAN, the store, STOCKS or a WebSocket, the board refused new web connections
 # ("httpd_accept_conn: error in accept (23)"): the manager page stayed at "loading the apps..."

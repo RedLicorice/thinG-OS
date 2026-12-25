@@ -467,6 +467,12 @@ esp_err_t __wrap_httpd_register_uri_handler(httpd_handle_t handle, const httpd_u
     if (c.is_websocket) {
         g->pre = u->ws_pre_handshake_cb;
         c.ws_pre_handshake_cb = ws_pre;
+        // (ESP-IDF calls the handler only for the frames. Our handlers also want the call for the handshake, with the
+        // method GET: there they keep the socket)
+#if !CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT
+#error "the WebSockets need CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT (sdkconfig.defaults)"
+#endif
+        c.ws_post_handshake_cb = gate;
     }
 #endif
     esp_err_t e = __real_httpd_register_uri_handler(handle, &c);
