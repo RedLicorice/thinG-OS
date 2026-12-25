@@ -21,16 +21,17 @@
 #define BAT_RAIL_US_PER_PCT (90 * 1000000LL)
 #define BAT_RAIL_STEP_MV    100                     // a jump of the supply: the plug went in or out (no filter over it)
 #define BAT_RAIL_FULL_US    (5 * 3600 * 1000000LL)  // so long on the charger: the cell is full
+#define BAT_RAIL_DRAIN      3                       // the time on the battery counts so many times against it
 #define BAT_RAIL_FULL_MV    4130                    // a full cell under the load of the board
 #define BAT_RAIL_TRIM_MAX   0.08f                   // more than this is not an error of the ADC
 
 typedef struct {
-    float mv;       // the supply, filtered (0 = no sample yet)
-    float pct;      // the charge of the cell (< 0 = not known yet)
-    bool usb;       // the supply is the USB
-    float trim;     // the factor of the scale (1 = none; the caller keeps it over a restart)
-    int64_t at;     // us: the last sample
-    int64_t since;  // us: the start of this time on the USB
+    float mv;         // the supply, filtered (0 = no sample yet)
+    float pct;        // the charge of the cell (< 0 = not known yet)
+    bool usb;         // the supply is the USB
+    float trim;       // the factor of the scale (1 = none; the caller keeps it over a restart)
+    int64_t at;       // us: the last sample
+    int64_t charged;  // us: the time on the charger, 0 to BAT_RAIL_FULL_US (the caller keeps it over a restart)
 } bat_rail_t;
 
 // One sample of the supply: pc = a PC is on the USB for sure; kept = the charge that was saved before the start. True: the
@@ -45,16 +46,17 @@ static inline bool bat_rail_sample(bat_rail_t *b, float raw, bool pc, int kept, 
     b->usb = pc || b->mv >= (b->usb || d > BAT_RAIL_PLUG_MV ? BAT_RAIL_CELL_MV : BAT_RAIL_USB_MV);
     if (!b->usb) {
         const float trim = BAT_RAIL_FULL_MV / raw;
-        if (was && now - b->since >= BAT_RAIL_FULL_US && trim > 1 - BAT_RAIL_TRIM_MAX && trim < 1 + BAT_RAIL_TRIM_MAX) {
+        if (was && b->charged >= BAT_RAIL_FULL_US && trim > 1 - BAT_RAIL_TRIM_MAX && trim < 1 + BAT_RAIL_TRIM_MAX) {
             b->trim = trim;
             b->mv = BAT_RAIL_FULL_MV;
             trimmed = true;
         }
+        b->charged -= b->at ? BAT_RAIL_DRAIN * (now - b->at) : 0;
+        b->charged = b->charged < 0 ? 0 : b->charged;
         b->pct = (float)bat_percent(b->mv);
     } else {
-        if (!was) {
-            b->since = now;
-        }
+        b->charged += b->at ? now - b->at : 0;
+        b->charged = b->charged > BAT_RAIL_FULL_US ? BAT_RAIL_FULL_US : b->charged;
         if (b->pct < 0) {
             b->pct = (float)kept;
         } else {

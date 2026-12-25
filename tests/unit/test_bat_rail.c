@@ -61,6 +61,22 @@ int main(void)
     CHECK(!c.usb && c.trim > 1.04f && c.trim < 1.043f && (int)c.mv == BAT_RAIL_FULL_MV && c.pct > 90);
     run(&c, 3552, false, 35, 20);  // (3700 mV)
     CHECK((int)c.pct == 29 || (int)c.pct == 30);
+    // a short time on the battery does not lose the full charge
+    run(&c, 4500, false, 35, 5 * 3600);
+    run(&c, 3965, false, 35, 60);
+    run(&c, 4500, false, 35, 240);
+    c.trim = 1;
+    run(&c, 3965, false, 35, 2);
+    CHECK(c.trim > 1.04f);
+    // a restart in the charge: the time before it counts
+    bat_rail_t r = {.pct = -1, .trim = 1, .charged = BAT_RAIL_FULL_US - 600 * 1000000LL};
+    run(&r, 4500, false, 90, 300);
+    bat_rail_t q = r;
+    run(&q, 3965, false, 90, 2);
+    CHECK(q.trim == 1);  // (not full yet)
+    run(&r, 4500, false, 90, 400);
+    run(&r, 3965, false, 90, 2);
+    CHECK(r.trim > 1.04f);
     // a value that is too far away is not an error of the scale (an empty or bad cell)
     run(&c, 4500, false, 35, 6 * 3600);
     const float old = c.trim;
