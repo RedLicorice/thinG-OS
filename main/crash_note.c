@@ -13,12 +13,15 @@
 #include "esp_cpu_utils.h"
 #include "esp_debug_helpers.h"
 #include "xtensa_context.h"
+#else
+#include "riscv/rvruntime-frames.h"
 #endif
 
 #define NOTE_ARMED 0x4e4f5445u  // this firmware runs (ver is right), no crash yet
 #define NOTE_CRASH 0x43525348u
 #define NOTE_PCS   16
 #define NOTE_WHY   72
+#define NOTE_STACK 256  // words of the stack that a RISC-V chip looks through
 
 // (no initializer: the bytes stay over a restart, also into another firmware, which finds the same place only when its
 // RTC data is the same; the magic number tells)
@@ -53,6 +56,18 @@ void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info)
         esp_backtrace_frame_t f = {.pc = x->pc, .sp = x->a1, .next_pc = x->a0, .exc_frame = x};
         while (n < NOTE_PCS && f.next_pc && esp_backtrace_get_next_frame(&f)) {
             s_note.pc[n++] = esp_cpu_process_stack_pc(f.pc);
+        }
+#else
+        // A RISC-V build keeps no frame pointers, so there is no exact call chain: the return address, then each word of
+        // the stack that is an address of code. Some are left over from older calls; addr2line shows which ones fit.
+        // (only a stack in the internal RAM: the cache of the PSRAM can be off)
+        const RvExcFrame *x = info->frame;
+        s_note.pc[n++] = (uint32_t)x->ra;
+        for (const uint32_t *p = (const uint32_t *)(x->sp & ~3), *end = p + NOTE_STACK;
+             p < end && n < NOTE_PCS && esp_ptr_in_dram(p); p++) {
+            if (*p != s_note.pc[n - 1] && esp_ptr_executable((const void *)*p)) {
+                s_note.pc[n++] = *p;
+            }
         }
 #endif
         s_note.n = n;
