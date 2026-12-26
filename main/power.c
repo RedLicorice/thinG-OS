@@ -18,6 +18,8 @@
 #include "settings.h"
 #include "wifi.h"
 #include "app.h"
+#include "ble_net.h"
+#include "ios_link.h"
 #include "link.h"
 #include "walkie_call.h"
 #include "watch.h"
@@ -373,6 +375,8 @@ bool power_awake(void)
     return s_awake;
 }
 
+#define LINK_REST_MS 30000  // STANDBY this long first (a short pause of the user keeps the phone)
+
 // the external power came or went (seen by src_tick, each SRC_EVERY_MS)
 static void awake_tick(void)
 {
@@ -384,6 +388,17 @@ static void awake_tick(void)
         pm_apply();
         wifi_ps_apply();
     }
+#endif
+}
+
+// The link with the iPhone stops in a long STANDBY on the battery, and starts again with the screen or the charger
+static void link_tick(int64_t now)
+{
+#if CONFIG_TFN_IOS_REST_ON_BATTERY
+    // (not while the board is online over the iPhone app: that is its only network then)
+    ios_link_rest(s_quiet_at && now - s_quiet_at >= LINK_REST_MS && s_src_hw == 0 && !ble_net_routed());
+#else
+    (void)now;
 #endif
 }
 
@@ -591,6 +606,7 @@ bool power_tick(int64_t now)
     radio_test(now);
     src_tick(now);
     awake_tick();
+    link_tick(now);
     deep_tick(now);
     int min = POWER_OFF_MIN[power_off_choice()];
     if ((s_hold || s_alarm_hold || watch_service_active()) && s_off_at) {

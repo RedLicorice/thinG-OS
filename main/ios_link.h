@@ -46,6 +46,8 @@ bool ios_link_media(media_now_t *out);
 void ios_link_media_cmd(int cmd);
 // the drawer: its keys show, so they need a fast link (more power)
 void ios_link_fast(bool on);
+// power.c (CONFIG_TFN_IOS_REST_ON_BATTERY): true = the link is off, its setting and its bond stay; false = it starts again
+void ios_link_rest(bool on);
 // notify.c: the answer of a button of a notice; true = it was a notice of the iPhone (the action goes to the phone)
 bool ios_link_answer(const char *cb, int button);
 // bt_pad.c (the forget of GAMEPAD): true = this address (6 bytes, NimBLE order) is the bonded iPhone, whose bond stays
@@ -82,6 +84,10 @@ static inline void ios_link_forget(void)
 {
 }
 static inline void ios_link_fast(bool on)
+{
+    (void)on;
+}
+static inline void ios_link_rest(bool on)
 {
     (void)on;
 }

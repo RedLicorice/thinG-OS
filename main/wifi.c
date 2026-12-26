@@ -30,7 +30,7 @@ static char s_ssid[33];
 static int s_retry;
 static volatile bool s_missing;     // the last scan or try found no saved network
 static volatile bool s_user_off;    // wifi_disconnect(): no automatic connect until wifi_reconnect() or a connect
-static volatile int s_last_ch;      // the channel of the last connection (0 = not known): the try in a game
+static volatile int s_last_ch;      // the channel of the last connection (0 = not known; kept as "wf_ch")
 static volatile bool s_game_leave;  // a connect on another channel than the 2-board match: the board leaves that AP
 
 // hotspot
@@ -78,7 +78,9 @@ int wif_nap;
 // ---------------------------------------------------------------- web server
 
 static void http_start(void);
-// a new try after WIFI_FAILED: 5 s after a failed JOIN of SETUP the saved network again; else each 60 s
+// a new try after WIFI_FAILED: 5 s after a failed JOIN of SETUP the saved network again; else after 2, 4, 8, 16, 32
+// and then each 60 s (the first ones: a router that only did not hear the board; a board away from home soon tries
+// rarely)
 // A link in use (a game of 2 BOARDS, link_in_use): no try now. A try scans all 13 channels, about
 // 2 s off the channel of the game, and many tries each minute end the link ("THE OTHER BOARD IS GONE"). The timer
 // looks again each 5 s, so the try comes about 5 s after the link ends. A lobby that waits: no try for LOBBY_HOLD_MS,
@@ -98,6 +100,15 @@ static int64_t phone_wait(void)
 {
     const int64_t us = s_phone_us;
     s_phone_us = us * 2 < PHONE_TRY_US ? us * 2 : PHONE_TRY_US;
+    return us;
+}
+#define FIRST_TRY_US 2000000LL
+#define LAST_TRY_US  60000000LL
+static int64_t s_try_us = FIRST_TRY_US;
+static int64_t try_wait(void)
+{
+    const int64_t us = s_try_us;
+    s_try_us = us * 2 < LAST_TRY_US ? us * 2 : LAST_TRY_US;
     return us;
 }
 static esp_timer_handle_t s_retry_timer;
@@ -141,6 +152,7 @@ static void retry_later(int64_t us)
 static volatile int64_t
         s_restart_ms;  // wifi_radio_restart: the time of the last restart (its own disconnect is not a fault)
 static volatile bool s_restart_eat;  // wifi_radio_restart stopped an association: its one disconnect is not a fault
+static volatile int64_t s_leave_ms;  // wifi_connect left the old network at this time: that disconnect is not a fault
 // one more connect of the network that is set now: ch = 0 scans all channels, ch 1..13 only that channel
 static void connect_on(int ch)
 {
@@ -497,10 +509,16 @@ static void handle(void *arg, esp_event_base_t base, int32_t id, void *data)
             ESP_LOGI(TAG, "disconnected by the radio restart");
             return;
         }
+        const int why = data ? ((wifi_event_sta_disconnected_t *)data)->reason : -1;
+        const bool left = s_leave_ms && esp_timer_get_time() / 1000 - s_leave_ms < 500 &&
+                          (why == WIFI_REASON_ASSOC_LEAVE || why == WIFI_REASON_STA_LEAVING);
+        s_leave_ms = 0;
+        if (left) {
+            return;  // (wifi_connect connects by itself: a second connect from here would refuse its new settings)
+        }
         // the reason: 15 = a wrong password (handshake timeout), 201 = the network is not found
-        ESP_LOGW(TAG, "disconnected, reason %d (try %d)", data ? ((wifi_event_sta_disconnected_t *)data)->reason : -1,
-                 s_retry);
-        s_missing = data && ((wifi_event_sta_disconnected_t *)data)->reason == WIFI_REASON_NO_AP_FOUND;
+        ESP_LOGW(TAG, "disconnected, reason %d (try %d)", why, s_retry);
+        s_missing = why == WIFI_REASON_NO_AP_FOUND;
         if (s_game_leave) {
             // (the board left an AP on another channel than its match: it goes back to the channel of the match and
             // tries again after the link ends)
@@ -523,9 +541,10 @@ static void handle(void *arg, esp_event_base_t base, int32_t id, void *data)
             // got no deauthentication), so 3 tries on the last channel in a hold, and the next try after 5 s
             const bool after_restart = s_restart_ms && esp_timer_get_time() / 1000 - s_restart_ms < 30000;
             const int hold_tries = after_restart ? 3 : 1;
-            if (hold ? (s_retry++ < hold_tries && s_last_ch > 0) : s_retry++ < 4) {
+            if (hold ? (s_retry++ < hold_tries && s_last_ch > 0) : s_retry++ < 6) {
                 s_state = WIFI_CONNECTING;
-                connect_on(hold ? s_last_ch : 0);
+                // (in turn a scan of all channels, 2.4 s, and only the last channel, 0.2 s)
+                connect_on(hold || s_retry % 2 == 0 ? s_last_ch : 0);
             } else {
                 s_state = WIFI_FAILED;
                 snprintf(wif_bad, sizeof wif_bad, "%s", s_ssid);  // (the next try takes another saved network first)
@@ -537,14 +556,15 @@ static void handle(void *arg, esp_event_base_t base, int32_t id, void *data)
                 retry_later(s_pend || game || after_restart ? RETRY_HOLD_US
                             : hold                          ? LOBBY_TRY_US
                             : phone                         ? phone_wait()
-                                                            : 60000000);
+                                                            : try_wait());
             }
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
         s_missing = false;
         const int ch = data ? ((wifi_event_sta_connected_t *)data)->channel : 0;
-        if (ch) {
+        if (ch && ch != s_last_ch) {
             s_last_ch = ch;
+            store_set("wf_ch", (uint32_t)ch);
         }
         const int game = link_in_use() ? link_pair_channel() : 0;
         if (game && ch && ch != game) {
@@ -574,6 +594,7 @@ static void handle(void *arg, esp_event_base_t base, int32_t id, void *data)
         snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&e->ip_info.ip));
         s_state = WIFI_CONNECTED;
         s_phone_us = 60000000;
+        s_try_us = FIRST_TRY_US;
         s_retry = 0;
         ESP_LOGI(TAG, "connected to %s, ip %s", s_ssid, s_ip);
         wif_bad[0] = 0;
@@ -643,6 +664,8 @@ bool wifi_start(void)
     net_on_change(on_net);
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+    const uint32_t ch = store_get("wf_ch", 0);
+    s_last_ch = ch <= 13 ? (int)ch : 0;
     if (esp_wifi_start() != ESP_OK) {
         return false;
     }
@@ -742,18 +765,21 @@ void wifi_connect(const char *ssid, const char *pass, bool save)
     if (save) {
         wif_nets_put_first(ssid, pass ? pass : "");
     }
-    if (link_in_use() && s_last_ch > 0) {
-        // (a 2-board match runs: only the channel of the last connection, no scan of the other channels; the match
-        // stays on its channel, and a network on another channel comes after the link ends)
-        wc.sta.channel = (uint8_t)s_last_ch;
-    }
+    // First only the channel of the last connection: this takes 0.2 s, a scan of all channels 2.4 s (the next try). In a
+    // 2-board match there is no other try: the match stays on its channel, and a network on another channel comes after
+    // the link ends.
+    wc.sta.channel = (uint8_t)s_last_ch;
+    s_leave_ms = esp_timer_get_time() / 1000;
     esp_wifi_disconnect();
     esp_wifi_set_config(WIFI_IF_STA, &wc);
     s_retry = 0;
     s_missing = false;
     s_ip[0] = 0;
     s_state = WIFI_CONNECTING;
-    esp_wifi_connect();
+    if (esp_wifi_connect() != ESP_OK) {
+        s_state = WIFI_FAILED;
+        retry_later(FIRST_TRY_US);
+    }
 }
 // SETUP: join a network; it becomes the saved network only when the board gets an IP address on it (a wrong network
 // or a wrong password keeps the old saved network, and a restart goes back to it)

@@ -256,6 +256,16 @@ menu "thinG OS"
             reach at once. On the battery nothing changes. The driver must know the external power
             (board_ext_power()).
 
+    config TFN_IOS_REST_ON_BATTERY
+        bool "On the battery the link with the iPhone stops while the screen is off"
+        depends on TFN_IOS_LINK
+        default n
+        help
+            For a chip whose Bluetooth controller cannot sleep (the ESP32-S31 with ESP-IDF 6.1): while the Bluetooth is
+            on, it keeps the CPU at its full speed, and the light sleep never runs. After 30 s of STANDBY on the
+            battery the board stops the Bluetooth (main/power.c). It starts again with the screen or the charger, and
+            the notices of the iPhone come then. The driver must know the external power (board_ext_power()).
+
     config TFN_CHARGE_LIMIT_DEFAULT
         int "SETUP > CHARGE LIMIT of a board that has no choice saved (80, 90 or 100 %)"
         range 80 100

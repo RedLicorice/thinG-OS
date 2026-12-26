@@ -38,7 +38,7 @@ The keys:
   plug (10 minutes or more after the start). The charger works alone and charges to 100 %, so the board has no CHARGE
   LIMIT.
 - **The JC3636F318 on a charger** stays awake also with the screen off, so your computer reaches it at once. On the battery
-  it sleeps between the messages of the network.
+  it sleeps between the messages of the network, and its Bluetooth stops 30 s after the screen goes off (section 10.1).
 
 The safe mode: hold BOOT while the board starts. Then no installed app loads until the next start. Use it when an
 installed app stops the board at each start. On a round panel the menu then starts with the tile SAFE MODE: a tap on it
@@ -365,6 +365,9 @@ The full guide: [poolmgr.md](poolmgr.md).
 
 ## 9. The hotspot
 
+When the saved WiFi does not answer, the board tries again after 2, 4, 8, 16 and 32 s, and then each minute. A board that
+hears its router badly often sits in radio noise: see "WiFi that comes and goes" at the end of this section.
+
 With no WiFi network, the board can make its own open WiFi network. Its name is "G-OS-xxxx" (xxxx is the end of the MAC
 address of the board). Join it with a phone, then open `http://192.168.4.1/`.
 
@@ -380,6 +383,10 @@ SETUP > WEB PAGE > QR CODE shows two codes for the camera of a phone: one joins 
 The hotspot has no password now: each person near the board can open the web page while the hotspot is on. Set a web
 password ([security.md](security.md)).
 
+**WiFi that comes and goes.** The board uses the 2.4 GHz band, which it shares with Bluetooth, wireless mice and
+controllers, and the noise of USB 3 disks and hubs. Such noise can break the messages of a router that is near and strong.
+Then put the board at some distance from the computer and its USB 3 devices.
+
 ## 10. Bluetooth and USB
 
 - **GAMEPAD** makes the board a Bluetooth gamepad for a computer or a phone. Its Bluetooth name is "G-OS PAD" (change
@@ -390,9 +397,12 @@ password ([security.md](security.md)).
 
 ### 10.1 The iPhone link
 
-A board with the iPhone link (the AMOLED-1.75C) pairs with an iPhone with no app on the phone. On the board: SETUP >
-CONNECT > PAIR IPHONE. Then on the iPhone: Settings > Bluetooth, tap the name of the board (the row shows it), then PAIR.
-The link then works in the background, in each app and with the screen off:
+A board with the iPhone link (the AMOLED-1.75C, the JC3636F318) pairs with an iPhone with no app on the phone. On the
+board: SETUP > CONNECT > PAIR IPHONE. Then on the iPhone: Settings > Bluetooth, tap the name of the board (the row shows
+it), then PAIR.
+The link then works in the background, in each app and with the screen off. (The JC3636F318 on its battery stops it 30 s
+after the screen goes off, because the Bluetooth of its chip empties the battery in 5 hours. The link comes back with the
+screen or the charger, and the new notices come then.)
 
 - the notices of the iPhone come to the notices of the board; a notice that goes from the iPhone goes
   from the board; a call and a notice with actions get their buttons (ANSWER / DECLINE);

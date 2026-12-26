@@ -508,6 +508,7 @@
    "weather_unit",
    "weather_wind",
    "wf_%08lx",
+   "wf_ch",
    "wf_col%d",
    "wf_home",
    "wf_opt",

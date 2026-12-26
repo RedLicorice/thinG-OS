@@ -1516,9 +1516,10 @@ static void redisc(void)
 }
 
 // ---------------------------------------------------------------- the API (ios_link.h): the app task
+static bool s_rest;  // ios_link_rest(): the Bluetooth is off for the time of a STANDBY on the battery
 static void link_try(void)
 {
-    if (!ios_link_enabled() || s_acquired) {
+    if (!ios_link_enabled() || s_acquired || s_rest) {
         return;
     }
     const int wait = ble_core_boot_wait_ms();
@@ -1552,6 +1553,22 @@ void ios_link_pair(void)
 {
     s_window = true;  // (THE CENTRALS above)
     ble_later_arm(&s_window_l, WINDOW_MS);
+}
+
+void ios_link_rest(bool on)
+{
+    if (s_rest == on) {
+        return;
+    }
+    s_rest = on;
+    if (!on) {
+        link_try();
+        return;
+    }
+    ble_later_stop(&s_on_l);
+    if (s_acquired) {
+        link_off();
+    }
 }
 
 void ios_link_fast(bool on)
