@@ -107,14 +107,15 @@ TREE_IGNORE = (b'main/tfn_local.h\nmain/chat_local.h\nmain/fonts_local.c\napps/d
 
 
 def git_tree(tmp, name, ignore=TREE_IGNORE):
-    """A git repo with boards.json and main/app.c (committed) and a .gitignore: a clean clone for a release build."""
+    """A git repo with boards.json, sdkconfig.defaults and main/app.c (committed) and a .gitignore: a clean clone for a release build."""
     root = os.path.join(tmp, name)
     os.makedirs(root)
     git(root, 'init', '-q')
     shutil.copyfile(os.path.join(ROOT, 'boards.json'), os.path.join(root, 'boards.json'))
     put(root, '.gitignore', ignore)
     put(root, 'main/app.c', b'int app;\n')
-    git(root, 'add', 'boards.json', '.gitignore', 'main/app.c')
+    shutil.copyfile(os.path.join(ROOT, 'sdkconfig.defaults'), os.path.join(root, 'sdkconfig.defaults'))
+    git(root, 'add', 'boards.json', 'sdkconfig.defaults', '.gitignore', 'main/app.c')
     git(root, 'commit', '-q', '-m', 'start')
     return root
 
@@ -434,6 +435,25 @@ def test_release_keys(tmp):
         tfn.ROOT = old
 
 
+def test_fresh_cfg(tmp):
+    """The sdkconfig of a build folder goes when the defaults change, and stays when they do not."""
+    bdir, one = os.path.join(tmp, 'fresh'), os.path.join(tmp, 'fresh.defaults')
+    cfg = os.path.join(bdir, 'sdkconfig')
+    os.makedirs(bdir)
+
+    def step(defaults, dry=False):
+        Path(one).write_text(defaults, encoding='utf-8')
+        Path(cfg).write_text('CONFIG_OLD=y\n', encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()):
+            tfn.fresh_cfg(bdir, [one], dry)
+        return os.path.isfile(cfg)
+
+    expect(not step('CONFIG_OLD=y\n'), 'fresh_cfg: a folder with no mark keeps an sdkconfig')
+    expect(step('CONFIG_OLD=y\n'), 'fresh_cfg: the same defaults lose the sdkconfig')
+    expect(step('# gone\n', dry=True), 'fresh_cfg: a dry run removes the sdkconfig')
+    expect(not step('# gone\n'), 'fresh_cfg: an option that went from the defaults stays in the sdkconfig')
+
+
 def test_release_folder(tmp):
     """A release build starts with no old sdkconfig: in a folder with the sdkconfig or the CMake cache of another
     build (the DEV folder) it stops and changes nothing; a new folder gets the mark, and a later release build there
@@ -650,6 +670,7 @@ def main():
         test_tree_changes(tmp)
         test_release_build(tmp)
         test_release_keys(tmp)
+        test_fresh_cfg(tmp)
         test_release_folder(tmp)
         test_release_after(tmp)
         test_espcheck(tmp)

@@ -53,6 +53,8 @@ LOCAL_HEADER = 'main/tfn_local.h'
 RELEASE_KEYS = 'main/tfn_release_keys.h'
 # the tool of the release values (the OTA mode and release_cfg of boards.json), next to this file
 RELEASE_TOOL = os.path.join(ROOT, 'sdk', 'tools', 'release_cfg.py')
+# the hash of the sdkconfig defaults that made the sdkconfig of a build folder (fresh_cfg)
+CFG_MARK = 'tfn_defaults.sha256'
 # the mark of a build folder that a release build made: each release build in that folder removes its sdkconfig first
 RELEASE_MARK = 'tfn_release_folder.txt'
 # the curve P-256: the field prime and the value b of y^2 = x^3 - 3x + b (a public key of a release is a point of it)
@@ -312,6 +314,31 @@ def force_cfg(path, values, dry):
         with open(path, 'wb') as f:
             f.write('\n'.join(lines).encode('utf-8'))
     return n
+
+
+def fresh_cfg(bdir, defaults, dry):
+    """Remove the sdkconfig of the build folder when the defaults files are not the ones that made it. ESP-IDF keeps each
+    value of an old sdkconfig, so an option that went from the defaults stayed on in the next image (a known crash came
+    back that way). CFG_MARK keeps the hash of the defaults; a folder without it starts new too."""
+    h = hashlib.sha256()
+    for p in defaults:
+        with open(p, 'rb') as f:
+            h.update(f.read() + b'\0')
+    mark, cfg = os.path.join(bdir, CFG_MARK), os.path.join(bdir, 'sdkconfig')
+    old = ''
+    if os.path.isfile(mark):
+        with open(mark, encoding='utf-8') as f:
+            old = f.read().strip()
+    if old == h.hexdigest():
+        return
+    if os.path.isfile(cfg):
+        print('%s: %s (other defaults made it)' % (cfg, 'to remove (dry run)' if dry else 'removed'))
+        if not dry:
+            os.remove(cfg)
+    if not dry:
+        os.makedirs(bdir, exist_ok=True)
+        with open(mark, 'w', encoding='utf-8') as f:
+            f.write(h.hexdigest() + '\n')
 
 
 def cache_home(bdir):
@@ -664,12 +691,15 @@ def cmd_build(a):
         release_folder(bdir, a.dry_run)
     idf = idf_tools(a, b)
     cfg = os.path.join(bdir, 'sdkconfig')
+    defaults = [os.path.join(ROOT, x) for x in b['sdkconfig_defaults']]
+    if not mode:  # (a release build starts with no sdkconfig: release_folder)
+        fresh_cfg(bdir, defaults, a.dry_run)
     sel = os.path.abspath(a.select) if a.select else ''
     guard = os.environ.get('TFN_DEVICE_PUBLIC_HEADER', '')
     cmd = [idf_python(), idf] + (['--preview'] if b['chip'] in PREVIEW else [])
     cmd += ['-C', ROOT, '-B', bdir, '-D', 'PROJECT_VER=' + ident,
             '-D', 'SDKCONFIG=' + cfg,
-            '-D', 'SDKCONFIG_DEFAULTS=' + ';'.join(os.path.join(ROOT, x) for x in b['sdkconfig_defaults']),
+            '-D', 'SDKCONFIG_DEFAULTS=' + ';'.join(defaults),
             '-D', 'ARCADE_SELECT=' + sel, '-D', 'ARCADE_DEVICE_PUBLIC_HEADER=' + guard]
     if b['chip'] != 'esp32s3':
         cmd += ['-D', 'IDF_TARGET=' + b['chip']]
