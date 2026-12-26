@@ -199,6 +199,15 @@ menu "thinG OS"
         range 0 2
         default 0
 
+    config TFN_DEEP_IDLE_DEFAULT
+        int "DEEP IDLE of a board that has no choice saved (0 OFF, 1 10 S, 2 30 S, 3 60 S)"
+        range 0 3
+        default 3
+        help
+            DEEP IDLE stops the WiFi radio in STANDBY on the battery under 80 %, and starts it for some seconds each 10,
+            30 or 60 s (main/power.c). Take 0 for a board that a computer must always reach. SETUP > POWER & KEYS
+            changes it.
+
     config TFN_REGION_IL
         bool "The Israel parts: Hebrew, the Hebrew calendar, the holidays of Israel and the Israel-only store apps"
         default y

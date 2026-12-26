@@ -98,7 +98,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | CONNECT | WIFI, HOTSPOT, WEB PAGE, WEB PASSWORD, IPHONE, PAIR IPHONE or FORGET IPHONE, FRIENDS, POOL |
 | CLOCK | TIME, DATE, TIME ZONE, AUTO DST, 24-HOUR, WATCH FACE |
 | NOTIFICATIONS | the page of the notices (section 4) |
-| POWER & KEYS | POWER OFF, DEEP IDLE, WAKE ON MOVE, SCREEN KEY |
+| POWER & KEYS | POWER OFF, DEEP IDLE (on the battery under 80 %, with the screen off, the WiFi stops and looks for news each 10, 30 or 60 s; it is OFF on the JC3636F318, so that your computer always reaches it), WAKE ON MOVE, SCREEN KEY |
 | SENSORS | KNOB SPEED, DIAL GESTURES, TILT TEST, TILT SCALE, TILT CALIBRATE, TOUCH TEST |
 | SYSTEM | APP LANGUAGE, DEVELOPER MODE, STORE SOURCE, TRUSTED PUBLISHERS, TEMPERATURE, FREE MEMORY, ABOUT |
 

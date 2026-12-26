@@ -133,8 +133,8 @@ void power_set_off_choice(int i)
 
 int power_deep_choice(void)
 {
-    uint32_t i = store_get("pw_deep", 3);
-    return i < POWER_DEEP_CHOICES ? (int)i : 3;
+    uint32_t i = store_get("pw_deep", CONFIG_TFN_DEEP_IDLE_DEFAULT);
+    return i < POWER_DEEP_CHOICES ? (int)i : CONFIG_TFN_DEEP_IDLE_DEFAULT;
 }
 
 void power_set_deep_choice(int i)
