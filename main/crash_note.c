@@ -7,6 +7,7 @@
 #include "esp_app_desc.h"
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_memory_utils.h"
 #include "esp_private/panic_internal.h"
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "esp_cpu_utils.h"
@@ -17,6 +18,7 @@
 #define NOTE_ARMED 0x4e4f5445u  // this firmware runs (ver is right), no crash yet
 #define NOTE_CRASH 0x43525348u
 #define NOTE_PCS   16
+#define NOTE_WHY   72
 
 // (no initializer: the bytes stay over a restart, also into another firmware, which finds the same place only when its
 // RTC data is the same; the magic number tells)
@@ -26,9 +28,10 @@ static RTC_NOINIT_ATTR struct {
     uint32_t kind;  // panic_exception_t
     uint32_t n;
     uint32_t pc[NOTE_PCS];
+    char why[NOTE_WHY];  // the text of an abort ("A stack overflow in task sys_evt has been detected")
 } s_note;
 
-static char s_text[33 + 16 + NOTE_PCS * 9];
+static char s_text[33 + 16 + NOTE_PCS * 9 + NOTE_WHY + 3];
 
 void __real_esp_panic_handler(panic_info_t *info);
 // (the flash cache can be off here: IRAM, and only functions of the panic code)
@@ -37,6 +40,13 @@ void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info)
     if (s_note.magic == NOTE_ARMED) {
         s_note.kind = g_panic_abort ? PANIC_EXCEPTION_ABORT : info->exception;
         s_note.pc[0] = (uint32_t)info->addr;
+        // (only a text in the internal RAM: the flash cache can be off)
+        const char *w = g_panic_abort && esp_ptr_in_dram(g_panic_abort_details) ? g_panic_abort_details : "";
+        int len = 0;
+        for (; len < NOTE_WHY - 1 && w[len]; len++) {
+            s_note.why[len] = w[len] >= ' ' && w[len] <= '~' && w[len] != '"' && w[len] != '\\' ? w[len] : ' ';
+        }
+        s_note.why[len] = 0;
         uint32_t n = 1;
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
         const XtExcFrame *x = info->frame;
@@ -59,6 +69,10 @@ void crash_note_init(void)
         int k = snprintf(s_text, sizeof s_text, "%s %s:", s_note.ver, KIND[s_note.kind]);
         for (uint32_t i = 0; i < s_note.n && k < (int)sizeof s_text; i++) {
             k += snprintf(s_text + k, sizeof s_text - k, " %08lx", (unsigned long)s_note.pc[i]);
+        }
+        s_note.why[NOTE_WHY - 1] = 0;
+        if (s_note.why[0] && k < (int)sizeof s_text) {
+            snprintf(s_text + k, sizeof s_text - k, " (%s)", s_note.why);
         }
         ESP_LOGW("crash", "the last start ended in a crash: %s", s_text);
     }
