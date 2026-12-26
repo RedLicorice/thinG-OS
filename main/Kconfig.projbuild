@@ -247,6 +247,15 @@ menu "thinG OS"
             main/main_keys.c screen_key: a short press of PWR at the top level of the menu turns the screen off (and
             a short press of BOOT on the 3.49). The user can still switch it in SETUP (store "scr_key").
 
+    config TFN_AWAKE_ON_POWER
+        bool "With external power the board never sleeps"
+        default n
+        help
+            On a charger the chip keeps its full speed with the screen off, with no light sleep, and the WiFi keeps its
+            short power save (main/power.c, main/wifi.c). For a board that stays on a desk and that a computer must
+            reach at once. On the battery nothing changes. The driver must know the external power
+            (board_ext_power()).
+
     config TFN_CHARGE_LIMIT_DEFAULT
         int "SETUP > CHARGE LIMIT of a board that has no choice saved (80, 90 or 100 %)"
         range 80 100

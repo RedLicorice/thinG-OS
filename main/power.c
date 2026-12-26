@@ -94,6 +94,7 @@ static struct {
 static esp_pm_lock_handle_t s_full;  // the CPU at full speed while the screen is on
 static bool s_full_held, s_ls_now;
 #endif
+static volatile bool s_awake;        // CONFIG_TFN_AWAKE_ON_POWER: external power, so the board does not sleep
 static bool s_usb;                   // a PC on the USB port (no light sleep, no power off by the timer)
 static volatile int s_x, s_xm = 60;  // the test switches (power_set_x)
 static int64_t s_radio_off_at;       // ms: the radio stopped by PWX_RADIO (0: on)
@@ -194,7 +195,7 @@ static void pm_apply(void)
     if (!s_full) {
         return;
     }
-    bool full = s_mode != PW_OFF;
+    bool full = s_mode != PW_OFF || s_awake;
     // a PC on the USB port (its SOF packets): no light sleep (the USB console does not work after a light sleep). The
     // check is here, while the screen is on or just went off (the ticks are normal then): the IDF monitor
     // (CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION) saw a false "disconnected" with the tickless idle, and 3 sleeps stopped the
@@ -202,7 +203,7 @@ static void pm_apply(void)
     if (s_mode != PW_OFF || !s_ls_now) {
         s_usb = usb_serial_jtag_is_connected();
     }
-    bool ls = s_mode == PW_OFF && !s_bg && power_light_sleep() && !s_usb;
+    bool ls = !full && !s_bg && power_light_sleep() && !s_usb;
     if (full && !s_full_held) {
         esp_pm_lock_acquire(s_full);
         s_full_held = true;
@@ -365,6 +366,25 @@ static void src_tick(int64_t now)
         s_src_hi = mv;
         s_src_lo = mv;
     }
+}
+
+bool power_awake(void)
+{
+    return s_awake;
+}
+
+// the external power came or went (seen by src_tick, each SRC_EVERY_MS)
+static void awake_tick(void)
+{
+#if CONFIG_TFN_AWAKE_ON_POWER
+    const bool on = s_src_hw == 1;
+    if (on != s_awake) {
+        s_awake = on;
+        ESP_LOGI(TAG, "external power %s", on ? "on: the board stays awake" : "off");
+        pm_apply();
+        wifi_ps_apply();
+    }
+#endif
 }
 
 static volatile bool s_hold;  // app_standby_hold(): the open app waits for a time
@@ -570,6 +590,7 @@ bool power_tick(int64_t now)
     }
     radio_test(now);
     src_tick(now);
+    awake_tick();
     deep_tick(now);
     int min = POWER_OFF_MIN[power_off_choice()];
     if ((s_hold || s_alarm_hold || watch_service_active()) && s_off_at) {

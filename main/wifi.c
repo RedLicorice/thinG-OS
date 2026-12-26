@@ -9,6 +9,7 @@
 #include "ble_net.h"
 #include "friends.h"
 #include "net.h"
+#include "power.h"
 
 static const char *TAG = "wifi";
 // a network that SETUP joins (wifi_connect_try): it goes into the NVS only when it connects
@@ -1188,7 +1189,7 @@ void wifi_ps_apply(void)
     if (s_capture_active || s_state == WIFI_OFF || s_ap_on) {
         return;
     }
-    wifi_ps_type_t ps = s_saver_on ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM;
+    wifi_ps_type_t ps = s_saver_on && !power_awake() ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM;
     if (s_xfer_on) {
         ps = WIFI_PS_NONE;
     } else if (link_ready()) {

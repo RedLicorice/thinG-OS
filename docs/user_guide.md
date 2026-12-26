@@ -37,6 +37,8 @@ The keys:
   speed of the charger. With no battery in the board, the battery icon goes away after the first time that you pull the
   plug (10 minutes or more after the start). The charger works alone and charges to 100 %, so the board has no CHARGE
   LIMIT.
+- **The JC3636F318 on a charger** stays awake also with the screen off, so your computer reaches it at once. On the battery
+  it sleeps between the messages of the network.
 
 The safe mode: hold BOOT while the board starts. Then no installed app loads until the next start. Use it when an
 installed app stops the board at each start. On a round panel the menu then starts with the tile SAFE MODE: a tap on it
