@@ -22,6 +22,7 @@
 #include "rotate.h"
 #include "dial.h"
 #include "updater.h"
+#include "tfn_sstore.h"
 
 static const char *TAG = "main";
 
@@ -514,6 +515,7 @@ void app_main(void)
     ESP_LOGI(TAG, "board V%d, volume %d, brightness %d, internal RAM free %u", (int)board_version(), g_settings.volume,
              g_settings.brightness, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     console_init();
+    tfn_sstore_init();
     if (!rfn_radio_boot()) {  // (a radio start: the receiver belongs to the radio, no WiFi)
         wifi_autoconnect();
         updater_init();  // the firmware updates from the update server (updater.h)

@@ -1563,6 +1563,7 @@ __attribute__((weak)) bool tfn_pool_leave(bool by_screen)
 #include "tfn_sstore.h"
 #include "tfn_defaults.h"
 static int s_stub_ssrc = TFN_STORE_SOURCE_DEFAULT;
+__attribute__((weak)) void tfn_sstore_init(void) {}
 __attribute__((weak)) int tfn_sstore_mode(void)
 {
     return s_stub_ssrc;

@@ -12,6 +12,7 @@
 #include "esp_crt_bundle.h"  // (after esp_http_client.h: it needs the mbedTLS types)
 #include "power.h"
 #include "tfn_sstore.h"
+#include "tfn_util.h"
 #include "net.h"
 #include "wifi.h"
 
@@ -23,6 +24,8 @@ static const char *TAG = "tfn_sstore";
 #define SS_STACK     10240              // the stack of the HTTPS task (PSRAM)
 #define SS_FIRST_BUF (32 * 1024)        // the first size of a buffer that grows (index.json)
 #define SS_TIMEOUT   10000              // the network timeout of one request, ms
+#define SS_LOST_MS   90000              // a download with no new byte for this long is over
+#define SS_PAUSE_MS  2000               // the pause before a broken download goes on
 #define SS_WAIT_MS   25                 // the step of the wait for the HTTPS task
 #define SS_URL_MAX   (TFN_SS_URL + 64)  // a URL of a file: the store URL and apps/<id>/<kind>/<file>
 #define SS_DL_PCT    95                 // the part of the progress for the download (the rest: the install)
@@ -33,6 +36,8 @@ typedef struct {
     uint8_t *buf;
     size_t cap, max, got;
     bool grow, over;
+    bool resume;  // go on after a broken link (ss_get)
+    bool body;    // this answer gave a part of its body
     int code;
     esp_err_t err;
 } ss_get_t;
@@ -194,10 +199,15 @@ static void *ss_alloc(size_t n)
 static esp_err_t ss_on_data(esp_http_client_event_t *ev)
 {
     ss_get_t *g = ev->user_data;
-    // (only the body of the last answer: a redirect has a body too)
-    if (ev->event_id != HTTP_EVENT_ON_DATA || !g || esp_http_client_get_status_code(ev->client) != 200) {
+    // (only the body of the last answer: a redirect has a body too; 206 = the rest of a broken download)
+    const int code = ev->event_id == HTTP_EVENT_ON_DATA && g ? esp_http_client_get_status_code(ev->client) : 0;
+    if (code != 200 && code != 206) {
         return ESP_OK;
     }
+    if (!g->body && code == 200) {
+        g->got = 0;  // (all of the file, also after a request for its rest)
+    }
+    g->body = true;
     size_t need = g->got + (size_t)ev->data_len;
     if (g->over || need > g->max) {
         g->over = true;
@@ -220,6 +230,74 @@ static esp_err_t ss_on_data(esp_http_client_event_t *ev)
     memcpy(g->buf + g->got, ev->data, (size_t)ev->data_len);
     g->got = need;
     return ESP_OK;
+}
+
+// ---------------------------------------------------------------- a broken link
+// A download waits for the network and goes on: the link to the iPhone (BLE NET) breaks for some seconds at each walk
+// into another room.
+static SemaphoreHandle_t s_net_up;  // given when the board comes online
+
+static void ss_net(bool online)  // (net_on_change: the app task)
+{
+    if (online && s_net_up) {
+        xSemaphoreGive(s_net_up);
+    }
+}
+void tfn_sstore_init(void)
+{
+    s_net_up = xSemaphoreCreateBinary();
+    net_on_change(ss_net);
+}
+// true: the board is online, now or in at most ms
+static bool ss_online(int ms)
+{
+    if (net_online() || !s_net_up) {
+        return net_online();
+    }
+    xSemaphoreTake(s_net_up, 0);  // (an old event)
+    return net_online() || (xSemaphoreTake(s_net_up, pdMS_TO_TICKS(ms)) == pdTRUE && net_online());
+}
+
+// one GET. A file of a known size (a file of a package: its hash is checked after it) goes on at the byte where it
+// broke, until no byte came for SS_LOST_MS. Another one (the index, an icon) has one try.
+static void ss_get(esp_http_client_handle_t h, ss_get_t *g)
+{
+    int64_t lost = tfn_now_ms();
+    for (;;) {
+        const size_t was = g->got;
+        char range[32];
+        snprintf(range, sizeof range, "bytes=%u-", (unsigned)g->got);
+        if (g->got) {
+            esp_http_client_set_header(h, "Range", range);
+        } else {
+            esp_http_client_delete_header(h, "Range");
+        }
+        g->body = false;
+        g->err = esp_http_client_perform(h);
+        g->code = esp_http_client_get_status_code(h);
+        if (g->code == 206 && g->err == ESP_OK) {
+            g->code = 200;
+        }
+        if (g->resume && !g->over && g->got == g->max) {
+            g->err = ESP_OK;  // (it broke after the last byte)
+            g->code = 200;
+        }
+        if (g->err == ESP_OK || !g->resume || g->over) {
+            break;
+        }
+        if (g->got != was) {
+            lost = tfn_now_ms();
+        }
+        const int left = (int)(lost + SS_LOST_MS - tfn_now_ms());
+        ESP_LOGW(TAG, "%s: %s at %u of %u bytes", g->url, esp_err_to_name(g->err), (unsigned)g->got, (unsigned)g->max);
+        esp_http_client_close(h);
+        if (left <= 0 || !ss_online(left)) {
+            break;
+        }
+        // (a pause, not an event: with the network up, a server that does not answer tells nobody when it is back)
+        vTaskDelay(pdMS_TO_TICKS(SS_PAUSE_MS));
+    }
+    esp_http_client_delete_header(h, "Range");
 }
 
 // the task: each GET of the job on one connection (a GET with no URL is not done)
@@ -256,8 +334,12 @@ static void ss_task(void *arg)
             esp_http_client_set_url(h, g->url);
             esp_http_client_set_user_data(h, g);
         }
-        g->err = esp_http_client_perform(h);
-        g->code = esp_http_client_get_status_code(h);
+        ss_get(h, g);
+        if (g->err != ESP_OK && g->resume) {
+            for (i++; i < job->n; i++) {  // (the link is gone: no wait for each other file)
+                job->g[i].err = g->err;
+            }
+        }
     }
     if (h) {
         esp_http_client_cleanup(h);
@@ -454,6 +536,7 @@ static bool ss_fetch_pkg(const tfn_ss_pkg_t *p, ss_get_t *g, void (*progress)(in
         }
         g[i].url = s_ss.u[i];
         g[i].cap = g[i].max = p->f[i].size;
+        g[i].resume = true;
         total += p->f[i].size;
     }
     ss_run(g, TFN_SS_NFILES, total, progress);
@@ -502,7 +585,7 @@ bool tfn_sstore_install(const char *id, int place, void (*progress)(int pct), ch
     bool ok = false;
     msg[0] = 0;
     memset(g, 0, sizeof g);
-    if (!net_online()) {
+    if (!ss_online(SS_LOST_MS)) {
         snprintf(msg, len, "NO NETWORK");
         return false;
     }

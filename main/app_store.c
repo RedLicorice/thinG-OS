@@ -41,6 +41,7 @@
 #include "../libs/kscroll/kscroll.h"
 #include "tfn_store.h"
 #include "uikit.h"
+#include "net.h"
 #include "wifi.h"
 #include "tfn/theme.h"
 
@@ -211,7 +212,7 @@ static void worker(void *arg)
             ESP_LOGI(TAG, "move %s: %s", s_job_id, ok ? "ok" : msg);
         } else if (job == J_UPDATE_ALL) {
             char msg[120] = "";
-            int done = 0, asks = 0;
+            int done = 0, asks = 0, bad = 0;
             for (int i = 0; i < s_ncat && !s_quit; i++) {
                 const tfn_cat_t *c = &s_cat[i].c;
                 for (int k = 0; k < tfn_count(); k++) {
@@ -225,8 +226,12 @@ static void worker(void *arg)
                     }
                     snprintf(s_job_id, sizeof s_job_id, "%s", c->id);
                     s_pct = 0;
-                    if (tfn_store_install(c->id, e->place, progress, msg, sizeof msg)) {
+                    // (no network after the wait of an install: the other apps do not wait too)
+                    const bool lost = bad && !net_online();
+                    if (!lost && tfn_store_install(c->id, e->place, progress, msg, sizeof msg)) {
                         done++;
+                    } else {
+                        bad++;
                     }
                     break;
                 }
@@ -235,7 +240,9 @@ static void worker(void *arg)
             if (s_job == J_UPDATE_ALL) {
                 s_job = J_NONE;
             }
-            if (asks) {
+            if (bad) {
+                snprintf(msg, sizeof msg, "%d UPDATED, %d FAILED: TRY AGAIN", done, bad);
+            } else if (asks) {
                 snprintf(msg, sizeof msg, "%d UPDATED, %d ASK FIRST", done, asks);
             } else {
                 snprintf(msg, sizeof msg, "%d APPS UPDATED", done);

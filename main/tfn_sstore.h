@@ -87,6 +87,7 @@ const char *tfn_ss_file_name(int i);
 
 // ---------------------------------------------------------------- the board (tfn_sstore.c)
 int tfn_sstore_mode(void);         // TFN_SS_AUTO, TFN_SS_MGR or TFN_SS_STATIC
+void tfn_sstore_init(void);        // main.c, before the network starts
 const char *tfn_sstore_url(void);  // the URL of the static store (with a '/' at the end)
 bool tfn_sstore_active(void);      // the store of this board is the static store now
 // the source and the URL (url NULL or "" = the default URL); false = not good (msg says why)
