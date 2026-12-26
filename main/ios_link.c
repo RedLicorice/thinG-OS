@@ -25,13 +25,16 @@
 // After a disconnection the board advertises fast (20-30 ms) for 30 s, then slow (about 420 ms): the bonded phone
 // connects again by itself.
 //
-// THE POWER. Once the services are read, the board asks for a long connection interval (90-105 ms, peripheral latency
-// 15, supervision timeout 6 s: inside the rules of the Apple Accessory Design Guidelines: interval min >= 15 ms, min +
-// 15 ms <= max, max x (latency + 1) <= 2 s, timeout > 3 x max x (latency + 1), timeout 6 s); a short one (30-45 ms)
-// only while NOW PLAYING shows (its keys). The latency, not the interval, gives the rest: the board can skip 15 events and
-// listens each 1.7 s, as with 420 ms and latency 3; but new parameters apply 6 events after the answer of the phone
-// (0.6 s, not 2.5 s), and the board can send at each event, so BLE NET wakes sooner. The controller sleeps between the events (BT modem sleep, the main
-// crystal as its clock: this board has no 32 kHz crystal), so the light sleep of the STANDBY (power.c) stays on.
+// THE POWER. Once the services are read, the board asks for a long connection interval (90-105 ms, peripheral latency 3,
+// supervision timeout 12 s: inside the rules of the Apple Accessory Design Guidelines: interval min >= 15 ms, min +
+// 15 ms <= max, max x (latency + 1) <= 6 s, timeout 6-18 s and > 3 x max x (latency + 1)); a short one (30-45 ms) only
+// while NOW PLAYING shows (its keys). The board can skip 3 events and listens each 0.4 s, but it can send at each one.
+// Not a higher latency: in a noisy place the iPhone changes the channel map each 2.7 s, each change waits for a moment
+// that is further away the more events the board skips, and until then the iPhone refuses a new interval (0x22a).
+// Measured in the same place, 12 changes of the interval each: 140 refusals with latency 15 (up to 60 s at 1 KB/s),
+// 5 with latency 3. The timeout is 12 s because with 6 s and latency 15, three lost packets ended the link (0x208).
+// The controller sleeps between the events (BT modem sleep, the main crystal as its clock: this board has no 32 kHz
+// crystal), so the light sleep of the STANDBY (power.c) stays on.
 // A power off or a deep sleep drops the link: the time of the last link is kept (store "ios_seen"), and at the next
 // connection the notices that were on the phone before it (ANCS: pre-existing, with their date) are not added again;
 // the newer ones go into the list with no banner. After a wake from a deep sleep the link starts at once.
@@ -76,7 +79,10 @@ static const char *TAG = "ios";
 #define APP_NAME    "IPHONE"  // the app of the notices (no app has this name: notify_round.c shows them)
 #define APPEARANCE  0x00C0    // a generic watch (the icon in the list of the iPhone)
 #define FAST_MS     30000     // the fast advertising after a start or a disconnection
-#define WAIT_MS     6000      // a request of ANCS with no answer (the long interval: 420 ms, latency 3)
+#define LINK_LOST   1200      // the supervision timeout: 12 s (units of 10 ms; see THE POWER above)
+#define AGAIN_MS    400       // the pause before a connection interval that did not come is asked for again
+#define AGAIN_N     100       // so many times in a row (about 50 s)
+#define WAIT_MS     6000      // a request of ANCS with no answer (the long interval: the board listens each 0.4 s)
 #define DS_MISS     2         // requests in a row with no answer: the subscriptions are made again
 #define ENC_WAIT_MS 30000     // a pairing that timed out: the wait for the pairing of the iPhone itself
 #define ENC_RETRY   2000      // another failed encryption: the wait before the next Security Request
@@ -187,6 +193,7 @@ static int s_step, s_prev_chr = -1;
 static bool s_tz_known;
 static int s_tz_off;
 static uint32_t s_seen_ref;  // the time of the last link before this connection (UTC s; 0 = not known)
+static uint8_t s_again_n;    // the intervals in a row that did not come
 static volatile int s_fast =
         -1;  // the connection interval that the board asked for: 1 short, 0 long, -1 none (2: BLE NET)
 
@@ -451,6 +458,7 @@ static void link_take(uint16_t c)
     s_conn = c;
     s_seen_ref = store_get("ios_seen", 0);
     s_fast = -1;
+    s_again_n = 0;
     s_state = IOS_LINKING;
     s_peer[0] = 0;
     s_apple = is_iphone(c);
@@ -1099,17 +1107,24 @@ static int read_cb(uint16_t conn, const struct ble_gatt_error *err, struct ble_g
 }
 
 // the connection interval: short while NOW PLAYING shows (its keys), else long (the battery; see THE POWER above)
+// ask for the interval of p. No request now (2 = BLE_HS_EALREADY: one still runs): s_fast stays "not asked", and the end
+// of the one that runs asks again (BLE_GAP_EVENT_CONN_UPDATE)
+static int interval_ask(const struct ble_gap_upd_params *p, int speed)
+{
+    const int rc = ble_gap_update_params(s_conn, p);
+    s_fast = rc ? -1 : speed;
+    return rc;
+}
 static void conn_params(bool fast)
 {
     // (units: 1.25 ms for the interval, 10 ms for the timeout)
     struct ble_gap_upd_params p = {
             .itvl_min = fast ? 24 : 72,  // 30 ms : 90 ms
             .itvl_max = fast ? 36 : 84,  // 45 ms : 105 ms
-            .latency = fast ? 0 : 15,
-            .supervision_timeout = 600,  // 6 s
+            .latency = fast ? 0 : 3,
+            .supervision_timeout = LINK_LOST,
     };
-    s_fast = fast;
-    const int rc = ble_gap_update_params(s_conn, &p);
+    const int rc = interval_ask(&p, fast);
     ESP_LOGI(TAG, "asking for the %s connection interval (%d-%d ms, latency %d): %d", fast ? "short" : "long",
              p.itvl_min * 5 / 4, p.itvl_max * 5 / 4, p.latency, rc);
 }
@@ -1128,9 +1143,10 @@ static void speed_set(int speed)
         conn_params(speed);
         return;
     }
-    const struct ble_gap_upd_params p = {.itvl_min = 12, .itvl_max = 12, .latency = 0, .supervision_timeout = 600};
-    s_fast = SPEED_NET;
-    ESP_LOGI(TAG, "asking for the connection interval of BLE NET (15 ms): %d", ble_gap_update_params(s_conn, &p));
+    const struct ble_gap_upd_params p = {
+            .itvl_min = 12, .itvl_max = 12, .latency = 0, .supervision_timeout = LINK_LOST};
+    const int rc = interval_ask(&p, SPEED_NET);
+    ESP_LOGI(TAG, "asking for the connection interval of BLE NET (15 ms): %d", rc);
 }
 
 bool ios_link_speed_update(uint16_t conn)
@@ -1138,6 +1154,7 @@ bool ios_link_speed_update(uint16_t conn)
     if (conn == CONN_NONE || conn != s_conn) {
         return false;
     }
+    s_again_n = 0;
     if (s_state == IOS_READY && want_speed() != s_fast) {
         speed_set(want_speed());  // (before READY: ready() asks for it)
     }
@@ -1346,6 +1363,19 @@ static int ios_listen(struct ble_gap_event *ev, void *arg)
         if (ev->conn_update.conn_handle == s_conn && ble_gap_conn_find(s_conn, &d) == 0) {
             ESP_LOGI(TAG, "connection interval %d ms, latency %d, timeout %d ms (status %d)", d.conn_itvl * 5 / 4,
                      d.conn_latency, d.supervision_timeout * 10, ev->conn_update.status);
+            // 0x2a: a change of the link by the phone (the channel map, the 2M PHY) still waits for its moment, and no
+            // event tells the board when it is over (see THE POWER above). The link would stay slow (105 ms), so each
+            // refusal asks again after a pause.
+            if (!ev->conn_update.status) {
+                s_again_n = 0;
+                if (s_fast < 0) {
+                    ble_timer_arm(&s_app_t, 0);  // (a request that came while this one ran: interval_ask)
+                }
+            } else if (ev->conn_update.status == BLE_HS_HCI_ERR(BLE_ERR_DIFF_TRANS_COLL) && s_again_n < AGAIN_N) {
+                s_again_n++;
+                s_fast = -1;
+                ble_timer_arm(&s_app_t, AGAIN_MS);
+            }
         }
         return 0;
     default:

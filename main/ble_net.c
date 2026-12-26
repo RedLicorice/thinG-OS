@@ -96,6 +96,8 @@ static volatile bool s_sub;                   // it subscribed to tx (or NimBLE 
 static volatile bool s_run;                   // the stream of the board runs (HELLO went; no BYE yet)
 static volatile bool s_up;                    // the HELLO of the phone came: the network interface is up
 static volatile bool s_busy;                  // the short connection interval (IP frames flow)
+static bool s_tuned;                          // tune() ran for s_conn
+static bool s_phy_wait;                       // the request of the 2M PHY runs
 static uint32_t s_ip_out;                     // the tcpip task queued an IP frame (the pump asks for the speed)
 static volatile bool s_state_due;             // STATE changed (WiFi, the open app): the pump sends it
 static uint32_t s_blocked;                    // the pump waits for a buffer of the pool
@@ -139,26 +141,52 @@ static void kick(void)
 }
 
 // ---------------------------------------------------------------- the speed (the host task)
+// 251-byte packets and the 2M PHY, one time for each link. The iPhone mostly sets the 2M PHY itself after it connects:
+// a request for what the link has already would only collide with the one for the interval (0x22a)
+static void tune(void)
+{
+    uint8_t tx = 0, rx = 0;
+    if (s_tuned) {
+        return;
+    }
+    s_tuned = true;
+    const int r1 = ble_gap_set_data_len(s_conn, 251, 2120);
+    const int r2 = ble_gap_read_le_phy(s_conn, &tx, &rx);
+    if (!r2 && tx == BLE_GAP_LE_PHY_2M && rx == BLE_GAP_LE_PHY_2M) {
+        ESP_LOGI(TAG, "asking for 251-byte packets (%d); the link is on the 2M PHY", r1);
+        return;
+    }
+    const int r3 = ble_gap_set_prefered_le_phy(s_conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
+    s_phy_wait = !r3;
+    ESP_LOGI(TAG, "asking for 251-byte packets (%d) and the 2M PHY (%d)", r1, r3);
+}
+
+// the interval for s_busy
+static void interval(void)
+{
+    if (s_phy_wait) {
+        return;  // (one request at a time: BLE_GAP_EVENT_PHY_UPDATE_COMPLETE goes on)
+    }
+    if (!ios_link_speed_update(s_conn) && s_busy) {
+        // (a central that is not the iPhone link, a test build: the board asks for 15 ms itself)
+        const struct ble_gap_upd_params p = {.itvl_min = 12, .itvl_max = 12, .latency = 0, .supervision_timeout = 600};
+        ESP_LOGI(TAG, "asking for 15 ms: %d", ble_gap_update_params(s_conn, &p));
+    }
+}
+
 static void speed(bool busy)
 {
     if (busy == s_busy) {
         return;
     }
     s_busy = busy;
-    const uint16_t c = s_conn;
-    if (c == CONN_NONE) {
+    if (s_conn == CONN_NONE) {
         return;
     }
     if (busy) {
-        const int r1 = ble_gap_set_data_len(c, 251, 2120);
-        const int r2 = ble_gap_set_prefered_le_phy(c, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
-        ESP_LOGI(TAG, "IP frames: asking for 251-byte packets (%d) and the 2M PHY (%d)", r1, r2);
+        tune();
     }
-    if (!ios_link_speed_update(c) && busy) {
-        // (a central that is not the iPhone link, a test build: the board asks for 15 ms itself)
-        const struct ble_gap_upd_params p = {.itvl_min = 12, .itvl_max = 12, .latency = 0, .supervision_timeout = 600};
-        ESP_LOGI(TAG, "asking for 15 ms: %d", ble_gap_update_params(c, &p));
-    }
+    interval();
     ESP_LOGI(TAG, "%s", busy ? "IP frames flow: the short connection interval" : "no IP frame: the long interval");
 }
 
@@ -500,6 +528,9 @@ static void on_subscribe(const struct ble_gap_event *ev)
     if (s_conn != CONN_NONE && s_conn != c) {
         sess_end("another central subscribed");
     }
+    if (s_conn != c) {
+        s_tuned = s_phy_wait = false;
+    }
     s_conn = c;
     s_sub = true;
     bnw_rx_init(&s_rx, &RX_OPS);
@@ -532,6 +563,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         if (ev->phy_updated.conn_handle == s_conn) {
             ESP_LOGI(TAG, "PHY tx %d rx %d (status 0x%x)", ev->phy_updated.tx_phy, ev->phy_updated.rx_phy,
                      ev->phy_updated.status);
+            if (s_phy_wait) {
+                s_phy_wait = false;
+                interval();
+            }
         }
         return 0;
     case BLE_GAP_EVENT_CONN_UPDATE:
