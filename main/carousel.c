@@ -271,8 +271,10 @@ void car_tile_edge(int x, int y, int s, bool sel)
         // AMOLED NERO: round corners on black, then a thin gold edge with a soft gold glow (the selected card)
         corners(x, y, s, rr, 0);
         if (sel) {
-            theme_glass_ring(x, y, s, s, rr, 12, THEME_MENU_ROUND_ACCENT, 26);
-            theme_glass_ring(x, y, s, s, rr, 6, THEME_MENU_ROUND_ACCENT, 40);
+            if (theme_id() == THEME_AMOLED_NERO) {  // (LCD NIGHT has no glow)
+                theme_glass_ring(x, y, s, s, rr, 12, THEME_MENU_ROUND_ACCENT, 26);
+                theme_glass_ring(x, y, s, s, rr, 6, THEME_MENU_ROUND_ACCENT, 40);
+            }
             theme_glass_ring(x, y, s, s, rr, 3, THEME_MENU_ROUND_ACCENT, 255);
         }
         return;

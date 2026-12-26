@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The test of the media agent of a computer (sdk/tools/media_agent.py) with no D-Bus and no board: the choice of the
-player, the message for the board, when a board gets a new one, the volume of pactl.
+player, the message for the board, when a board gets a new one, the volume of pactl, the load of the computer.
 Prints "MEDIA AGENT PY OK" at the end. Usage: python tests/unit/test_media_agent.py
 """
 import asyncio
@@ -14,9 +14,9 @@ AGENT = Path(__file__).resolve().parents[2] / 'sdk' / 'tools' / 'media_agent.py'
 
 
 def load():
-    """The agent with stand-ins for its two packages (uv installs them for a real run)."""
+    """The agent with stand-ins for its packages (uv installs them for a real run)."""
     names = ('dbus_fast', 'dbus_fast.aio', 'websockets', 'websockets.asyncio', 'websockets.asyncio.client',
-             'websockets.exceptions')
+             'websockets.exceptions', 'psutil', 'pynvml')
     with mock.patch.dict(sys.modules, {n: mock.MagicMock() for n in names}):
         spec = importlib.util.spec_from_file_location('media_agent', AGENT)
         mod = importlib.util.module_from_spec(spec)
@@ -50,8 +50,48 @@ async def turns(m):
     assert calls[-1] == ('Seek', 5_500_000)
 
 
+async def load_lease(m):
+    """A board gets the load only as long as it asked for it, and one task sends it."""
+    sent = []
+
+    class Socket:
+        async def send(self, text):
+            sent.append(json.loads(text))
+
+    class Load:
+        async def message(self):
+            return {'load': [], 'disks': []}
+    m.WebSocketException = ConnectionError
+    m.LOAD_S = 0.01
+    b, ws = m.Board('x', 'PC', '', None, Load()), Socket()
+    b.show_load(ws, 0.05)
+    first = b.load_task
+    b.show_load(ws, 0.05)
+    assert b.load_task is first
+    await asyncio.wait_for(first, 2)
+    count = len(sent)
+    assert 2 <= count <= 10
+    await asyncio.sleep(0.03)
+    assert len(sent) == count
+    b.show_load(ws, 0.02)
+    await asyncio.wait_for(b.load_task, 2)
+    assert len(sent) > count
+
+
 def main():
     m = load()
+    asyncio.run(load_lease(m))
+    gib = 1 << 30
+    assert m.used(19.4 * gib, 31 * gib) == '19/31 GB' and m.used(2.44 * gib, 8 * gib) == '2.4/8 GB'
+    assert m.gauge('RTX 4070', 81.6, 64, 2 * gib, 8 * gib, True) == {'n': 'RTX 4070', 'v': 82, 'm': 25, 't': 64,
+                                                                    's': '2.0/8 GB'}
+    ram = m.gauge('RAM', 61, None, 19 * gib, 31 * gib)
+    assert ram['m'] == ram['t'] == -1
+    cpu, gpu = m.gauge('CPU', 5, 50), m.gauge('G' * 40, 100, 100, 99 * gib, 100 * gib, True)
+    assert m.places(cpu, ram, []) == [cpu, {}, ram, {}] and m.places(cpu, ram, [gpu] * 3) == [cpu, gpu, ram, gpu]
+    # (MSG_MAX of main/web_media.c)
+    disks = [{'n': 'd' * 13, 'v': 100, 't': 100}] * 6
+    assert len(json.dumps({'load': m.places(cpu, ram, [gpu] * 2), 'disks': disks})) < 1024
 
     def player(status, at):
         return {'props': {'PlaybackStatus': status}, 'at': at}

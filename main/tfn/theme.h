@@ -485,6 +485,7 @@ enum {
 typedef enum {
     THEME_CLASSIC,      // the look of the classic values (the default)
     THEME_AMOLED_NERO,  // glass on true black, Lato and JetBrains Mono
+    THEME_LCD,          // LCD NIGHT: a dark LCD with soft green-grey segments, for a panel with a backlight
     THEME_N
 } theme_id_t;
 
@@ -506,9 +507,9 @@ enum {
 #if CONFIG_TFN_THEMES
 // the active theme
 theme_id_t theme_id(void);
-// the name of a theme ("CLASSIC", "AMOLED NERO")
+// the name of a theme ("CLASSIC", "AMOLED NERO", "LCD NIGHT")
 const char *theme_name(theme_id_t t);
-// true when the active theme draws glass on black (AMOLED NERO)
+// true when the active theme has the layout of glass (AMOLED NERO; LCD NIGHT: the same boxes, flat)
 bool theme_glass(void);
 // the colour of a THEME_V name: classic in CLASSIC, else the colour of the role of the active theme
 uint16_t theme_col(uint16_t classic, int role);
@@ -517,16 +518,16 @@ uint16_t theme_role(int role);
 // the same, the always-on variant: less light (the standby at night). CLASSIC: the role colour
 uint16_t theme_role_dim(int role);
 // a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass
-// over black). CLASSIC: a plain box in the role colours
+// over black). LCD NIGHT: a flat box. CLASSIC: a plain box in the role colours
 void theme_glass_box(int x, int y, int w, int h, int r, int kind);
 // a soft ring of t px round the box x, y, w x h whose corners have the radius r (out of the box), colour c at alpha
 // a (0..255): the gold edge and the glow of a selected thing
 void theme_glass_ring(int x, int y, int w, int h, int r, int t, uint16_t c, int a);
-// the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in AMOLED NERO; the
+// the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in the glass themes; the
 // same height of the capitals. Another face, or CLASSIC: f
 const kfont_t *theme_kf(const kfont_t *f);
-// the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in AMOLED
-// NERO. CLASSIC: f
+// the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in the
+// glass themes. CLASSIC: f
 const kfont_t *theme_kf_num(const kfont_t *f);
 // the big figures THEME_MONO_* (JetBrains Mono: digits, ':', '-', '+', '%', ' ', the degree 0xB0); NULL in CLASSIC
 const mfont_t *theme_mono(int size);

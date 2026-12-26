@@ -32,9 +32,11 @@ The keys:
   (over 100 a second arc in red), a notice breathes three times, and an alarm pulses. A weak glow stays while the screen is
   on. SETUP > DISPLAY has RING LIGHT and RING GLOW.
 - **The battery of the JC3636F318**: on USB the board cannot measure the cell, so the percent is an estimate: the last
-  charge on the battery plus the time on the charger. Without USB it comes from the voltage of the cell. To make it more
-  exact, let the board charge for 5 hours or more in all, switched on, then pull the plug: a full cell has a known voltage, and
-  the board corrects its scale with it. The charger works alone and charges to 100 %, so the board has no CHARGE LIMIT.
+  charge on the battery plus the time on the charger. Without USB it comes from the voltage of the cell. The board
+  calibrates itself while you use it: it learns the voltage of your full cell, the voltage where it turns off, and the
+  speed of the charger. With no battery in the board, the battery icon goes away after the first time that you pull the
+  plug (10 minutes or more after the start). The charger works alone and charges to 100 %, so the board has no CHARGE
+  LIMIT.
 
 The safe mode: hold BOOT while the board starts. Then no installed app loads until the next start. Use it when an
 installed app stops the board at each start. On a round panel the menu then starts with the tile SAFE MODE: a tap on it
@@ -48,7 +50,7 @@ The board starts and wakes with the watch face. It is the home screen:
 |---|---|
 | A swipe to the right | The notices. A tap on one opens its page: the text, its buttons, OPEN for an app of the board. A swipe of a notice to the right removes it; a swipe to the left goes back to the face |
 | A swipe to the left | The menu. A swipe to the right at its first item goes back to the face |
-| A long press, then a swipe | The other faces: DIGITAL, RETRO LCD, CHRONOGRAPH. A tap takes a face. The key under it opens its settings: the colour, the icons, the hours, the seconds, the next alarm, the line at the bottom |
+| A long press, then a swipe | The other faces: DIGITAL, RETRO LCD, CHRONOGRAPH, COMPUTER (the load of your computer, section 10.3). A tap takes a face. The key under it opens its settings: the colour, the icons, the hours, the seconds, the next alarm, the line at the bottom |
 | A pull from the top | The drawer (below) |
 | PWR | On the face: the screen off. In an app, the menu or the notices: back to the face |
 
@@ -111,7 +113,7 @@ key, a swipe to the right on a category list, the strip at the left (a board wit
 | RING LIGHT | The light of the ring around the base: OFF, LIGHT, NORMAL or STRONG (only the JC3636F318) |
 | RING GLOW | The weak light of the ring while the screen is on |
 | APP LANGUAGE | ENGLISH or HEBREW for the apps that have both |
-| THEME | The look of the system screens: CLASSIC, or AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) |
+| THEME | The look of the system screens: CLASSIC, AMOLED NERO (glass on true black, the faces Lato and JetBrains Mono) or LCD NIGHT (soft grey-green on near black, a clock of LCD segments: easy on the eyes in the dark). A tap changes it at once. Only on the boards with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C; the JC3636F318, which starts with LCD NIGHT) |
 | SCREEN SLEEP | The time before the screen goes off |
 | TIME, DATE | The time and the date now, and where they come from. SET: keys up and down, then SET (a long press on a key: 10 steps). Use it with no network: the time of the network replaces it when the board is online |
 | TIME ZONE | The city of the board (the cities of the world clock of CLOCK). It is the one zone of the board: CLOCK, the alarms, the menus and STANDBY use it, and the home city of CLOCK is the same city |
@@ -452,6 +454,10 @@ systemctl --user enable --now g-os-media
 The same file takes `name = "DESK"` and `password = "..."` (the web password of the board; then keep the file private:
 `chmod 600`). The link is plain HTTP in your own network: the board gets the names of the tracks. Another device can do
 the same with the web socket `/ws/media` (the messages: `main/media_hub.h`).
+
+**The face COMPUTER** shows the load of that computer: the processor, each graphics card with its memory, the RAM, the
+temperatures and the disks. A value in amber is high (85 % or 88 degrees). The agent reads the load only while a board
+shows this face. It needs no more setup; after an update of the agent, copy the file again and restart the service.
 
 ## 11. The console
 

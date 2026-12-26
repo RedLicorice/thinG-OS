@@ -184,18 +184,19 @@ menu "thinG OS"
         default n
 
     config TFN_THEMES
-        bool "Themes: the look AMOLED NERO (glass on true black) as a choice in SETUP"
+        bool "Themes: the looks AMOLED NERO and LCD NIGHT as a choice in SETUP"
         default n
         help
             main/theme.c: the system screens change their look at run time (SETUP > THEME): CLASSIC, or AMOLED NERO,
             the glass look of Minerva on true black with the faces Lato and JetBrains Mono (the palette comes from
-            third_party/minerva_theme/palette.json). Made for a round AMOLED panel. When it is off, the theme names
-            are the classic constants and the code is not in the build.
+            third_party/minerva_theme/palette.json), made for a round AMOLED panel, or LCD NIGHT, a dark LCD look with no
+            light area for a panel with a backlight. When it is off, the theme names are the classic constants and the
+            code is not in the build.
 
     config TFN_THEME_DEFAULT
-        int "The theme of a board that has no choice saved (0 CLASSIC, 1 AMOLED NERO)"
+        int "The theme of a board that has no choice saved (0 CLASSIC, 1 AMOLED NERO, 2 LCD NIGHT)"
         depends on TFN_THEMES
-        range 0 1
+        range 0 2
         default 0
 
     config TFN_REGION_IL

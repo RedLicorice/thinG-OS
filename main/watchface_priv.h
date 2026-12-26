@@ -10,6 +10,7 @@ enum {
     WF_DIGITAL,
     WF_RETRO,
     WF_CHRONO,
+    WF_PC,  // COMPUTER: the load of the computer that is linked (watchface_lcd.h)
     WF_FACES
 };
 int wff_face(void);         // the chosen face (the store key "ck_face": SETUP > CLOCK > WATCH FACE sets it too)

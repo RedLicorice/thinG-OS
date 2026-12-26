@@ -27,6 +27,7 @@
 #include "interfont/ck_fonts.inc"
 #include "clockcore/clockcore.h"
 #include "clockfaces/clockfaces.h"
+#include "watchface_lcd.h"
 
 static const char *TAG = "watchface";
 
@@ -47,6 +48,8 @@ static const char *const COL_NAMES[WF_COLOURS] = {"ORANGE", "RED", "GOLD", "GREE
 static uint16_t colour(int i)
 {
     switch (i) {
+    case -1:
+        return theme_role(THEME_R_GOLD);
     case 0:
         return CWF_ACC_DIGITAL;
     case 1:
@@ -68,27 +71,36 @@ static int foot_of(uint32_t opt)
     const int f = (int)(opt >> OPT_FOOT_SH) & 3;
     return f < FOOT_N ? f : FOOT_WEATHER;
 }
-static int colour_of(int face)
+// a face in the colours of the theme (watchface_lcd.h): with no choice of the user its colour is the one of the theme
+static bool themed(int face)
+{
+    return face == WF_PC || (face == WF_DIGITAL && theme_id() == THEME_LCD);
+}
+static int colour_of(int face)  // (-1 = the theme)
 {
     char k[12];
     snprintf(k, sizeof k, "wf_col%d", face);
     const int v = (int)store_get(k, 0);
-    return v >= 1 && v <= WF_COLOURS ? v - 1 : face == WF_DIGITAL ? 0 : 1;
+    return v >= 1 && v <= WF_COLOURS ? v - 1 : themed(face) ? -1 : face == WF_DIGITAL ? 0 : 1;
 }
+
+// COMPUTER is a bit over DIGITAL: CLOCK and SETUP > CLOCK do not know it, and they see DIGITAL
+#define CCF_PC 0x10
 
 int wff_face(void)
 {
     const uint32_t v = store_get("ck_face", CCF_NEW | CCF_DIGITAL);
-    return v & CCF_DIGITAL ? WF_DIGITAL : (v & 7) == CCF_CHRONO ? WF_CHRONO : WF_RETRO;
+    return v & CCF_PC ? WF_PC : v & CCF_DIGITAL ? WF_DIGITAL : (v & 7) == CCF_CHRONO ? WF_CHRONO : WF_RETRO;
 }
 void wff_choose(int face)
 {
-    static const uint32_t V[WF_FACES] = {CCF_NEW | CCF_DIGITAL, CCF_NEW | CCF_RETRO, CCF_NEW | CCF_CHRONO};
+    static const uint32_t V[WF_FACES] = {CCF_NEW | CCF_DIGITAL, CCF_NEW | CCF_RETRO, CCF_NEW | CCF_CHRONO,
+                                         CCF_NEW | CCF_DIGITAL | CCF_PC};
     store_set("ck_face", V[face]);
 }
 const char *wff_name(int face)
 {
-    static const char *const N[WF_FACES] = {"DIGITAL", "RETRO LCD", "CHRONOGRAPH"};
+    static const char *const N[WF_FACES] = {"DIGITAL", "RETRO LCD", "CHRONOGRAPH", "COMPUTER"};
     return N[face];
 }
 
@@ -257,8 +269,10 @@ void wff_draw(int face, uint16_t *buf)
     g_fb = buf ? buf : keep;
     tfd_screen();
     tfd_noclip();
-    if (face == WF_DIGITAL) {
-        cwf_digital(&f);
+    if (face == WF_PC) {
+        wfl_computer(&f, tfn_now_ms());
+    } else if (face == WF_DIGITAL) {
+        (themed(face) ? wfl_digital : cwf_digital)(&f);
     } else {
         const bool chrono = face == WF_CHRONO;
         const int key = still_key(face, f.night, f.status, colour_of(face));
@@ -309,10 +323,11 @@ enum {
 };
 static const uint8_t ROWS[WF_FACES][6] = {{RW_COLOUR, RW_STATUS, RW_H24, RW_SECS, RW_ALARM, RW_FOOT},
                                           {RW_COLOUR, RW_STATUS, RW_H24},
-                                          {RW_COLOUR, RW_STATUS}};
+                                          {RW_COLOUR, RW_STATUS},
+                                          {RW_COLOUR}};
 int wff_rows(int face)
 {
-    static const uint8_t N[WF_FACES] = {6, 3, 2};
+    static const uint8_t N[WF_FACES] = {6, 3, 2, 1};
     return N[face];
 }
 void wff_row(int face, int row, const char **name, char *val, int n, uint16_t *swatch)
@@ -323,7 +338,7 @@ void wff_row(int face, int row, const char **name, char *val, int n, uint16_t *s
     switch (ROWS[face][row]) {
     case RW_COLOUR:
         *name = "COLOUR";
-        snprintf(val, (size_t)n, "%s", COL_NAMES[colour_of(face)]);
+        snprintf(val, (size_t)n, "%s", colour_of(face) < 0 ? "THEME" : COL_NAMES[colour_of(face)]);
         *swatch = colour(colour_of(face));
         break;
     case RW_STATUS:
@@ -355,7 +370,9 @@ void wff_row_next(int face, int row)
     switch (ROWS[face][row]) {
     case RW_COLOUR:
         snprintf(k, sizeof k, "wf_col%d", face);
-        store_set(k, (uint32_t)((colour_of(face) + 1) % WF_COLOURS) + 1);
+        // (the saved value is the colour + 1; 0 = the theme)
+        store_set(k, themed(face) ? (uint32_t)(colour_of(face) + 2) % (WF_COLOURS + 1)
+                                  : (uint32_t)((colour_of(face) + 1) % WF_COLOURS) + 1);
         return;
     case RW_H24:  // (the option of CLOCK and of SETUP > CLOCK; a board with none saved: the defaults of CLOCK)
         ck = ck & 0x80 ? ck : 0x80 | 2 | 8 | 1;

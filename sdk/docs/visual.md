@@ -169,8 +169,8 @@ too wide.
 
 ### The faces and the glass of the theme (`theme.h`)
 
-A board with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C) has two looks of the system: CLASSIC and AMOLED NERO
-(glass on true black). An app keeps its own art; an app that wants to look like the system reads the theme:
+A board with the option `CONFIG_TFN_THEMES` (the AMOLED-1.75C, the JC3636F318) has three looks of the system: CLASSIC, AMOLED NERO
+(glass on true black) and LCD NIGHT (flat boxes, soft grey-green on near black). An app keeps its own art; an app that wants to look like the system reads the theme:
 
 | Name | What it gives |
 | --- | --- |

@@ -4762,7 +4762,7 @@ the active theme
 const char *theme_name(theme_id_t t);
 ```
 
-the name of a theme ("CLASSIC", "AMOLED NERO")
+the name of a theme ("CLASSIC", "AMOLED NERO", "LCD NIGHT")
 
 #### `theme_glass` *(only: am175, f318)*
 
@@ -4770,7 +4770,7 @@ the name of a theme ("CLASSIC", "AMOLED NERO")
 bool theme_glass(void);
 ```
 
-true when the active theme draws glass on black (AMOLED NERO)
+true when the active theme has the layout of glass (AMOLED NERO; LCD NIGHT: the same boxes, flat)
 
 #### `theme_col` *(only: am175, f318)*
 
@@ -4802,7 +4802,7 @@ the same, the always-on variant: less light (the standby at night). CLASSIC: the
 void theme_glass_box(int x, int y, int w, int h, int r, int kind);
 ```
 
-a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass over black). CLASSIC: a plain box in the role colours
+a box of glass of the kind THEME_GLASS_* with corners of radius r (on black: no blur; the colours are the glass over black). LCD NIGHT: a flat box. CLASSIC: a plain box in the role colours
 
 #### `theme_glass_ring` *(only: am175, f318)*
 
@@ -4818,7 +4818,7 @@ a soft ring of t px round the box x, y, w x h whose corners have the radius r (o
 const kfont_t *theme_kf(const kfont_t *f);
 ```
 
-the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in AMOLED NERO; the same height of the capitals. Another face, or CLASSIC: f
+the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_TITLE): Lato in the glass themes; the same height of the capitals. Another face, or CLASSIC: f
 
 #### `theme_kf_num` *(only: am175, f318)*
 
@@ -4826,7 +4826,7 @@ the face of the theme for a system face (KF_LABEL, KF_NAME, KF_TEXT, KF_BIG, KF_
 const kfont_t *theme_kf_num(const kfont_t *f);
 ```
 
-the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in AMOLED NERO. CLASSIC: f
+the face of the figures for a system face (digits, ' ', '%', '+', '-', '.', ',', ':', '/'): JetBrains Mono in the glass themes. CLASSIC: f
 
 #### `theme_mono` *(only: am175, f318)*
 

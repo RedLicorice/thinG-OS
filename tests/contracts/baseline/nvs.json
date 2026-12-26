@@ -144,10 +144,7 @@
    "drm%02d",
    "drm_set",
    "exp_n",
-   "f318_bat",
-   "f318_chg",
    "f318_drv",
-   "f318_trim",
    "fav_%d",
    "fav_n",
    "fil_root",
@@ -632,6 +629,8 @@
   "wifi"
  ],
  "unresolved": [
+  "boards/f318/board_f318.c: bat_save(): BAT_KEEP[i].key",
+  "boards/f318/board_f318.c: board_battery(): BAT_KEEP[i].key",
   "main/console_sys.c: con_nvs(): info.key",
   "main/console_sys.c: con_store(): k",
   "main/console_sys.c: con_storeall(): info.key",

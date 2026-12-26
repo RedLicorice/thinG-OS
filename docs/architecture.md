@@ -48,7 +48,7 @@ The board layer has one driver file for each kind (it compiles only for its own 
 | `boards/f318/board_f318.c` | The driver of the Guition JC3636F318 (kind `f318`), a desk knob on the ESP32-S31: the PPA scales and turns the frames |
 | `main/haptic.c` | The vibration (tfn/haptic.h): the patterns and the settings; a board with a motor gives `board_haptic()` |
 | `main/led_ring.c` | The ring of lights around a desk knob: the settings and the task; `led_ring_core.h` has the pictures; a board with a ring gives `board_led_ring()` |
-| `main/bat_rail.h` | The battery of a board that measures its supply and not its cell (the JC3636F318): the source, the charge as an estimate on USB, and the trim of the scale from a full cell |
+| `main/bat_rail.h` | The battery of a board that measures its supply and not its cell (the JC3636F318): the source, the charge as an estimate on USB, and a calibration that needs no help (the full and the empty cell, the speed of the charger, no battery) |
 | `boards/watcher/board_watcher.c` | The driver of the Seeed SenseCAP Watcher (kind `watcher`) |
 | `boards/tab5/board_tab5.c` | The driver of the M5Stack Tab5, ESP32-P4 (kind `tab5`) |
 | `main/board_common.c` | The weak default functions for the parts that a board does not have |
@@ -90,12 +90,13 @@ header in `main/` with the same name (for example `main/gfx.h`) is the view of t
 and adds the names that only the OS uses.
 
 The CI check `tests/style/check_api.py` stops an app or a lib that includes a header of `main/` that is not public.
-The colours of the system screens have names in `main/tfn/theme.h`. With `CONFIG_TFN_THEMES` (the AMOLED-1.75C) the
+The colours of the system screens have names in `main/tfn/theme.h`. With `CONFIG_TFN_THEMES` (the AMOLED-1.75C, the JC3636F318) the
 system changes its look at run time: `main/theme.c` keeps the active theme (SETUP > THEME, the store key `theme`), and
 a name written `THEME_V(classic, ROLE)` takes the colour of the role of that theme. The palette of AMOLED NERO comes
 from the colour tokens of Minerva (`third_party/minerva_theme/palette.json`, copied by `main/theme_gen.py --sync`;
 the build makes the C table from the copy). Its faces (Lato, JetBrains Mono) are in `main/theme_font.inc`
-(`main/theme_fonts.py`). A system screen includes `main/tfn/theme_text.h` to draw its text in the face of the theme.
+(`main/theme_fonts.py`). LCD NIGHT is for a panel with a backlight: its palette is in `main/theme.c`, its clock and the
+face COMPUTER in `main/watchface_lcd.h`. A system screen includes `main/tfn/theme_text.h` to draw its text in the face of the theme.
 
 ### 1.5 libs/ and apps/
 

@@ -23,6 +23,7 @@
 #define CONFIG_TFN_WATCHFACE     1
 #define CONFIG_TFN_NOTIFY_FILTER 1
 #define CONFIG_TFN_UPDATER       1
+#define CONFIG_TFN_IOS_LINK      1
 #define CONFIG_TFN_THEMES        1  // (boards/f318/sdkconfig.defaults; it has no CONFIG_TFN_REGION_IL)
 #define CONFIG_TFN_STARTUP_ANIM  1
 #elif SIM_FRAME_TAB5

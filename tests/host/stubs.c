@@ -460,6 +460,7 @@ static void nt_bits_set(const char *app, uint32_t m, uint32_t v)
 #include "ble_shutter.h"
 #include "ios_link.h"
 #include "media_hub.h"
+#include "tfn_util.h"
 #if CONFIG_TFN_IOS_LINK
 static bool s_ios_on = true, s_ios_paired = true, s_ios_pairing;
 static int s_ios_play = MEDIA_PLAYING;
@@ -486,8 +487,10 @@ void ios_link_fast(bool on)
 {
     (void)on;
 }
+static void media_pc(void);
 void ios_link_status(ios_status_t *o)
 {
+    media_pc();
     const bool up = s_ios_on && s_ios_paired;
     *o = (ios_status_t){.state = !s_ios_on ? IOS_OFF
                                  : up      ? IOS_READY
@@ -506,11 +509,18 @@ static void media_pc(void)
     static const char HELLO[] = "{\"hello\":\"DESKTOP\"}";
     static const char NOW[] =
             "{\"player\":\"Browser\",\"title\":\"A film\",\"state\":0,\"vol\":35,\"pos\":620,\"dur\":5400}";
+    static const char LOAD[] =
+            "{\"load\":[{\"n\":\"CPU\",\"v\":37,\"m\":-1,\"t\":71,\"s\":\"\"},"
+            "{\"n\":\"RTX 4070\",\"v\":82,\"m\":93,\"t\":64,\"s\":\"7.4/8 GB\"},"
+            "{\"n\":\"RAM\",\"v\":61,\"m\":-1,\"t\":-1,\"s\":\"19/31 GB\"},"
+            "{\"n\":\"RADEON\",\"v\":8,\"m\":25,\"t\":52,\"s\":\"0.5/2 GB\"}],"
+            "\"disks\":[{\"n\":\"/\",\"v\":79,\"t\":40},{\"n\":\"data\",\"v\":92,\"t\":-1}]}";
     if (!done) {
         done = true;
         media_dev_msg(3, HELLO, sizeof HELLO - 1, 0);
         media_dev_msg(3, NOW, sizeof NOW - 1, 0);
     }
+    media_dev_msg(3, LOAD, sizeof LOAD - 1, tfn_now_ms());
 }
 bool ios_link_media(media_now_t *o)
 {

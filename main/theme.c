@@ -1,4 +1,4 @@
-// THE THEMES (CONFIG_TFN_THEMES): the active theme, its palette, the glass and the faces of AMOLED NERO. The main task
+// THE THEMES (CONFIG_TFN_THEMES): the active theme, its palette, the glass and the faces of the glass themes. The main task
 // calls theme_init() at the start and theme_set() from SETUP; each screen reads the palette while it draws. The state
 // is one static struct; the faces are const data in the flash (theme_font.inc).
 #include "theme.h"
@@ -14,10 +14,27 @@
 #define GLOW_IN_A  56
 // the edge of glass under a finger (phosh-glass.css :active: border white .35)
 #define PRESS_EDGE_A 89
+// the light of the always-on variant of LCD NIGHT (DIM_K of theme_gen.py)
+#define LCD_DIM_A 107
+
+// LCD NIGHT: an LCD in negative. The backlight of an LCD panel shines through black too, and a light area makes the
+// whole room bright at night. So nothing here is light but the ink: thin text and segments in a soft green-grey, no
+// white, no glow. It has less contrast than white on black, and it stays easy to read with the backlight very low.
+static const uint32_t PAL_LCD[THEME_R_N] = {
+        [THEME_R_BG] = 0x070A06,       [THEME_R_FLOAT] = 0x10150D,    [THEME_R_CARD] = 0x12180F,
+        [THEME_R_CARD_HI] = 0x1F281A,  [THEME_R_PRESS] = 0x2E3A26,    [THEME_R_STROKE] = 0x29331F,
+        [THEME_R_RIM] = 0x12180F,      [THEME_R_TEXT] = 0xB4C49A,     [THEME_R_TEXT_2] = 0x7C8A68,
+        [THEME_R_GOLD] = 0x9CB878,     [THEME_R_GOLD_HI] = 0xB4C49A,  [THEME_R_GOLD_TOP] = 0x34432A,
+        [THEME_R_GOLD_MID] = 0x34432A, [THEME_R_GOLD_BOT] = 0x34432A, [THEME_R_GOLD_EDGE] = 0x6C8452,
+        [THEME_R_GOLD_RIM] = 0x34432A, [THEME_R_TRACK] = 0x182013,    [THEME_R_FILL] = 0x7E9660,
+        [THEME_R_WHITE] = 0xC2D0AA,    [THEME_R_ON_SOLID] = 0x070A06, [THEME_R_LINK] = 0x86A890,
+        [THEME_R_LAPIS] = 0x6C8C86,    [THEME_R_OK] = 0x8CBC6C,       [THEME_R_WARN] = 0xC8983C,
+        [THEME_R_BAD] = 0xC06048,      [THEME_R_BAD_BG] = 0x3A1C14,   [THEME_R_SCRIM] = 0x040603,
+};
 
 static struct {
     theme_id_t id;
-    uint16_t pal[THEME_R_N];  // the palette of the active theme (AMOLED NERO; CLASSIC uses the classic values)
+    uint16_t pal[THEME_R_N];  // the palette of the active theme (CLASSIC uses the classic values)
     uint16_t dim[THEME_R_N];  // its always-on variant
 } s_th;
 
@@ -30,6 +47,11 @@ static void load(theme_id_t t)
 {
     s_th.id = t < THEME_N ? t : THEME_CLASSIC;
     for (int r = 0; r < THEME_R_N; r++) {
+        if (s_th.id == THEME_LCD) {
+            s_th.pal[r] = c565(PAL_LCD[r]);
+            s_th.dim[r] = ui_mix(0, s_th.pal[r], LCD_DIM_A);
+            continue;
+        }
         s_th.pal[r] = c565(THEME_PAL_NERO[r]);
         s_th.dim[r] = c565(THEME_PAL_NERO_DIM[r]);
     }
@@ -57,12 +79,12 @@ theme_id_t theme_id(void)
 
 const char *theme_name(theme_id_t t)
 {
-    return t == THEME_AMOLED_NERO ? "AMOLED NERO" : "CLASSIC";
+    return t == THEME_AMOLED_NERO ? "AMOLED NERO" : t == THEME_LCD ? "LCD NIGHT" : "CLASSIC";
 }
 
 bool theme_glass(void)
 {
-    return s_th.id == THEME_AMOLED_NERO;
+    return s_th.id != THEME_CLASSIC;
 }
 
 uint16_t theme_col(uint16_t classic, int role)
@@ -192,6 +214,16 @@ void theme_glass_box(int x, int y, int w, int h, int r, int kind)
         return;
     }
     const int ri = r > 1 ? r - 1 : 1;
+    if (s_th.id == THEME_LCD) {
+        const int fill = kind == THEME_GLASS_GOLD    ? THEME_R_GOLD_MID
+                         : kind == THEME_GLASS_PRESS ? THEME_R_PRESS
+                         : kind == THEME_GLASS_KEY   ? THEME_R_CARD_HI
+                         : kind == THEME_GLASS_FLOAT ? THEME_R_FLOAT
+                                                     : THEME_R_CARD;
+        ui_rrect(x, y, w, h, r, p[kind == THEME_GLASS_GOLD ? THEME_R_GOLD_EDGE : THEME_R_STROKE]);
+        ui_rrect(x + 1, y + 1, w - 2, h - 2, ri, p[fill]);
+        return;
+    }
     switch (kind) {
     case THEME_GLASS_GOLD:
         ui_rrect_band(x - 4, y - 4, w + 8, h + 8, r + 4, p[THEME_R_GOLD], GLOW_OUT_A, 4);
@@ -220,7 +252,7 @@ void theme_glass_box(int x, int y, int w, int h, int r, int kind)
 // ---------------------------------------------------------------- the faces
 const kfont_t *theme_kf(const kfont_t *f)
 {
-    if (s_th.id != THEME_AMOLED_NERO) {
+    if (s_th.id == THEME_CLASSIC) {
         return f;
     }
     return f == &KF_LABEL   ? &TL_LABEL
@@ -233,7 +265,7 @@ const kfont_t *theme_kf(const kfont_t *f)
 
 const kfont_t *theme_kf_num(const kfont_t *f)
 {
-    if (s_th.id != THEME_AMOLED_NERO) {
+    if (s_th.id == THEME_CLASSIC) {
         return f;
     }
     return f == &KF_LABEL   ? &TN_LABEL
@@ -246,7 +278,7 @@ const kfont_t *theme_kf_num(const kfont_t *f)
 
 const mfont_t *theme_mono(int size)
 {
-    if (s_th.id != THEME_AMOLED_NERO) {
+    if (s_th.id == THEME_CLASSIC) {
         return NULL;
     }
     return size == THEME_MONO_T ? &TM_T : size == THEME_MONO_V ? &TM_V : &TM_S;

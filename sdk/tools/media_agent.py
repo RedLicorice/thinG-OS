@@ -1,14 +1,17 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["dbus-fast>=2.24", "websockets>=13"]
+# dependencies = ["dbus-fast>=2.24", "websockets>=13", "psutil>=6", "nvidia-ml-py>=12"]
 # ///
-"""The media agent of a Linux computer: NOW PLAYING of a board shows what this computer plays, and its keys work here
-(docs/user_guide.md, section 10.3; the messages: main/media_hub.h).
+"""The media agent of a Linux computer: NOW PLAYING of a board shows what this computer plays, and its keys work here;
+the watch face COMPUTER shows the load of this computer (docs/user_guide.md, section 10.3; the messages:
+main/media_hub.h).
 
 It reads the players of the desktop (MPRIS over D-Bus: browsers, music players) and the volume of the default output
 (pactl), and keeps one web socket open to each board. Nothing is polled: the players and pactl tell their changes, and a
 board gets a message only when something changed. A phone that KDE Connect mirrors is not a player of the computer.
+The load (processor, GPUs, memory, temperatures, disks) is the one exception: the kernel only counts, and it tells no
+change. The agent reads it each 2 seconds, but only while a board shows the face and asks for it.
 
 The settings: ~/.config/g-os/media_agent.toml
     boards = ["192.168.1.50"]   # the addresses of the boards
@@ -28,6 +31,8 @@ import time
 import tomllib
 from pathlib import Path
 
+import psutil
+import pynvml
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 from websockets.asyncio.client import connect
@@ -43,6 +48,10 @@ CMDS = {"play": "Play", "pause": "Pause", "toggle": "PlayPause", "next": "Next",
 SINK = "@DEFAULT_SINK@"
 NAME_MAX = 23  # (MEDIA_NAME of main/media_hub.h, with its end)
 RETRY_S = 10
+LOAD_S = 2  # the time between two loads
+GIB = 1 << 30
+SYS = Path("/sys")
+CPU_SENSORS = ("k10temp", "zenpower", "coretemp", "cpu_thermal")
 
 
 def first(value):
@@ -244,6 +253,115 @@ class Desktop:
             await asyncio.sleep(RETRY_S)
 
 
+def number(path):
+    """The whole number in a file of /sys, or None."""
+    try:
+        return int(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def used(part, whole):
+    """The memory in use, for the board: "19/31 GB"."""
+    return f"{part / GIB:.1f}/{whole / GIB:.0f} GB" if whole < 10 * GIB else f"{part / GIB:.0f}/{whole / GIB:.0f} GB"
+
+
+def gauge(name, pct, temp=-1, part=0, whole=0, vram=False):
+    return {"n": cut(name, 13), "v": round(pct), "m": round(100 * part / whole) if vram and whole else -1,
+            "t": -1 if temp is None else round(temp), "s": used(part, whole) if whole else ""}
+
+
+def places(cpu, ram, gpus):
+    """The four places of the face: the processor and a GPU at the top, the memory and a second GPU under them."""
+    return [cpu, gpus[0] if gpus else {}, ram, gpus[1] if len(gpus) > 1 else {}]
+
+
+class Load:
+    """The load of this computer. The boards share one reading."""
+
+    def __init__(self):
+        self.at, self.last, self.lock = 0.0, None, asyncio.Lock()
+        try:
+            pynvml.nvmlInit()
+            self.nvidia = [pynvml.nvmlDeviceGetHandleByIndex(i) for i in range(pynvml.nvmlDeviceGetCount())]
+        except pynvml.NVMLError as e:
+            LOG.info("no NVIDIA GPU: %s", e)
+            self.nvidia = []
+
+    async def message(self):
+        async with self.lock:
+            now = time.monotonic()
+            if self.last is None or now - self.at > LOAD_S / 2:
+                # (after a pause the counters of the processor are old: measure a short time)
+                self.last = await asyncio.to_thread(self.read, None if now - self.at < 5 * LOAD_S else 0.3)
+                self.at = time.monotonic()
+            return self.last
+
+    def read(self, interval):
+        cpu, mem = psutil.cpu_percent(interval), psutil.virtual_memory()
+        temps = psutil.sensors_temperatures()
+        temp = next((temps[s][0].current for s in CPU_SENSORS if temps.get(s)), None)
+        gpus = [g for g in map(self.read_nvidia, self.nvidia) if g] + self.read_amd()
+        ram = gauge("RAM", mem.percent, None, mem.total - mem.available, mem.total)
+        return {"load": places(gauge("CPU", cpu, temp), ram, gpus), "disks": self.read_disks()}
+
+    @staticmethod
+    def asleep(device):
+        """A GPU that the system switched off: a question to its driver would switch it on again."""
+        try:
+            return (device / "power/runtime_status").read_text().strip() == "suspended"
+        except OSError:
+            return False
+
+    def read_nvidia(self, h):
+        try:
+            name = re.sub(r"^NVIDIA |GeForce | Laptop GPU$", "", pynvml.nvmlDeviceGetName(h))
+            bus = pynvml.nvmlDeviceGetPciInfo(h).busId.lower()[-12:]  # (NVML writes the domain with 8 digits, /sys with 4)
+            if self.asleep(SYS / "bus/pci/devices" / bus):
+                return gauge(name, 0) | {"s": "ASLEEP"}
+            mem = pynvml.nvmlDeviceGetMemoryInfo(h)
+            return gauge(name, pynvml.nvmlDeviceGetUtilizationRates(h).gpu,
+                         pynvml.nvmlDeviceGetTemperature(h, pynvml.NVML_TEMPERATURE_GPU), mem.used, mem.total, True)
+        except pynvml.NVMLError as e:
+            LOG.debug("NVIDIA: %s", e)
+            return None
+
+    def read_amd(self):
+        out = []
+        for dev in sorted(SYS.glob("class/drm/card[0-9]/device")):
+            if not (dev / "gpu_busy_percent").exists():
+                continue
+            if self.asleep(dev):
+                out.append(gauge("RADEON", 0) | {"s": "ASLEEP"})
+                continue
+            milli = next((number(f) for f in dev.glob("hwmon/hwmon*/temp1_input")), None)
+            part, whole = (number(dev / f"mem_info_vram_{k}") or 0 for k in ("used", "total"))
+            if whole < GIB:  # (a GPU in the processor: this is a small fixed part, and it works in the RAM)
+                part, whole = (v + (number(dev / f"mem_info_gtt_{k}") or 0)
+                               for v, k in ((part, "used"), (whole, "total")))
+            out.append(gauge("RADEON", number(dev / "gpu_busy_percent") or 0, milli and milli / 1000, part, whole, True))
+        return out
+
+    @staticmethod
+    def read_disks():
+        out, seen = [], set()
+        for p in psutil.disk_partitions():  # (only real devices)
+            if p.device in seen or p.fstype in ("squashfs", "iso9660") or p.mountpoint.startswith("/boot"):
+                continue
+            seen.add(p.device)
+            try:
+                pct = psutil.disk_usage(p.mountpoint).percent
+            except OSError:
+                continue
+            # (/sys/class/block/<partition> is inside the folder of its disk; the sensor belongs to the device over it)
+            block = (SYS / "class/block" / Path(p.device).resolve().name).resolve()
+            milli = next((number(f) for d in (block, block.parent) for w in ("device/hwmon*", "device/hwmon/hwmon*")
+                          for f in d.glob(w + "/temp1_input")), None)
+            name = "/" if p.mountpoint == "/" else Path(p.mountpoint).name
+            out.append({"n": cut(name, 13), "v": round(pct), "t": round(milli / 1000) if milli else -1})
+        return out[:6]  # (PC_DISKS of main/media_hub.h)
+
+
 def moved(old, new, seconds):
     """True when the board must know new: a changed field, or a place in the track that is not where the time put it."""
     if old is None or any(old[k] != new[k] for k in new if k != "pos"):
@@ -254,8 +372,9 @@ def moved(old, new, seconds):
 class Board:
     """The link to one board: it connects again by itself."""
 
-    def __init__(self, addr, name, password, desktop):
-        self.addr, self.name, self.desktop = addr, name, desktop
+    def __init__(self, addr, name, password, desktop, load):
+        self.addr, self.name, self.desktop, self.load = addr, name, desktop, load
+        self.load_until, self.load_task = 0.0, None
         auth = base64.b64encode(f":{password}".encode()).decode()
         self.headers = {"Authorization": f"Basic {auth}"} if password else {}
         self.wake = asyncio.Event()
@@ -274,6 +393,22 @@ class Board:
             await self.wake.wait()
             await asyncio.sleep(0.15)  # (a new track is some signals in a row: one message)
 
+    def show_load(self, ws, seconds):
+        """The board shows the load: send it for some seconds more (the board asks again while it shows it)."""
+        self.load_until = time.monotonic() + min(float(seconds), 60)
+        if self.load_task is None or self.load_task.done():
+            self.load_task = asyncio.create_task(self.send_load(ws))
+
+    async def send_load(self, ws):
+        try:
+            while time.monotonic() < self.load_until:
+                msg = await self.load.message()
+                await ws.send(json.dumps(msg, ensure_ascii=False))
+                LOG.debug("%s <- %s", self.addr, msg)
+                await asyncio.sleep(LOAD_S)
+        except (OSError, WebSocketException) as e:
+            LOG.debug("%s: %s", self.addr, e)
+
     async def obey(self, cmd, to):
         try:
             await self.desktop.command(cmd, to)
@@ -285,11 +420,14 @@ class Board:
             try:
                 msg = json.loads(text)
                 LOG.debug("%s -> %s", self.addr, msg)
+                if msg.get("cmd") == "load":
+                    self.show_load(ws, msg.get("to") or 0)
+                    continue
                 # (a task: a player that answers late must not hold the next click)
                 t = asyncio.create_task(self.obey(msg.get("cmd"), msg.get("to")))
                 self.jobs.add(t)
                 t.add_done_callback(self.jobs.discard)
-            except (ValueError, AttributeError) as e:
+            except (ValueError, TypeError, AttributeError) as e:
                 LOG.warning("%s: %s", self.addr, e)
 
     async def run(self):
@@ -301,7 +439,7 @@ class Board:
                     LOG.info("%s: connected", self.addr)
                     tasks = [asyncio.create_task(self.send(ws)), asyncio.create_task(self.receive(ws))]
                     done, rest = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                    for t in rest:
+                    for t in (*rest, *([self.load_task] if self.load_task else [])):
                         t.cancel()
                     await asyncio.gather(*rest, return_exceptions=True)
                     for t in done:
@@ -316,7 +454,8 @@ async def main(cfg):
     desktop = Desktop()
     await desktop.start()
     name = cut(str(cfg.get("name") or socket.gethostname()), NAME_MAX)
-    boards = [Board(a, name, cfg.get("password", ""), desktop) for a in cfg["boards"]]
+    load = Load()
+    boards = [Board(a, name, cfg.get("password", ""), desktop, load) for a in cfg["boards"]]
 
     async def spread():
         while True:

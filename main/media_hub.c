@@ -24,7 +24,14 @@ typedef struct {
     int fd;  // the socket (the entry is free when name is "")
     char name[MEDIA_NAME];
     media_now_t now;
+    int64_t asked;    // ms: the board asked for the load (0 = never)
+    int64_t load_at;  // ms: the last load (0 = none)
+    pc_load_t load;
 } dev_t_;
+
+#define LOAD_ASK_MS 10000  // ask again after this time,
+#define LOAD_FOR_S  25     // for so long: a board that goes away gets no more
+#define LOAD_OLD_MS 12000  // an older load is not true any more
 
 static dev_t_ s_dev[MEDIA_DEVS];
 static const media_local_t *s_local;
@@ -237,9 +244,80 @@ static bool dev_hello(int fd, const char *name)
         s_dev[at].fd = fd;
         memcpy(s_dev[at].name, name, MEDIA_NAME);
         now_clear(&s_dev[at].now);
+        s_dev[at].asked = s_dev[at].load_at = 0;
     }
     UNLOCK();
     return at >= 0;
+}
+
+// ---------------------------------------------------------------- the load of a computer
+static int pct_of(tn_js_t v)
+{
+    const double d = tn_js_num(v, -1);
+    return d < 0 ? -1 : d > 100 ? 100 : (int)d;
+}
+static int16_t temp_of(tn_js_t v)
+{
+    const double d = tn_js_num(v, -1);
+    return d < 0 || d > 200 ? -1 : (int16_t)d;
+}
+static bool dev_load(int fd, tn_js_t r, int64_t now)
+{
+    pc_load_t l = {0};
+    const tn_js_t g = tn_js_key(r, "load"), d = tn_js_key(r, "disks");
+    for (int i = 0; i < PC_GAUGES; i++) {
+        const tn_js_t e = tn_js_at(g, i);
+        tn_js_str(tn_js_key(e, "n"), l.gauge[i].name, sizeof l.gauge[i].name);
+        tn_js_str(tn_js_key(e, "s"), l.gauge[i].text, sizeof l.gauge[i].text);
+        l.gauge[i].pct = (int8_t)pct_of(tn_js_key(e, "v"));
+        l.gauge[i].mem = (int8_t)pct_of(tn_js_key(e, "m"));
+        l.gauge[i].temp = temp_of(tn_js_key(e, "t"));
+    }
+    const int n = tn_js_len(d);
+    for (l.disks = 0; l.disks < n && l.disks < PC_DISKS; l.disks++) {
+        const tn_js_t e = tn_js_at(d, l.disks);
+        tn_js_str(tn_js_key(e, "n"), l.disk[l.disks].name, sizeof l.disk[0].name);
+        l.disk[l.disks].pct = (int8_t)pct_of(tn_js_key(e, "v"));
+        l.disk[l.disks].temp = temp_of(tn_js_key(e, "t"));
+    }
+    bool known = false;
+    LOCK();
+    for (int i = 0; i < MEDIA_DEVS; i++) {
+        if (s_dev[i].name[0] && s_dev[i].fd == fd) {
+            s_dev[i].load = l;
+            s_dev[i].load_at = now > 0 ? now : 1;
+            known = true;
+        }
+    }
+    UNLOCK();
+    return known;
+}
+bool media_pc_load(pc_load_t *out, int64_t now)
+{
+    const uint32_t id = store_get("md_src", 0);
+    int at = -1, fd = -1;
+    bool ask = false, ok = false;
+    LOCK();
+    for (int i = 0; i < MEDIA_DEVS; i++) {
+        if (s_dev[i].name[0] && (at < 0 || dev_id(s_dev[i].name) == id)) {
+            at = i;
+        }
+    }
+    if (at >= 0) {
+        dev_t_ *d = &s_dev[at];
+        fd = d->fd;
+        ask = !d->asked || now - d->asked >= LOAD_ASK_MS;
+        d->asked = ask ? now : d->asked;
+        ok = d->load_at && now - d->load_at < LOAD_OLD_MS;
+        *out = d->load;
+    }
+    UNLOCK();
+    if (ask && s_send) {
+        char b[40];
+        snprintf(b, sizeof b, "{\"cmd\":\"load\",\"to\":%d}", LOAD_FOR_S);
+        s_send(fd, b);
+    }
+    return ok;
 }
 bool media_dev_msg(int fd, const char *json, int n, int64_t now)
 {
@@ -251,6 +329,9 @@ bool media_dev_msg(int fd, const char *json, int n, int64_t now)
     if (tn_js_ok(tn_js_key(r, "hello"))) {
         tn_js_str(tn_js_key(r, "hello"), name, sizeof name);
         return name[0] && dev_hello(fd, name);
+    }
+    if (tn_js_ok(tn_js_key(r, "load"))) {
+        return dev_load(fd, r, now);
     }
     media_now_t m;
     now_clear(&m);

@@ -124,6 +124,28 @@ int main(void)
     CHECK(!msg(15, "{\"hello\":\"E\"}") && media_list(l) == MEDIA_SRCS);
     media_dev_gone(12);
     CHECK(msg(15, "{\"hello\":\"E\"}") && media_list(l) == MEDIA_SRCS);
+
+    // the load of a computer: the board asks only while a face shows it, and an old load does not count
+    pc_load_t p;
+    media_choose(l[2].id);  // (DESK on the socket 11)
+    s_sent[0] = 0;
+    CHECK(!media_pc_load(&p, 50000) && s_sent_fd == 11 && !strcmp(s_sent, "{\"cmd\":\"load\",\"to\":25}"));
+    s_sent[0] = 0;
+    CHECK(!media_pc_load(&p, 51000) && !s_sent[0]);
+    static const char LOAD[] =
+            "{\"load\":[{\"n\":\"CPU\",\"v\":37,\"m\":-1,\"t\":71,\"s\":\"\"},{\"n\":\"A LONG NAME OF A GPU\",\"v\":120,"
+            "\"m\":93,\"t\":-1,\"s\":\"7.4/8 GB\"},{}],\"disks\":[{\"n\":\"/\",\"v\":79,\"t\":40}]}";
+    CHECK(media_dev_msg(11, LOAD, sizeof LOAD - 1, 51000) && !media_dev_msg(77, LOAD, sizeof LOAD - 1, 51000));
+    CHECK(media_pc_load(&p, 52000) && !strcmp(p.gauge[0].name, "CPU") && p.gauge[0].pct == 37 && p.gauge[0].temp == 71);
+    CHECK(p.gauge[1].pct == 100 && p.gauge[1].mem == 93 && p.gauge[1].temp == -1 && strlen(p.gauge[1].name) == 13);
+    CHECK(!strcmp(p.gauge[1].text, "7.4/8 GB") && !p.gauge[2].name[0] && !p.gauge[3].name[0]);
+    CHECK(p.disks == 1 && !strcmp(p.disk[0].name, "/") && p.disk[0].pct == 79 && p.disk[0].temp == 40);
+    CHECK(!s_sent[0] && media_pc_load(&p, 60000) && s_sent[0]);  // (it asks again)
+    CHECK(!media_pc_load(&p, 64000));
+    CHECK(media_list(l) == MEDIA_SRCS && l[2].now.state == -1);  // (a load does not change what plays)
+    s_open = false;
+    media_list(l);  // (all the devices go)
+    CHECK(!media_pc_load(&p, 52000));
     printf("MEDIA HUB %s\n", s_fail ? "FAILED" : "OK");
     return s_fail != 0;
 }
