@@ -75,6 +75,7 @@ static volatile int s_n;  // the apps in the table of the stack
 static int s_next_n;
 static uint32_t s_hash, s_next_hash;  // the tables (0: no services)
 static uint32_t s_perm;               // the bit of the class "ble.gatt"
+static bool s_rest;                   // app_gatt_rest(): no Bluetooth in a STANDBY on the battery
 static bool s_acquired;
 static volatile bool s_fast;         // the fast advertising (after a start or the end of a link, until s_fast_t)
 static SemaphoreHandle_t s_cb_lock;  // (the host task calls the app while it holds it: the close of the app waits)
@@ -502,7 +503,7 @@ static void phy_check(void)
 // the bonded centrals read the table again: the last app with a service went (now, or at the next start of the host)
 void app_gatt_host_ready(void)
 {
-    if (!s_acquired && store_get(KEY_HASH, 0)) {
+    if (!s_acquired && !s_rest && store_get(KEY_HASH, 0)) {
         ble_svc_gatt_changed(0x0001, 0xFFFF);
         store_set(KEY_HASH, 0);
     }
@@ -511,7 +512,8 @@ void app_gatt_host_ready(void)
 // the stack: on while an app with a service is installed; a new list of services: a new table
 static void table_update(void)
 {
-    if (s_next_n && !s_acquired) {
+    const bool want = s_next_n && !s_rest;
+    if (want && !s_acquired) {
         const int wait = ble_core_boot_wait_ms();
         if (wait) {
             ble_later_arm(&s_start, (uint32_t)wait);
@@ -525,8 +527,8 @@ static void table_update(void)
             ESP_LOGW(TAG, "the BLE stack did not start: the board tries again in %d s", RETRY_MS / 1000);
             return;
         }
-    } else if (!s_next_n && s_acquired) {
-        ESP_LOGI(TAG, "no app with a service: the services go");
+    } else if (!want && s_acquired) {
+        ESP_LOGI(TAG, "%s: the services go", s_rest ? "a rest" : "no app with a service");
         s_acquired = false;
         ble_adv_set(ADV_PART_GATT, NULL);
         ble_core_release(BLE_USER_GATT);
@@ -536,6 +538,14 @@ static void table_update(void)
     } else if (s_acquired && s_next_hash != s_hash) {
         ESP_LOGI(TAG, "the apps with a service changed: a new table");
         ble_core_refresh(BLE_USER_GATT);
+    }
+}
+
+void app_gatt_rest(bool on)
+{
+    if (s_rest != on) {
+        s_rest = on;
+        table_update();
     }
 }
 

@@ -17,6 +17,8 @@ uint8_t app_gatt_parse(const char *v, uint8_t uuid[GATT_UUIDS][16]);
 void app_gatt_apps_changed(void);    // tfn_scan.c (the app task): the list of the installed apps changed
 void app_gatt_host_ready(void);      // ble_core.c: the host is ready (the store of the last table)
 void app_gatt_left(const char *id);  // tfn_left: the app closes (its callback goes, before its code is freed)
+// power.c (the app task, CONFIG_TFN_IOS_REST_ON_BATTERY): true = the services stop; false = they come back
+void app_gatt_rest(bool on);
 #else
 static inline void app_gatt_apps_changed(void)
 {
@@ -27,5 +29,9 @@ static inline void app_gatt_host_ready(void)
 static inline void app_gatt_left(const char *id)
 {
     (void)id;
+}
+static inline void app_gatt_rest(bool on)
+{
+    (void)on;
 }
 #endif

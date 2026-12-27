@@ -402,7 +402,7 @@ board: SETUP > CONNECT > PAIR IPHONE. Then on the iPhone: Settings > Bluetooth, 
 it), then PAIR.
 The link then works in the background, in each app and with the screen off. (The JC3636F318 on its battery stops it 30 s
 after the screen goes off, because the Bluetooth of its chip empties the battery in 5 hours. The link comes back with the
-screen or the charger, and the new notices come then.)
+screen or the charger, and the new notices come then. The Bluetooth services of the apps, such as MINERVA, do the same.)
 
 - the notices of the iPhone come to the notices of the board; a notice that goes from the iPhone goes
   from the board; a call and a notice with actions get their buttons (ANSWER / DECLINE);

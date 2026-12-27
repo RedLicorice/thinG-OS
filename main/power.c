@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "wifi.h"
 #include "app.h"
+#include "app_gatt.h"
 #include "ble_net.h"
 #include "ios_link.h"
 #include "link.h"
@@ -210,7 +211,13 @@ static void pm_apply(void)
         esp_pm_lock_acquire(s_full);
         s_full_held = true;
     }
-    esp_pm_config_t c = {.max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, .min_freq_mhz = 80, .light_sleep_enable = ls};
+#if CONFIG_TFN_CPU_ONE_SPEED
+    const int slow = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;  // (the light sleep saves the battery)
+#else
+    const int slow = 80;
+#endif
+    esp_pm_config_t c = {
+            .max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, .min_freq_mhz = slow, .light_sleep_enable = ls};
     esp_err_t e = esp_pm_configure(&c);
     if (e != ESP_OK && ls) {
         ESP_LOGW(TAG, "light sleep: %s (the CPU speed only)", esp_err_to_name(e));
@@ -391,12 +398,21 @@ static void awake_tick(void)
 #endif
 }
 
-// The link with the iPhone stops in a long STANDBY on the battery, and starts again with the screen or the charger
+// The Bluetooth of the background (the link with the iPhone, the services of the apps) stops in a long STANDBY on the
+// battery, and starts again with the screen or the charger
 static void link_tick(int64_t now)
 {
 #if CONFIG_TFN_IOS_REST_ON_BATTERY
     // (not while the board is online over the iPhone app: that is its only network then)
-    ios_link_rest(s_quiet_at && now - s_quiet_at >= LINK_REST_MS && s_src_hw == 0 && !ble_net_routed());
+    const bool rest = s_quiet_at && now - s_quiet_at >= LINK_REST_MS && s_src_hw == 0 && !ble_net_routed();
+    // (the services go last and come back first: a change of the table of a running stack starts the stack again)
+    if (rest) {
+        ios_link_rest(true);
+        app_gatt_rest(true);
+    } else {
+        app_gatt_rest(false);
+        ios_link_rest(false);
+    }
 #else
     (void)now;
 #endif

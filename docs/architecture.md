@@ -208,6 +208,9 @@ The ESP32-S3 boards have about 512 KB of internal RAM and 8 MB of PSRAM. The Tab
   `apps.lf` in the build folder, with the scheme of `main/linker.lf`. A new source with static state must go into
   its `psram` list, unless an interrupt or a DMA transfer uses that state.
 - A file can also put one variable into PSRAM with `EXT_RAM_BSS_ATTR`.
+- On the JC3636F318 the program itself runs from PSRAM too (`CONFIG_SPIRAM_XIP_FROM_PSRAM`). So the cache stays on while
+  the flash is written, and the interrupts of the radio can read all their data then. Do not map the flash
+  (`esp_partition_mmap()`) on this board: the cache then goes off again at each write.
 - The SD card driver needs a DMA buffer in internal RAM for each read into PSRAM. `main/sd_dma.h` gives the driver one
   buffer of 1 KB for the life of the board, so a read does not fail when the WiFi uses the internal RAM.
 - A task that is not time-critical can have its stack in PSRAM (`xTaskCreatePinnedToCoreWithCaps()` with

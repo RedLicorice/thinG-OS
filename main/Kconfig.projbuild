@@ -247,6 +247,14 @@ menu "thinG OS"
             main/main_keys.c screen_key: a short press of PWR at the top level of the menu turns the screen off (and
             a short press of BOOT on the 3.49). The user can still switch it in SETUP (store "scr_key").
 
+    config TFN_CPU_ONE_SPEED
+        bool "Do not change the speed of the CPU"
+        default n
+        help
+            The CPU keeps its full speed also in STANDBY, where it else goes down to 80 MHz between two pieces of work.
+            For a chip where a change of the speed damages the data that is on its way from or to the PSRAM (the
+            ESP32-S31 with ESP-IDF 6.1). The light sleep still works.
+
     config TFN_AWAKE_ON_POWER
         bool "With external power the board never sleeps"
         default n
@@ -257,14 +265,14 @@ menu "thinG OS"
             (board_ext_power()).
 
     config TFN_IOS_REST_ON_BATTERY
-        bool "On the battery the link with the iPhone stops while the screen is off"
+        bool "On the battery the background Bluetooth stops while the screen is off"
         depends on TFN_IOS_LINK
         default n
         help
             For a chip whose Bluetooth controller cannot sleep (the ESP32-S31 with ESP-IDF 6.1): while the Bluetooth is
             on, it keeps the CPU at its full speed, and the light sleep never runs. After 30 s of STANDBY on the
-            battery the board stops the Bluetooth (main/power.c). It starts again with the screen or the charger, and
-            the notices of the iPhone come then. The driver must know the external power (board_ext_power()).
+            battery the board stops the link with the iPhone and the services of the apps (main/power.c). They start again
+            with the screen or the charger, and the notices of the iPhone come then. The driver must know the external power (board_ext_power()).
 
     config TFN_CHARGE_LIMIT_DEFAULT
         int "SETUP > CHARGE LIMIT of a board that has no choice saved (80, 90 or 100 %)"

@@ -22,3 +22,23 @@ archive: libpp.a
 entries:
     if IDF_TARGET_ESP32S31 = y:
         pm:g_pm (default)
+
+# With the program in the PSRAM (SPIRAM_XIP_FROM_PSRAM) the strings of the WiFi log that are not loaded take the
+# addresses where the .bss of the PSRAM must start, and ESP-IDF 6.1 does not link ("cannot move location counter
+# backwards"). So they stay with the other constants: 18 KB of flash.
+[scheme:wifi_log_loaded]
+entries:
+    wifi_log_debug -> flash_rodata
+    wifi_log_verbose -> flash_rodata
+
+[mapping:wifi_log_pp]
+archive: libpp.a
+entries:
+    if SPIRAM_XIP_FROM_PSRAM = y:
+        * (wifi_log_loaded)
+
+[mapping:wifi_log_net80211]
+archive: libnet80211.a
+entries:
+    if SPIRAM_XIP_FROM_PSRAM = y:
+        * (wifi_log_loaded)
