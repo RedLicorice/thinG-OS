@@ -3,7 +3,11 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
+#if (defined(CONFIG_TFN_STEPS) && CONFIG_TFN_STEPS)
+#define TFN_ABI_REV 44
+#else
 #define TFN_ABI_REV 43
+#endif
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1583,6 +1587,11 @@ ELFSYM(tfn_gatt_mtu, 0x1745347b, 0x30aafcbc)
 ELFSYM(tfn_gatt_notify, 0xb8650454, 0x84d53da6)
 ELFSYM(tfn_gatt_on_write, 0x238d242c, 0xfa382890)
 ELFSYM(tfn_gatt_rssi, 0xb322a0d6, 0xeac53490)
+#endif
+#if (TFN_KIND_AM175 || TFN_KIND_F318) && (defined(CONFIG_TFN_STEPS) && CONFIG_TFN_STEPS)
+ELFSYM(steps_on, 0xdb3f177c, 0xeb196aa6)
+ELFSYM(steps_set_on, 0xb486e241, 0x53768502)
+ELFSYM(steps_today, 0x99b0959a, 0x264eded8)
 #endif
 #if (TFN_KIND_AM175 || TFN_KIND_F318) && (defined(CONFIG_TFN_THEMES) && CONFIG_TFN_THEMES)
 ELFSYM(theme_col, 0x1da8449f, 0x706619ad)

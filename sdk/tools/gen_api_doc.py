@@ -28,7 +28,7 @@ GROUPS = [
     ('Graphics', ['gfx.h']),
     ('Touch input', ['input.h']),
     ('Board', ['board.h']),
-    ('Motion sensor', ['imu.h']),
+    ('Motion sensor', ['imu.h', 'steps.h']),
     ('Sound', ['audio.h']),
     ('Start tunes', ['tunes.h']),
     ('Settings and saves', ['settings.h']),

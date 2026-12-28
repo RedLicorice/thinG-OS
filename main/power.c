@@ -16,6 +16,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "board.h"
 #include "settings.h"
+#include "steps.h"
 #include "wifi.h"
 #include "app.h"
 #include "app_gatt.h"
@@ -238,12 +239,17 @@ static bool s_deep_off;      // the radio sleeps now (DEEP IDLE)
 static int64_t s_deep_t;     // ms: the radio went to sleep, or the check started
 static int64_t s_deep_from;  // ms: the start of DEEP IDLE (the power source waits SRC_SETTLE_MS after it)
 
+#if CONFIG_TFN_STEPS
+#define DEEP_IMU (steps_on() ? 0 : PWX_IMU)  // (a walk needs each sample)
+#else
+#define DEEP_IMU PWX_IMU
+#endif
 int power_x(void)
 {
     if (s_mode != PW_OFF || s_bg) {
         return 0;
     }
-    return s_x | (s_deep ? PWX_TOUCH | PWX_IMU | PWX_LOOP : 0);
+    return s_x | (s_deep ? PWX_TOUCH | DEEP_IMU | PWX_LOOP : 0);
 }
 
 bool power_deep_now(void)

@@ -118,6 +118,8 @@
   {"name": "clock_en", "frame": "am175", "lang": "en", "steps": [["open", "CLOCK"], ["wait", 2000]]},
   {"name": "dice", "frame": "am175", "lang": "en", "steps": [["open", "DICE"], ["wait", 2000]]},
   {"name": "simon_en", "frame": "am175", "lang": "en", "steps": [["open", "SIMON"], ["wait", 2000]]},
+  {"name": "fitness", "frame": "am175", "lang": "en", "nvs": {"steps_day": 147855450, "steps_on": 1}, "steps": [["open", "FITNESS"], ["wait", 1500]]},
+  {"name": "fitness_steps_off", "frame": "am175", "lang": "en", "nvs": {"steps_day": 147855450, "steps_on": 1}, "steps": [["open", "FITNESS"], ["wait", 800], ["tap", 233, 403], ["wait", 800]]},
   {"name": "level", "frame": "am175", "lang": "en", "steps": [["open", "LEVEL"], ["wait", 2000]]},
   {"name": "menu_home", "frame": "tab5", "lang": "en", "steps": [["wait", 1000]]},
   {"name": "setup_top", "frame": "tab5", "lang": "en", "steps": [["open", "SETUP"], ["wait", 1500]]},

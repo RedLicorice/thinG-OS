@@ -40,6 +40,7 @@
 #define CONFIG_TFN_VOLUME       85
 #define CONFIG_TFN_LCD_PCLK_MHZ 40
 #define CONFIG_TFN_IMU_USE_GYRO 1
+#define CONFIG_TFN_STEPS        1  // (each frame: the simulator has all the apps, FITNESS too)
 // (The extras CONFIG_TFN_EXTRA_*: main/tfn_extras.h. A build with no ESP-IDF has each extra of the tree on.)
 #define CONFIG_FREERTOS_HZ              1000
 #define CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ 240

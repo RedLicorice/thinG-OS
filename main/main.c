@@ -17,6 +17,7 @@
 #include "tfn_pool.h"
 #include "radio_play.h"
 #include "standby.h"
+#include "steps.h"
 #include "startup_anim.h"
 #include "tfn/companion.h"
 #include "rotate.h"
@@ -492,6 +493,7 @@ void app_main(void)
         }
     }
     audio_init();
+    steps_init();
     imu_init();
     input_init();
     settings_apply();
@@ -594,6 +596,7 @@ static bool frame_saver(int64_t t)
         if (bg != mai_bg_on || webcam_active() != mai_cam_on) {
             mai_deep_saver(true);  // the app starts or stops its background work
         }
+        steps_tick();
         if (power_tick(t)) {  // POWER OFF (SETUP, the manager): long in standby on the battery
             settings_save();
             board_power_off();
@@ -856,6 +859,7 @@ static void frame_end(int64_t t)
     mai_selftest(t);
 #endif
 
+    steps_tick();
     if (power_tick(t)) {  // (the samples of the power report; POWER OFF from the manager)
         settings_save();
         board_power_off();

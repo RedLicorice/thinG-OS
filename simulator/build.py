@@ -44,7 +44,7 @@ ZIG_URL = f"https://ziglang.org/download/{ZIG_VERSION}/{ZIG_FOLDER}.zip"
 ZIG_SHA256 = "554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c"   # (ziglang.org/download/index.json)
 
 # the real files of the firmware that the host fuzz does not compile (main/apps.json host_skip), but the simulator does
-REAL = ["main.c", "main_saver.c", "main_keys.c", "main_selftest.c", "input.c", "audio.c", "settings.c", "sysui.c", "sysui_layout.c", "sysui_panel.c", "storage.c", "export.c"]
+REAL = ["main.c", "main_saver.c", "main_keys.c", "main_selftest.c", "input.c", "audio.c", "settings.c", "steps.c", "sysui.c", "sysui_layout.c", "sysui_panel.c", "storage.c", "export.c"]
 QRCODE = ROOT / "managed_components" / "espressif__qrcode"      # (after an ESP-IDF build: real QR codes in SETUP)
 APP_SETS = ("all", "on", "slim")
 # the frames of the boards: the folder of the sdkconfig.h of the host tests, the flags (simulator/idf/sdkconfig.h)

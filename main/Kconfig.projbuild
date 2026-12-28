@@ -365,6 +365,16 @@ menu "thinG OS"
             needs BT_NIMBLE_EXT_ADV with 2 more advertising instances). The ABI names tfn_gatt_*
             work only on a board with this option. When it is off, none of this is in the build.
 
+    config TFN_STEPS
+        bool "The steps of the day (tfn/steps.h): counted in each app and with the screen off"
+        default y if TFN_TARGET_AMOLED175 || TFN_TARGET_F318
+        default n
+        help
+            main/steps.c: the steps that the motion sensor finds go into a count of the day, which an app such as
+            FITNESS shows and turns on (it is off at first). While it is on, DEEP IDLE reads the sensor 25 times a
+            second, not once. A board with a wheel in place of the sensor (the JC3636F318) has the functions for the
+            apps, but never counts. When the option is off, none of this is in the build.
+
     menu "thinG OS extras"
         # The optional features of the core (main/apps.json core.extras). When an extra is off, its files are not
         # in the build, and its hooks in the core are empty.

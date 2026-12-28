@@ -365,6 +365,19 @@ uint32_t imu_steps(void)
 {
     return sim_steps;
 }
+static bool sim_steps_on = true;
+uint32_t steps_today(void)
+{
+    return sim_steps;
+}
+bool steps_on(void)
+{
+    return sim_steps_on;
+}
+void steps_set_on(bool on)
+{
+    sim_steps_on = on;
+}
 orient_t imu_upright(bool l, orient_t c, float m)
 {
     return l ? ORIENT_LAND_A : ORIENT_PORTRAIT;
@@ -2885,6 +2898,7 @@ void imu_gyro_sum(float a[3])
 
 // the alarms of the system (main/alarm.c): none on the PC (a test can give a fake service of its own)
 #include "alarm.h"
+#include "steps.h"
 __attribute__((weak)) int alarm_get(alarm_t *o, int m)
 {
     (void)o;
@@ -2942,6 +2956,10 @@ __attribute__((weak)) bool timer_set(const ctimer_t *t, int n)
 __attribute__((weak)) bool clock_time_ok(void)
 {
     return time(NULL) > 1735689600;  // (as alarm.c)
+}
+int64_t clock_local(void)
+{
+    return time(NULL);
 }
 __attribute__((weak)) void clock_sync(void)
 {

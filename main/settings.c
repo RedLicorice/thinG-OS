@@ -7,6 +7,7 @@
 #include "board.h"
 #include "audio.h"
 #include "settings.h"
+#include "steps.h"
 #include "device_guard.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -517,6 +518,7 @@ void settings_save(void)
     store_set("mute", g_settings.mute);
     store_set("autorot", g_settings.auto_rotate);
     store_set("sleep", g_settings.sleep);
+    steps_save();  // (each power off comes here first)
 }
 
 void settings_apply(void)

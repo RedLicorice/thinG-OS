@@ -368,6 +368,9 @@
 {"name": "tfn_gatt_rssi", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "tfn_gatt_busy", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "media_local", "why": "the music of the open app on NOW PLAYING of the drawer (tfn/media.h): RING SEQUENCER, STUDIO", "by": "thinG OS"},
-{"name": "net_online", "why": "the board is online: over the WiFi or over the companion app of the iPhone (tfn/net.h)", "by": "thinG OS"}
+{"name": "net_online", "why": "the board is online: over the WiFi or over the companion app of the iPhone (tfn/net.h)", "by": "thinG OS"},
+{"name": "steps_today", "kinds": ["am175", "f318"], "if": "CONFIG_TFN_STEPS", "why": "the steps of the day, counted in each app and with the screen off (tfn/steps.h)", "by": "thinG OS"},
+{"name": "steps_on", "kinds": ["am175", "f318"], "if": "CONFIG_TFN_STEPS", "why": "the step counter of the board is on (tfn/steps.h)", "by": "thinG OS"},
+{"name": "steps_set_on", "kinds": ["am175", "f318"], "if": "CONFIG_TFN_STEPS", "why": "turn the step counter of the board on or off (tfn/steps.h)", "by": "thinG OS"}
 ]
 }

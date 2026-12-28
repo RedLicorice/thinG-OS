@@ -162,6 +162,14 @@ bool clock_time_ok(void)
 {
     return time(NULL) > 1735689600;
 }  // (true when the clock is set: its time is after the start of 2025)
+int64_t clock_local(void)
+{
+    const int64_t now = time(NULL);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const int64_t lt = now + tz_offset(&s_z, now, NULL);
+    xSemaphoreGive(s_lock);
+    return lt;
+}
 int clock_source(void)
 {
     return clock_time_ok() ? (s_src ? s_src : 2) : 0;

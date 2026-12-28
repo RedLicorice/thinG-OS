@@ -2,6 +2,7 @@
 #include "console_priv.h"
 #include "pad_config.h"
 #include "rotate.h"
+#include "steps.h"
 #include "ble_net.h"
 
 static const char *TAG = "console";
@@ -190,6 +191,9 @@ void con_imu(char *cmd)
                  "%.2f, dial %+.0f deg, steps %lu",
                  imu_ok() ? "on" : "none", px, py, pz, lx, ly, imu_shake(), imu_dial() * 57.29578f,
                  (unsigned long)imu_steps());
+#if CONFIG_TFN_STEPS
+        ESP_LOGI(TAG, "steps of the day: %s, %lu", steps_on() ? "on" : "off", (unsigned long)steps_today());
+#endif
         if (secs) {
             vTaskDelay(pdMS_TO_TICKS(200));
         }

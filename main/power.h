@@ -82,7 +82,7 @@ void power_set_light_sleep(bool on);
 // STANDBY with no background app: PWX_TOUCH = the touch read each 500 ms (not 50), PWX_IMU = the IMU read once a
 // second (not 25 times), PWX_LOOP = the main loop each 0.25 s (not 0.1 s), PWX_RADIO = the WiFi radio stops for xm
 // minutes (then it starts and connects again; the bit clears itself; a screen wake also ends it). DEEP IDLE sets
-// PWX_TOUCH, PWX_IMU and PWX_LOOP while it acts (power_x() gives them).
+// PWX_TOUCH, PWX_LOOP and, with the step counter off, PWX_IMU while it acts (power_x() gives them).
 enum {
     PWX_TOUCH = 1,
     PWX_IMU = 2,

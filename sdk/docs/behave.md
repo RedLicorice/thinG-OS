@@ -115,7 +115,8 @@ static void input(const input_event_t *ev)
   `input_wheel_presses()` and `input_wheel_down()`. `input_has_wheel()` tells if the board has a wheel.
 - The motion sensor: `imu_ok()` tells if the board has one (the Watcher has none). `imu_set_level()` makes the board
   position now the zero. `imu_tilt_logical(&tx, &ty)` gives the tilt from the zero in g. `imu_gravity_logical()`,
-  `imu_shake()`, `imu_pop_hit()`, `imu_pop_snap()`, `imu_dial()` and `imu_steps()` give more. Set
+  `imu_shake()`, `imu_pop_hit()`, `imu_pop_snap()`, `imu_dial()` and `imu_steps()` give more.
+  `steps_today()` gives the steps of the day (tfn/steps.h; the boards with `CONFIG_TFN_STEPS`). Set
   `needs = APP_NEEDS_IMU` when the app has no use without it.
 
 ## 4. The saves

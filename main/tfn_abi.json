@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 43,
+"rev": 44,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -1753,6 +1753,9 @@
 "sqrt": 41,
 "sqrtf": 41,
 "stat": 41,
+"steps_on": 44,
+"steps_set_on": 44,
+"steps_today": 44,
 "stk_split": 41,
 "stk_tz_offset": 41,
 "stk_tz_parse": 41,
@@ -15026,6 +15029,18 @@
 "tab5",
 "watcher"
 ],
+"steps_on": [
+"am175",
+"f318"
+],
+"steps_set_on": [
+"am175",
+"f318"
+],
+"steps_today": [
+"am175",
+"f318"
+],
 "stk_split": [
 "am175",
 "am18",
@@ -17601,6 +17616,9 @@
 "ha_items": "CONFIG_TFN_EXTRA_HA",
 "ha_ready": "CONFIG_TFN_EXTRA_HA",
 "ha_template": "CONFIG_TFN_EXTRA_HA",
+"steps_on": "CONFIG_TFN_STEPS",
+"steps_set_on": "CONFIG_TFN_STEPS",
+"steps_today": "CONFIG_TFN_STEPS",
 "tfn_gatt_adv_data": "CONFIG_TFN_APP_GATT",
 "tfn_gatt_busy": "CONFIG_TFN_APP_GATT",
 "tfn_gatt_connected": "CONFIG_TFN_APP_GATT",

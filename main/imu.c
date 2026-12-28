@@ -34,6 +34,7 @@
 #include "sdkconfig.h"
 #include "board.h"
 #include "imu.h"
+#include "steps.h"
 #include "audio.h"
 #include "gfx.h"
 #include "settings.h"
@@ -793,6 +794,7 @@ static void walk_step(const float *f, float px, float py, float pz, int64_t now)
         } else if (s_vert < STEP_DOWN_G && s_step_up_at && now - s_step_up_at < STEP_WIN_US &&
                    now - s_step_last > STEP_GAP_US) {
             s_steps++;
+            steps_feed(now);
             s_step_last = now;
             s_step_up_at = 0;
         }

@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 43: 1622 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 44: 1625 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -14,7 +14,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Graphics](#graphics) (`gfx.h`)
 - [Touch input](#touch-input) (`input.h`)
 - [Board](#board) (`board.h`)
-- [Motion sensor](#motion-sensor) (`imu.h`)
+- [Motion sensor](#motion-sensor) (`imu.h`, `steps.h`)
 - [Sound](#sound) (`audio.h`)
 - [Start tunes](#start-tunes) (`tunes.h`)
 - [Settings and saves](#settings-and-saves) (`settings.h`)
@@ -719,6 +719,32 @@ void imu_linacc_phys(float a[3]);
 ```
 
 The linear acceleration (gravity removed) in the physical frame, m/s2, filtered about 20 ms.
+
+### `steps.h`
+
+#### `steps_today` *(only: am175, f318)*
+
+```c
+uint32_t steps_today(void);
+```
+
+The steps of the day. The board counts them all the time, in each app and with the screen off, and keeps them over a restart; the count starts again at midnight. A row of a few steps is no walk and does not count.
+
+#### `steps_on` *(only: am175, f318)*
+
+```c
+bool steps_on(void);
+```
+
+The counter is on (an app such as FITNESS has the switch). A board with no motion sensor: always false.
+
+#### `steps_set_on` *(only: am175, f318)*
+
+```c
+void steps_set_on(bool on);
+```
+
+(The comment of the declarations above applies.)
 
 ## Sound
 
