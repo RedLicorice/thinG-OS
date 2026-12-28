@@ -637,7 +637,7 @@ edits the list (`alarm_set()`) and stops or snoozes the ring (`alarm_stop()`, `a
 **The cost of a firmware service:** it is firmware: its names go into the ABI (a new revision, `abi_gen.py`), and the boards get
 it only with the next firmware release. Write the service, its ABI names, its PC stubs (`tests/host/stubs.c`) and
 the app in one branch. With no alarm, the service must do nothing (no task wake): an optional feature has ZERO effect
-when it is not in use (AGENTS.md section 7.3).
+when it is not in use (AGENTS.md section 4).
 
 ### 4.6 Pins, buses and serial ports (hardware tools)
 

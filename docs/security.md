@@ -215,4 +215,4 @@ this section are the target.
 - The official store is a static, signed index, not a server.
 - A developer signs a package with a developer key. The store countersigns it after a review of the source.
 - A release has signed images and checksums. The release key stays offline. No secure boot and no flash encryption by
-  default: they are permanent changes of the chip (`AGENTS.md` section 7.4).
+  default: they are permanent changes of the chip (`CONTRIBUTING.md` section 9).

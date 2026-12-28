@@ -166,7 +166,8 @@ Change the code and run the same command again: the app opens again on the board
 | `poolmgr/` | The pool manager: a pool of your boards on one computer ([docs/poolmgr.md](docs/poolmgr.md)). |
 | `docs/` | The docs of the OS: [the user guide](docs/user_guide.md), [the architecture](docs/architecture.md), [the security model](docs/security.md). |
 
-[AGENTS.md](AGENTS.md) has the rules for each developer and each coding agent.
+[CONTRIBUTING.md](CONTRIBUTING.md) tells how to send a change. [AGENTS.md](AGENTS.md) has the rules for the coding agents
+of the maintainer.
 
 ## License
 

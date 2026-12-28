@@ -9,7 +9,7 @@ the checks to run, the code standard, and the rules of the app ABI, the public A
 
 Each person in the project obeys the [code of conduct](CODE_OF_CONDUCT.md). To report a security fault, do not open
 an issue: read [SECURITY.md](SECURITY.md). [GOVERNANCE.md](GOVERNANCE.md) tells who decides. A coding agent (an AI
-tool that writes code) also obeys [AGENTS.md](AGENTS.md).
+tool that writes code) that works for the maintainer obeys [AGENTS.md](AGENTS.md); all other agents obey this file.
 
 ## 1. Before you start
 
