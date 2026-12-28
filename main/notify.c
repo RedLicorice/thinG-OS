@@ -17,6 +17,7 @@
 #include "freertos/semphr.h"
 #include "audio.h"
 #include "gfx.h"
+#include "haptic.h"
 #include "kfont.h"
 #include "led_ring.h"
 #include "notify_round.h"
@@ -456,7 +457,9 @@ void notify_alert_tick(int64_t now)
         app_screen_wake();
     }
     if (f & TFN_NOTIFY_SOUND) {
-        audio_alert(AL_TUNE, sizeof AL_TUNE / sizeof AL_TUNE[0], 80);
+        audio_alert(AL_TUNE, sizeof AL_TUNE / sizeof AL_TUNE[0], 80);  // (it vibrates too)
+    } else if (f & TFN_NOTIFY_WAKE) {
+        haptic_play(HAPTIC_ALERT);
     }
     if (f & TFN_NOTIFY_OPEN) {
         const app_t *a = app_find(app);

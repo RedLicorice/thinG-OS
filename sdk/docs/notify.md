@@ -118,7 +118,7 @@ const watch_t watch_mine = {60, init, check};
 
 | Flag | What the board does |
 |---|---|
-| `TFN_NOTIFY_WAKE` | The screen comes on (also from off). |
+| `TFN_NOTIFY_WAKE` | The screen comes on (also from off), and a board with a motor vibrates (SETUP > VIBRATION). |
 | `TFN_NOTIFY_SOUND` | The alert sound of the system plays, also with the sound off. |
 | `TFN_NOTIFY_CALM` | (rev 44) A calm notice: in DO NOT DISTURB it only goes into the list, but with `TFN_NOTIFY_OPEN` (somebody waits for an answer) the app still opens, with no sound. It never opens the app over a game. |
 | `TFN_NOTIFY_OPEN` | The app opens with the link as its argument (`app_launch_arg()`). Only from the watcher or its service; nothing when the app is open already. |

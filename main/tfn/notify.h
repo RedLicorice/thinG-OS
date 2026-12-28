@@ -23,12 +23,12 @@ uint32_t tfn_notify(const char *title, const char *text, const char *link);
 
 // AN ALERT (the permission class "sound.alert"): a notice, and what the flags ask. The flags act only when the user
 // keeps the notices of the app ON (SETUP > NOTIFICATIONS; LIST ONLY and OFF stop them), also in DO NOT DISTURB:
-// - TFN_NOTIFY_WAKE: the screen comes on (also from off);
+// - TFN_NOTIFY_WAKE: the screen comes on (also from off), and a board with a motor vibrates (SETUP > VIBRATION);
 // - TFN_NOTIFY_SOUND: the alert sound of the system, also with the sound off (not when the user turns SOUND of the
 //   app off);
 // - TFN_NOTIFY_OPEN: the app opens with the link as its argument (app_launch_arg()); only from a watcher or its
 //   service (watch.h), and not when the app is open already.
-// - TFN_NOTIFY_CALM: in DO NOT DISTURB there is no sound, and the screen comes on only with TFN_NOTIFY_OPEN (somebody
+// - TFN_NOTIFY_CALM: in DO NOT DISTURB there is no sound, and TFN_NOTIFY_WAKE acts only with TFN_NOTIFY_OPEN (somebody
 //   waits for an answer); no app opens over a game. The notice stays in the list.
 // An app can send 30 alerts in an hour. Returns the id of the notice, or 0.
 #define TFN_NOTIFY_WAKE  0x1u
