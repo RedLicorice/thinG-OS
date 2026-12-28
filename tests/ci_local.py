@@ -295,7 +295,8 @@ def pid_alive(pid):
 def clean_open(ctx):
     """Make a clean worktree of HEAD (detached) in the temp folder of the system: repo_<the process id>."""
     CLEAN_BASE.mkdir(exist_ok=True)
-    git(ctx, "worktree", "prune")
+    # (no "git worktree prune" here: in a container that does not see the other worktrees of the repo, it would take
+    # them for deleted ones and remove their entries)
     # the worktree of an earlier run that stopped: remove it (git, not a shell delete)
     code, out = git(ctx, "worktree", "list", "--porcelain")
     for ln in out.splitlines():
