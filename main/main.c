@@ -10,6 +10,7 @@
 #include "tfn_listen.h"
 #include "power.h"
 #include "main_priv.h"
+#include "app_web.h"
 #include "led_ring.h"
 #include "crash_note.h"
 #include "theme.h"
@@ -908,6 +909,7 @@ static void main_frame(void)
         mai_saver_update(t);
         ota_tick(t);
         layout_tick(t);
+        app_web_tick();        // the question for the key of an app (app_web_http.c)
         notify_alert_tick(t);  // an alert of a service (tfn_notify_alert): the wake, the sound, the open of its app
         standby_tick(t,
                      mai_saver == SAVER_ON    ? 2

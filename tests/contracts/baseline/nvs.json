@@ -148,6 +148,10 @@
    "fav_%d",
    "fav_n",
    "fil_root",
+   "fitness_mode",
+   "fitness_n",
+   "fitness_rest",
+   "fitness_steps",
    "fs_bag",
    "fs_flags",
    "fs_lang",
@@ -630,6 +634,8 @@
   "wifi"
  ],
  "unresolved": [
+  "apps_gos/fitness/app_fitness.c: enter(): ROWS[i].key",
+  "apps_gos/fitness/app_fitness.c: setup_tap(): ROWS[i].key",
   "boards/f318/board_f318.c: bat_save(): BAT_KEEP[i].key",
   "boards/f318/board_f318.c: board_battery(): BAT_KEEP[i].key",
   "main/console_sys.c: con_nvs(): info.key",

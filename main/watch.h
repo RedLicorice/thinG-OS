@@ -1,6 +1,7 @@
 #pragma once
 // The OS part of this header: the public part (the API of the apps) is in tfn/watch.h.
 #include "tfn/watch.h"
+#include "tfn/web.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -28,8 +29,10 @@ typedef struct {
     char id[24], name[24];  // its app
     uint32_t period;        // ms
     void (*tick)(void);
-    int64_t next;  // ms: the next tick
-    int faults;    // ticks in a row over the budget
+    void (*web)(const tfn_web_req_t *);  // it answers web requests (tfn_web_serve; app_web.c has them)
+    char kind[12];                       // what for ("mcp")
+    int64_t next;                        // ms: the next tick
+    int faults;                          // ticks in a row over the budget
     int last_ms, max_ms;
     uint32_t runs;
 } watch_svc_t;
@@ -38,6 +41,9 @@ extern watch_svc_t watch_svc_tab[WATCH_SVC_MAX];
 // off after a fault: the store key "sf_<hash of the id>" = the version of the app at the fault)
 int watch_svc_add(int slot, const char *id, const char *name, uint32_t code, uint32_t period_ms, void (*tick)(void),
                   int64_t now);
+// the same for a watcher that answers web requests (with or without a tick)
+int watch_svc_web(int slot, const char *id, const char *name, uint32_t code, const char *kind,
+                  void (*web)(const tfn_web_req_t *));
 void watch_svc_drop(int slot);   // the watcher of this place unloads
 int watch_svc_due(int64_t now);  // a service whose tick is due now (-1 = none)
 // the ms to the next due tick (max = when no service is due before it)

@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 43,
+"rev": 44,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -74,6 +74,10 @@
 "sound.alert": {
 "bit": 16,
 "text": "PLAYS AN ALARM ALSO WHEN THE SOUND IS OFF"
+},
+"web.serve": {
+"bit": 21,
+"text": "ANSWERS REQUESTS FROM YOUR NETWORK (WITH A KEY)"
 },
 "wifi.config": {
 "bit": 2,
@@ -380,6 +384,13 @@
 "tfn_notify_alert": "sound.alert",
 "tfn_secret_get": "secret",
 "tfn_secret_set": "secret",
+"tfn_web_answer": "web.serve",
+"tfn_web_hold": "web.serve",
+"tfn_web_key": "web.serve",
+"tfn_web_key_new": "web.serve",
+"tfn_web_serve": "web.serve",
+"tfn_web_url": "web.serve",
+"tfn_web_wake": "web.serve",
 "tn_close": "net",
 "tn_fetch": "net",
 "tn_fetch_ca": "net",
@@ -1840,6 +1851,14 @@
 "tfn_notify_alert": 41,
 "tfn_secret_get": 41,
 "tfn_secret_set": 41,
+"tfn_shared": 44,
+"tfn_web_answer": 44,
+"tfn_web_hold": 44,
+"tfn_web_key": 44,
+"tfn_web_key_new": 44,
+"tfn_web_serve": 44,
+"tfn_web_url": 44,
+"tfn_web_wake": 44,
 "tfsfx_done": 41,
 "tfsfx_free": 41,
 "tfsfx_load": 41,
@@ -15845,6 +15864,86 @@
 "watcher"
 ],
 "tfn_secret_set": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_shared": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_answer": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_hold": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_key": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_key_new": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_serve": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_url": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_web_wake": [
 "am175",
 "am18",
 "cores3",

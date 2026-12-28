@@ -299,6 +299,13 @@ NOTIFICATIONS). From a tick, `tfn_notify_alert()` (`main/notify.c`) posts a noti
 WiFi on (`watch_busy()`) and the board from the automatic POWER OFF. The app HOME FRONT uses it
 (`apps/home_front/hf_svc.c`).
 
+A watcher can also **answer web requests** at `/x/<id>` (`tfn_web_serve()`, `main/tfn/web.h`, the class `web.serve`).
+`main/app_web_http.c` takes a request off the web server task (the asynchronous requests of `esp_http_server`), checks the
+key of the app, and puts it into the table of `main/app_web.c`; the watch task wakes up and calls the function of the
+watcher. A held request (`tfn_web_hold()`) becomes an event stream with a comment line each 10 s: the client keeps
+the connection open, and the board notices a client that left. `tfn_shared()` is the memory that an app and its watcher
+share. The app PING uses all of it (`apps_gos/ping`).
+
 ## 5. The store client
 
 The STORE app (`main/app_store.c`) and its client (`main/tfn_store.c`) get the apps from a manager on the network.

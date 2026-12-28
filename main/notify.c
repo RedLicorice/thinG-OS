@@ -411,6 +411,15 @@ uint32_t tfn_notify_alert(const char *title, const char *text, const char *link,
     if (!id || notify_mode(app) != NM_ON) {
         return id;
     }
+    if ((flags & TFN_NOTIFY_CALM) && dnd_now()) {
+        if (!(flags & TFN_NOTIFY_OPEN)) {
+            return id;
+        }
+        flags &= ~TFN_NOTIFY_SOUND;  // (a question: it opens with no sound)
+    }
+    if ((flags & TFN_NOTIFY_CALM) && notify_game_now()) {
+        flags &= ~TFN_NOTIFY_OPEN;
+    }
     flags &= TFN_NOTIFY_WAKE | TFN_NOTIFY_SOUND | TFN_NOTIFY_OPEN;
     if (!w) {
         flags &= ~TFN_NOTIFY_OPEN;  // (the open app is open already)

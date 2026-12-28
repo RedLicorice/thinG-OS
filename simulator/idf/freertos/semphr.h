@@ -6,6 +6,9 @@
 extern "C" {
 #endif
 
+typedef struct {
+    char none;
+} StaticSemaphore_t;
 SemaphoreHandle_t xSemaphoreCreateBinary(void);
 SemaphoreHandle_t xSemaphoreCreateMutex(void);
 SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void);

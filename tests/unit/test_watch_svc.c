@@ -51,6 +51,11 @@ static void tick_c(void)
 {
 }
 
+static void web_a(const tfn_web_req_t *r)
+{
+    (void)r;
+}
+
 int main(void)
 {
     const char *why = NULL;
@@ -118,6 +123,20 @@ int main(void)
     CHECK(!watch_service_active());
     CHECK(watch_svc_add(9, NULL, "X", 1, 3000, tick_c, 0) < 0);
     CHECK(watch_svc_add(9, "x", "X", 1, 3000, NULL, 0) < 0);
+    // a service that only answers web requests: it runs with no tick; the same watcher can have both in one place
+    a = watch_svc_web(4, "appw", "APP W", 1, "mcp", web_a);
+    CHECK(a >= 0 && watch_service_active());
+    CHECK(watch_svc_state("appw", 1) == WATCH_SVC_RUNS);
+    CHECK(watch_svc_due(1000000) < 0);
+    CHECK(watch_svc_wait(0, 777) == 777);
+    watch_svc_json(j, sizeof j, 1000);
+    CHECK(strstr(j, "\"web\":\"mcp\"") && strstr(j, "\"next_ms\":0"));
+    CHECK(watch_svc_add(4, "appw", "APP W", 1, 3000, tick_a, 1000) == a);
+    CHECK(watch_svc_tab[a].web == web_a && watch_svc_due(4000) == a);
+    watch_svc_user_set(a, false);
+    CHECK(!watch_service_active() && watch_svc_state("appw", 1) == WATCH_SVC_USER_OFF);
+    watch_svc_drop(4);
+    CHECK(watch_svc_web(4, "appx", "X", 1, "mcp", NULL) < 0);
     if (s_fail) {
         printf("WATCH SVC: %d FAULTS\n", s_fail);
         return 1;

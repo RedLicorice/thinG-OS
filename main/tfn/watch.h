@@ -45,6 +45,7 @@ enum {
     WATCH_SVC_FAULT
 };
 int watch_service_state(void);
+// A watcher can also answer web requests of the network (web.h tfn_web_serve): that is a service too.
 
 // THE SECRET STORE (the permission class "secret", KEEPS A SECRET KEY ON THE BOARD): a key, a token or a password of
 // the app, for the app and for its watcher. Each app reads only its own values (the NVS namespace "tfnsec": the console

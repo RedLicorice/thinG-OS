@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "tfn_extras.h"
 #include "app.h"
+#include "app_web.h"
 #if ARCADE_HAS_BOOKS
 #include "books_web.h"
 #endif
@@ -63,6 +64,7 @@ static void (*const WEB_MODULES[])(httpd_handle_t) = {
 #if CONFIG_TFN_UPDATER
         updater_web,          // the update server: the state, the settings, a check, an install
 #endif
+        app_web_register,     // the web requests of the apps (/x/<id>, /api/apps/web)
         tfn_web_register,     // TFN OS: the installed apps (/api/apps)
         tfn_id_register,      // the device identity: /api/id
         tfn_pool_register,    // the pool: /api/pool

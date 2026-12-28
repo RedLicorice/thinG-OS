@@ -3,7 +3,7 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#define TFN_ABI_REV 43
+#define TFN_ABI_REV 44
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1345,6 +1345,14 @@ ELFSYM(tfn_notify, 0x19bdae6d, 0x2b4c7dad)
 ELFSYM(tfn_notify_alert, 0xca2677a4, 0xaa01e08b)
 ELFSYM(tfn_secret_get, 0x874fd837, 0xf6ebd951)
 ELFSYM(tfn_secret_set, 0xe985b963, 0xa443fd51)
+ELFSYM(tfn_shared, 0x70098811, 0x223c31e5)
+ELFSYM(tfn_web_answer, 0x0efe7581, 0xf69e163c)
+ELFSYM(tfn_web_hold, 0xc883489e, 0x46c28a78)
+ELFSYM(tfn_web_key, 0x7b8a73fe, 0x9d34c13a)
+ELFSYM(tfn_web_key_new, 0xb395fd63, 0xd0779f65)
+ELFSYM(tfn_web_serve, 0xa99dfee6, 0x6b324654)
+ELFSYM(tfn_web_url, 0x981726c0, 0xd021a63a)
+ELFSYM(tfn_web_wake, 0xe4e3c7e7, 0xf91b697e)
 ELFSYM(tfsfx_done, 0xbe75ac2b, 0x7be51ec7)
 ELFSYM(tfsfx_free, 0x7a0c665d, 0x2f887fb6)
 ELFSYM(tfsfx_load, 0x11cf8cb7, 0x74271f81)
@@ -1690,6 +1698,7 @@ ELFPERM(17, "radio.rx", "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)"
 ELFPERM(18, "service", "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)")
 ELFPERM(19, "ble.scan", "SCANS FOR BLUETOOTH DEVICES NEARBY")
 ELFPERM(20, "ble.gatt", "TALKS TO A PHONE APP OVER BLUETOOTH (ITS OWN SERVICE)")
+ELFPERM(21, "web.serve", "ANSWERS REQUESTS FROM YOUR NETWORK (WITH A KEY)")
 #endif
 #ifdef ELFNEED
 ELFNEED(_uart_set_pin6, 0xd7e502fd, 0xb66ff8d7, 8)
@@ -1993,6 +2002,13 @@ ELFNEED(tfn_notify, 0x19bdae6d, 0x2b4c7dad, 12)
 ELFNEED(tfn_notify_alert, 0xca2677a4, 0xaa01e08b, 16)
 ELFNEED(tfn_secret_get, 0x874fd837, 0xf6ebd951, 14)
 ELFNEED(tfn_secret_set, 0xe985b963, 0xa443fd51, 14)
+ELFNEED(tfn_web_answer, 0x0efe7581, 0xf69e163c, 21)
+ELFNEED(tfn_web_hold, 0xc883489e, 0x46c28a78, 21)
+ELFNEED(tfn_web_key, 0x7b8a73fe, 0x9d34c13a, 21)
+ELFNEED(tfn_web_key_new, 0xb395fd63, 0xd0779f65, 21)
+ELFNEED(tfn_web_serve, 0xa99dfee6, 0x6b324654, 21)
+ELFNEED(tfn_web_url, 0x981726c0, 0xd021a63a, 21)
+ELFNEED(tfn_web_wake, 0xe4e3c7e7, 0xf91b697e, 21)
 ELFNEED(tn_close, 0x7ff59cec, 0xcdc403ad, 4)
 ELFNEED(tn_fetch, 0x96b26140, 0xc6e172f1, 4)
 ELFNEED(tn_fetch_ca, 0xc4dc8ed1, 0xd18eab5e, 4)

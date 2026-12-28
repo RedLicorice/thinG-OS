@@ -28,8 +28,11 @@ uint32_t tfn_notify(const char *title, const char *text, const char *link);
 //   app off);
 // - TFN_NOTIFY_OPEN: the app opens with the link as its argument (app_launch_arg()); only from a watcher or its
 //   service (watch.h), and not when the app is open already.
+// - TFN_NOTIFY_CALM: in DO NOT DISTURB there is no sound, and the screen comes on only with TFN_NOTIFY_OPEN (somebody
+//   waits for an answer); no app opens over a game. The notice stays in the list.
 // An app can send 30 alerts in an hour. Returns the id of the notice, or 0.
 #define TFN_NOTIFY_WAKE  0x1u
 #define TFN_NOTIFY_SOUND 0x2u
 #define TFN_NOTIFY_OPEN  0x4u
+#define TFN_NOTIFY_CALM  0x8u
 uint32_t tfn_notify_alert(const char *title, const char *text, const char *link, uint32_t flags);

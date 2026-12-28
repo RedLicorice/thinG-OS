@@ -143,6 +143,20 @@ large transfer.
 - The station stays connected to the WiFi network while the hotspot runs (the hotspot uses the channel of that network).
 - NOT DONE: the hotspot of SETUP, of the console and of AUTO is still an open network (S2).
 
+### 2.7 The web requests of the apps
+
+An app with the class `web.serve` answers requests at `http://<board>/x/<id>` (`main/app_web_http.c`). A program calls it,
+so this route is not behind the web password: a request has one `Authorization` header only, and it carries the key of
+the app.
+- The key: 16 characters of an alphabet of 32 from the hardware random number generator (80 bits). It is in the secret
+  store of the app. The board compares it in constant time before the app sees the request (401 else). The user makes a new
+  one in the app, and the old one stops at once.
+- A request with an `Origin` header of another site gets 403, so a web page cannot use a key that it has guessed.
+- `GET /api/apps/web?id=<id>` gives the address. It gives the key only behind a web password, or (`&ask=1`) after a tap
+  of a real finger on GIVE at the board. Its answer has no `Access-Control-Allow-Origin` header.
+- The network is plain HTTP: a device that reads the traffic of the LAN can read the key. It lets a client use this one app
+  (for PING: messages and questions on the screen), not the board.
+
 ## 3. The requirements of the public code (S1 to S5)
 
 The public firmware must not have these faults. Each line gives the fault, its effect in a setup with no trusted

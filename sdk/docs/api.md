@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 43: 1622 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 44: 1630 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -53,6 +53,7 @@ The header helpers at the end (`static inline`, for example `rgb()` and `icon_ti
 - [Other: tz.h](#other-tzh)
 - [Other: usb_audio.h](#other-usb_audioh)
 - [Other: watch.h](#other-watchh)
+- [Other: web.h](#other-webh)
 - [Other: wifi_capture.h](#other-wifi_captureh)
 - [Raw ESP-IDF: the extra names](#raw-esp-idf-the-extra-names)
 - [Compiler runtime (automatic)](#compiler-runtime-automatic)
@@ -3728,7 +3729,7 @@ A store app (the ABI name, the permission class "notify"): a notice of the app t
 uint32_t tfn_notify_alert(const char *title, const char *text, const char *link, uint32_t flags);
 ```
 
-AN ALERT (the permission class "sound.alert"): a notice, and what the flags ask. The flags act only when the user keeps the notices of the app ON (SETUP > NOTIFICATIONS; LIST ONLY and OFF stop them), also in DO NOT DISTURB: - TFN_NOTIFY_WAKE: the screen comes on (also from off); - TFN_NOTIFY_SOUND: the alert sound of the system, also with the sound off (not when the user turns SOUND of the app off); - TFN_NOTIFY_OPEN: the app opens with the link as its argument (app_launch_arg()); only from a watcher or its service (watch.h), and not when the app is open already. An app can send 30 alerts in an hour. Returns the id of the notice, or 0.
+AN ALERT (the permission class "sound.alert"): a notice, and what the flags ask. The flags act only when the user keeps the notices of the app ON (SETUP > NOTIFICATIONS; LIST ONLY and OFF stop them), also in DO NOT DISTURB: - TFN_NOTIFY_WAKE: the screen comes on (also from off); - TFN_NOTIFY_SOUND: the alert sound of the system, also with the sound off (not when the user turns SOUND of the app off); - TFN_NOTIFY_OPEN: the app opens with the link as its argument (app_launch_arg()); only from a watcher or its service (watch.h), and not when the app is open already. - TFN_NOTIFY_CALM: in DO NOT DISTURB there is no sound, and the screen comes on only with TFN_NOTIFY_OPEN (somebody waits for an answer); no app opens over a game. The notice stays in the list. An app can send 30 alerts in an hour. Returns the id of the notice, or 0.
 
 ## Other: rf_native.h
 
@@ -5059,6 +5060,74 @@ bool tfn_secret_set(const char *key, const char *value);
 (The comment of the declarations above applies.)
 
 NULL or "" = the value goes
+
+## Other: web.h
+
+### `web.h`
+
+#### `tfn_web_serve`
+
+```c
+bool tfn_web_serve(const char *kind, void (*fn)(const tfn_web_req_t *req));
+```
+
+(init() of the watcher) kind = what the address is for, 11 characters at most: "mcp" = an MCP server (the page of the board and the companion app then show how to connect an agent). false: no place, or off after a fault.
+
+#### `tfn_web_answer`
+
+```c
+bool tfn_web_answer(uint32_t id, int status, const char *type, const char *body);
+```
+
+(in fn) the answer: an HTTP status, the content type and the text (the board copies them). In a held request the status and the type do not count: the text goes out as one message of the stream. body NULL = no body.
+
+#### `tfn_web_hold`
+
+```c
+bool tfn_web_hold(uint32_t id, uint32_t ms);
+```
+
+(in fn, TFN_WEB_REQUEST) the answer comes later, in ms at most (TFN_WEB_TIME comes then)
+
+#### `tfn_web_wake`
+
+```c
+void tfn_web_wake(uint32_t id);
+```
+
+(the app or its watcher) the watcher gets TFN_WEB_WAKE for this held request at once
+
+#### `tfn_web_url`
+
+```c
+int tfn_web_url(char *out, int max);
+```
+
+the address of the app ("http://192.168.1.20/x/ping"; "" with no WiFi) and its key ("K7QM-2F9D-XH4P-T3WN"); the length, 0 = none. tfn_web_key_new(): a new key, the old one ends at once.
+
+#### `tfn_web_key`
+
+```c
+int tfn_web_key(char *out, int max);
+```
+
+(The comment of the declarations above applies.)
+
+#### `tfn_web_key_new`
+
+```c
+bool tfn_web_key_new(void);
+```
+
+(The comment of the declarations above applies.)
+
+#### `tfn_shared`
+
+```c
+void *tfn_shared(size_t n);
+```
+
+THE SHARED MEMORY of an app and its watcher (they are two files, each with its own variables): one block of n bytes (32 KB at most), all zeros at first, the same for both. It stays until the restart of the board; a new version of the app gets a new block. The app runs on core 0 and the watcher on core 1: change it with atomic flags. NULL = no memory.
 
 ## Other: wifi_capture.h
 

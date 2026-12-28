@@ -26,10 +26,10 @@ static void key_of(char kind, const char *id, char k[16])
     snprintf(k, 16, "s%c_%08lx", kind, (unsigned long)fnv32(id));
 }
 
-int watch_svc_add(int slot, const char *id, const char *name, uint32_t code, uint32_t period_ms, void (*tick)(void),
-                  int64_t now)
+// the place of the watcher in slot (the one that it has, or a new one), -1 = none
+static int place(int slot, const char *id, const char *name, uint32_t code)
 {
-    if (!id || !tick) {
+    if (!id) {
         return -1;
     }
     char k[16];
@@ -59,10 +59,32 @@ int watch_svc_add(int slot, const char *id, const char *name, uint32_t code, uin
         S->user_off = store_get(k, 0) != 0;
         S->on = true;
     }
+    return i;
+}
+
+int watch_svc_add(int slot, const char *id, const char *name, uint32_t code, uint32_t period_ms, void (*tick)(void),
+                  int64_t now)
+{
+    const int i = tick ? place(slot, id, name, code) : -1;
+    if (i < 0) {
+        return -1;
+    }
     watch_svc_t *S = &watch_svc_tab[i];
     S->period = period_ms < WATCH_SVC_MIN_MS ? WATCH_SVC_MIN_MS : period_ms;
     S->tick = tick;
     S->next = now + S->period;
+    return i;
+}
+
+int watch_svc_web(int slot, const char *id, const char *name, uint32_t code, const char *kind,
+                  void (*web)(const tfn_web_req_t *))
+{
+    const int i = web ? place(slot, id, name, code) : -1;
+    if (i >= 0) {
+        watch_svc_t *S = &watch_svc_tab[i];
+        snprintf(S->kind, sizeof S->kind, "%s", kind ? kind : "");
+        S->web = web;
+    }
     return i;
 }
 
@@ -77,7 +99,7 @@ void watch_svc_drop(int slot)
 
 static bool runs(const watch_svc_t *S)
 {
-    return S->on && !S->user_off && S->tick;
+    return S->on && !S->user_off && (S->tick || S->web);
 }
 
 int watch_svc_due(int64_t now)
@@ -85,7 +107,7 @@ int watch_svc_due(int64_t now)
     int best = -1;
     for (int i = 0; i < WATCH_SVC_MAX; i++) {
         const watch_svc_t *S = &watch_svc_tab[i];
-        if (runs(S) && now >= S->next && (best < 0 || S->next < watch_svc_tab[best].next)) {
+        if (runs(S) && S->tick && now >= S->next && (best < 0 || S->next < watch_svc_tab[best].next)) {
             best = i;
         }
     }
@@ -97,7 +119,7 @@ int64_t watch_svc_wait(int64_t now, int64_t max)
     int64_t w = max;
     for (int i = 0; i < WATCH_SVC_MAX; i++) {
         const watch_svc_t *S = &watch_svc_tab[i];
-        if (runs(S) && S->next - now < w) {
+        if (runs(S) && S->tick && S->next - now < w) {
             w = S->next - now;
         }
     }
@@ -130,6 +152,7 @@ bool watch_svc_done(int i, int64_t now, int ms, const char **why)
     if (why) {
         *why = "IT TOOK TOO LONG FIVE TIMES IN A ROW. A NEW VERSION OF THE APP TURNS IT ON AGAIN.";
     }
+    S->web = NULL;
     S->tick = NULL;  // (the caller removes it after the notice: it needs the name)
     return false;
 }
@@ -152,7 +175,7 @@ int watch_svc_state(const char *id, uint32_t code)
     for (int i = 0; i < WATCH_SVC_MAX; i++) {
         const watch_svc_t *S = &watch_svc_tab[i];
         if (S->on && !strcmp(S->id, id)) {
-            return S->user_off ? WATCH_SVC_USER_OFF : S->tick ? WATCH_SVC_RUNS : WATCH_SVC_FAULT;
+            return S->user_off ? WATCH_SVC_USER_OFF : S->tick || S->web ? WATCH_SVC_RUNS : WATCH_SVC_FAULT;
         }
     }
     char k[16];
@@ -187,9 +210,10 @@ int watch_svc_json(char *o, int max, int64_t now)
         }
         k += snprintf(o + k, max - k,
                       "%s{\"id\":\"%s\",\"period_ms\":%lu,\"on\":%s,\"runs\":%lu,\"last_ms\":%d,\"max_ms\":%d,"
-                      "\"faults\":%d,\"next_ms\":%lld}",
+                      "\"faults\":%d,\"next_ms\":%lld,\"web\":\"%s\"}",
                       n++ ? "," : "", S->id, (unsigned long)S->period, runs(S) ? "true" : "false",
-                      (unsigned long)S->runs, S->last_ms, S->max_ms, S->faults, (long long)(S->next - now));
+                      (unsigned long)S->runs, S->last_ms, S->max_ms, S->faults,
+                      S->tick ? (long long)(S->next - now) : 0LL, S->kind);
     }
     k += snprintf(o + k, max - k, "]");
     return k < max ? k : max - 1;

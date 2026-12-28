@@ -10,7 +10,8 @@
 "service": {"bit": 18, "text": "RUNS A SERVICE IN THE BACKGROUND (ALSO WITH THE SCREEN OFF)"},
 "radio.rx": {"bit": 17, "text": "LISTENS TO THE RADIO (THE BOARD RESTARTS WITH NO WIFI)"},
 "ble.scan": {"bit": 19, "text": "SCANS FOR BLUETOOTH DEVICES NEARBY"},
-"ble.gatt": {"bit": 20, "text": "TALKS TO A PHONE APP OVER BLUETOOTH (ITS OWN SERVICE)"}
+"ble.gatt": {"bit": 20, "text": "TALKS TO A PHONE APP OVER BLUETOOTH (ITS OWN SERVICE)"},
+"web.serve": {"bit": 21, "text": "ANSWERS REQUESTS FROM YOUR NETWORK (WITH A KEY)"}
 },
 "names": [
 {"name": "device_guard_setup_allowed", "if": "CONFIG_TFN_DEVICE_PROTECTION", "why": "AI account setup is allowed only during owner administration on a protected board", "by": "TFN OS"},
@@ -368,6 +369,14 @@
 {"name": "tfn_gatt_rssi", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "tfn_gatt_busy", "kinds": ["am175"], "if": "CONFIG_TFN_APP_GATT", "why": "the own Bluetooth service of an app (tfn/gatt.h): a phone app talks to the board app with no pairing (MINERVA)", "by": "TFN OS"},
 {"name": "media_local", "why": "the music of the open app on NOW PLAYING of the drawer (tfn/media.h): RING SEQUENCER, STUDIO", "by": "thinG OS"},
-{"name": "net_online", "why": "the board is online: over the WiFi or over the companion app of the iPhone (tfn/net.h)", "by": "thinG OS"}
+{"name": "net_online", "why": "the board is online: over the WiFi or over the companion app of the iPhone (tfn/net.h)", "by": "thinG OS"},
+{"name": "tfn_web_serve", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_answer", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_hold", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_wake", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_url", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_key", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_web_key_new", "perm": "web.serve", "why": "the web requests of an app (tfn/web.h): its watcher answers http://<board>/x/<id>, for example as an MCP server (PING)", "by": "thinG OS"},
+{"name": "tfn_shared", "why": "one block of memory for an app and its watcher (tfn/web.h)", "by": "thinG OS"}
 ]
 }

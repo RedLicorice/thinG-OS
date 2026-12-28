@@ -186,6 +186,8 @@ class Board:
             "tfnsim_check_audio": (C.c_int, [C.c_char_p, C.c_int]),
             "tfnsim_app_mem": (None, [C.c_int, C.c_int]), "tfnsim_app_mem_found": (C.c_int, []),
             "tfnsim_app_mem_bad": (C.c_int, []),
+            "tfnsim_web": (C.c_int, [C.c_char_p] * 6), "tfnsim_web_leave": (None, [C.c_int]),
+            "tfnsim_web_read": (C.c_int, [C.c_int, C.c_char_p, C.c_int]),
         }
         for name, (res, args) in sig.items():
             f = getattr(L, name)
@@ -305,6 +307,20 @@ class Board:
 
     def open(self, name):
         return bool(self.lib.tfnsim_open(name.encode("utf-8")))
+
+    def web(self, app, body, agent="", version="", method="", name=""):
+        """A POST to the web service of an app (main/tfn/web.h); its number for web_read() and web_leave()."""
+        return self.lib.tfnsim_web(*[s.encode("utf-8") for s in (app, body, agent, version, method, name)])
+
+    def web_read(self, i):
+        """(the answer is whole, its text so far: a first line with the status and the type, then the body)"""
+        buf = C.create_string_buffer(8192)
+        done = self.lib.tfnsim_web_read(i, buf, len(buf))
+        return bool(done), buf.value.decode("utf-8", "replace")
+
+    def web_leave(self, i):
+        """The client of a request closes its connection."""
+        self.lib.tfnsim_web_leave(i)
 
     def test_fault(self):
         self.lib.tfnsim_test_fault()

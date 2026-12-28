@@ -1,4 +1,5 @@
 // TFN OS: the watchers (watch.h: watch.elf of an app on the watch task) and the secret store (main/tfn_app.c has the rest; tfn_app_priv.h).
+#include "app_web.h"
 #include "net.h"
 #include "tfn_app_priv.h"
 #include "tfn_speech.h"
@@ -77,6 +78,7 @@ static void watch_unload(int w)
     }
     tfa_speech_slot_gone(w);  // (a voice module: it closes before its code goes)
     tfa_listen_slot_gone(w);  // (the ears of TALK: the same)
+    app_web_drop(w);          // (its web requests: app_web.c)
     watch_svc_drop(w);        // (its service: watch_svc.c)
     esp_elf_deinit(&W->elf);
     size_t bytes = 0;
@@ -258,7 +260,32 @@ int watch_service_state(void)
     const tfn_entry_t *e = id ? tfn_entry_by_id(id) : NULL;
     return watch_svc_state(id, e ? e->code : 0);
 }
-// the due ticks (the watch task, with the lock of the watchers): each one as a check (the crash guard, the faults)
+// a call of a service (a tick, a web request) is as a check: the crash guard, the current app, the faults
+static void svc_begin(const watch_svc_t *S)
+{
+    s_wguard.code = S->code;
+    memcpy(s_wguard.id, S->id, sizeof s_wguard.id);  // (both 24 bytes)
+    s_wguard.id[sizeof s_wguard.id - 1] = 0;
+    s_wguard.magic = WGUARD_MAGIC;
+    tfa_wcur = S->slot;
+}
+static void svc_end(int i, int64_t from)
+{
+    const watch_svc_t *S = &watch_svc_tab[i];
+    tfa_wcur = -1;
+    s_wguard.magic = 0;
+    const int64_t end = esp_timer_get_time() / 1000;
+    const char *why = NULL;
+    if (!watch_svc_done(i, end, (int)(end - from), &why)) {
+        char t[64];
+        snprintf(t, sizeof t, "%s: THE BACKGROUND SERVICE IS OFF", S->name);
+        notify_post(NT_SYSTEM, t, why, "");
+        ESP_LOGE(TAG, "the service of %s is off: %s", S->id, why);
+    } else if ((int)(end - from) > WATCH_SVC_BUDGET_MS) {
+        ESP_LOGW(TAG, "the service call of %s took %d ms", S->id, (int)(end - from));
+    }
+}
+// the due ticks (the watch task, with the lock of the watchers)
 static void svc_run_due(void)
 {
     for (int k = 0; k < WATCH_SVC_MAX; k++) {
@@ -268,24 +295,68 @@ static void svc_run_due(void)
             return;
         }
         watch_svc_t *S = &watch_svc_tab[i];
-        s_wguard.code = S->code;
-        memcpy(s_wguard.id, S->id, sizeof s_wguard.id);  // (both 24 bytes)
-        s_wguard.id[sizeof s_wguard.id - 1] = 0;
-        s_wguard.magic = WGUARD_MAGIC;
-        tfa_wcur = S->slot;
+        svc_begin(S);
         S->tick();
-        tfa_wcur = -1;
-        s_wguard.magic = 0;
-        const int64_t end = esp_timer_get_time() / 1000;
-        const char *why = NULL;
-        if (!watch_svc_done(i, end, (int)(end - now), &why)) {
-            char t[64];
-            snprintf(t, sizeof t, "%s: THE BACKGROUND SERVICE IS OFF", S->name);
-            notify_post(NT_SYSTEM, t, why, "");
-            ESP_LOGE(TAG, "the service of %s is off: %s", S->id, why);
-        } else if ((int)(end - now) > WATCH_SVC_BUDGET_MS) {
-            ESP_LOGW(TAG, "the service tick of %s took %d ms", S->id, (int)(end - now));
-        }
+        svc_end(i, now);
+    }
+}
+
+// ---------------------------------------------------------------- the web requests (tfn/web.h, app_web.c)
+bool tfn_web_serve(const char *kind, void (*fn)(const tfn_web_req_t *))
+{
+    if (tfa_wcur < 0 || !tfa_on_watch_task()) {
+        return false;
+    }
+    const wslot_t *W = &tfa_w[tfa_wcur];
+    // (the key comes with the first look at it: with none, each request gets 401)
+    const int i = watch_svc_web(tfa_wcur, W->id, W->name, W->code, kind, fn);
+    if (i < 0) {
+        ESP_LOGW(TAG, "%s: no web requests (no place for more than %d services, or off after a fault)", W->id,
+                 WATCH_SVC_MAX);
+        return false;
+    }
+    ESP_LOGI(TAG, "%s: it answers /x/%s (%s)%s", W->id, W->id, kind, watch_svc_tab[i].user_off ? ", stopped" : "");
+    return true;
+}
+int tfn_web_url(char *out, int max)
+{
+    const char *id = tfa_secret_owner(), *ip = wifi_ip();
+    if (!id || !ip[0]) {
+        out[0] = 0;
+        return 0;
+    }
+    return snprintf(out, (size_t)max, "http://%s/x/%s", ip, id);
+}
+int tfn_web_key(char *out, int max)
+{
+    return app_web_key_of(tfa_secret_owner(), out, max, false);
+}
+bool tfn_web_key_new(void)
+{
+    char k[24];
+    return app_web_key_of(tfa_secret_owner(), k, sizeof k, true) > 0;
+}
+void *tfn_shared(size_t n)
+{
+    const char *id = tfa_secret_owner();
+    const tfn_entry_t *e = id ? tfn_entry_by_id(id) : NULL;
+    return app_web_shared(id, tfa_wcur >= 0 && tfa_on_watch_task() ? tfa_w[tfa_wcur].code : e ? e->code : 0, n);
+}
+void app_web_kick(void)
+{
+    if (tfa_wtask) {
+        xTaskNotifyGive(tfa_wtask);
+    }
+}
+static void web_run_due(void)
+{
+    app_web_ev_t ev;
+    int64_t now;
+    while (app_web_next(now = esp_timer_get_time() / 1000, &ev)) {
+        svc_begin(&watch_svc_tab[ev.svc]);
+        ev.fn(&ev.req);
+        svc_end(ev.svc, now);
+        app_web_done(&ev);
     }
 }
 
@@ -296,9 +367,9 @@ static void watch_task(void *arg)
     int64_t round_at = esp_timer_get_time() / 1000;  // (the rounds: each 5 s; the services wake the task between)
     for (;;) {
         const int64_t t = esp_timer_get_time() / 1000;
-        const int64_t wait = watch_svc_wait(t, round_at + 5000 - t);
+        const int64_t wait = app_web_wait(t, watch_svc_wait(t, round_at + 5000 - t));
         if (wait > 0) {
-            vTaskDelay(pdMS_TO_TICKS(wait < 10 ? 10 : wait));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait < 10 ? 10 : wait));  // (app_web_kick(): a web request, now)
         }
         const int64_t now = esp_timer_get_time() / 1000;
         if (s_wgen != tfa_gen) {
@@ -307,10 +378,11 @@ static void watch_task(void *arg)
             watch_sync();
             xSemaphoreGive(s_wlock);
         }
-        if (watch_svc_due(now) >= 0) {
+        if (watch_svc_due(now) >= 0 || app_web_wait(now, 1) <= 0) {
             xSemaphoreTake(s_wlock, portMAX_DELAY);
             power_idle1_hold(true);  // (core 1: a TLS start can hold the CPU for a second)
             svc_run_due();
+            web_run_due();
             power_idle1_hold(false);
             xSemaphoreGive(s_wlock);
         }
@@ -349,7 +421,8 @@ static void watch_task(void *arg)
             if (!W->on || (!force && W->last && now - W->last < (int64_t)per * 60000 - 30000)) {
                 continue;
             }
-            svc_run_due();  // (a service tick does not wait for the whole round)
+            svc_run_due();  // (a service tick and a web request do not wait for the whole round)
+            web_run_due();
             s_wguard.code = W->code;
             memcpy(s_wguard.id, W->id, sizeof s_wguard.id);  // (both 24 bytes)
             s_wguard.id[sizeof s_wguard.id - 1] = 0;

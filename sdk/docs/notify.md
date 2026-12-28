@@ -120,6 +120,7 @@ const watch_t watch_mine = {60, init, check};
 |---|---|
 | `TFN_NOTIFY_WAKE` | The screen comes on (also from off). |
 | `TFN_NOTIFY_SOUND` | The alert sound of the system plays, also with the sound off. |
+| `TFN_NOTIFY_CALM` | (rev 44) A calm notice: in DO NOT DISTURB it only goes into the list, but with `TFN_NOTIFY_OPEN` (somebody waits for an answer) the app still opens, with no sound. It never opens the app over a game. |
 | `TFN_NOTIFY_OPEN` | The app opens with the link as its argument (`app_launch_arg()`). Only from the watcher or its service; nothing when the app is open already. |
 
 The app then shows the event and plays its own sound (HOME FRONT: the red screen and the siren). When the app is
@@ -151,6 +152,49 @@ tick, the faults).
 A test with no network: let the tick read a file in place of the network (HOME FRONT: the line `url file:<path>` of
 its settings file). The simulator runs the watchers of its apps and their services (`simulator/src/sim_watch.c`), and
 `python simulator/test_service.py` sends a fake alert while another app is open and while the screen is off.
+
+### 4.1 Answer web requests (an MCP server, a hook)
+
+The watcher of an app can also answer web requests on the network of the board, at `http://<board>/x/<id of the app>`
+(`tfn/web.h`, ABI rev 44, the class `web.serve`: "ANSWERS REQUESTS FROM YOUR NETWORK (WITH A KEY)"). It is a service with
+no tick: it sleeps until a request comes. PING (`apps_gos/ping`) is the example.
+
+```c
+#include "tfn/watch.h"
+#include "tfn/web.h"
+
+static void request(const tfn_web_req_t *r)
+{
+    if (r->event == TFN_WEB_REQUEST) {  // r->verb, r->path, r->body, r->len
+        tfn_web_answer(r->id, 200, "text/plain", "HELLO");
+    }
+}
+
+static void init(void)
+{
+    tfn_web_serve("mcp", request);  // "mcp": the page /apps of the board shows how to connect an agent
+}
+
+static void check(void)  // (a watcher must have it)
+{
+}
+
+const watch_t watch_mine = {60, init, check};
+```
+
+- **The key:** the board makes a key for each app and checks it before the app sees the request (`Authorization: Bearer
+  <key>`; a wrong one gets 401). `tfn_web_key()` gives it to the app for its screen, `tfn_web_key_new()` makes another.
+  A request from a page of another site gets 403.
+- **An answer that comes later:** `tfn_web_hold(id, ms)` in the `TFN_WEB_REQUEST` event keeps the request open. The app
+  or the watcher calls `tfn_web_wake(id)` when the answer is there: the watcher gets `TFN_WEB_WAKE` and calls
+  `tfn_web_answer()`. It gets `TFN_WEB_TIME` when the time is over, and `TFN_WEB_GONE` when the client left. A held
+  request answers as an event stream (one `data:` message), so its status is always 200.
+- **The app and its watcher** are two files with their own variables. `tfn_shared(n)` gives both the same block of
+  memory (32 KB at most, zero at first). It stays until the board restarts or the app gets a new version.
+- **The limits:** `TFN_WEB_MAX` (4) open requests, a body of `TFN_WEB_BODY` (4 KB), 5 s for one call of the function
+  (as a tick), and one of the 2 services of the board.
+
+`python simulator/test_web.py` sends requests to PING with no network.
 
 ## 5. Keep a token or a password (the secret store)
 

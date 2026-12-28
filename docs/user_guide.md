@@ -287,7 +287,7 @@ PAGE shows the address and a QR code.
 | Page | What it does |
 | --- | --- |
 | `/` | The exports of the music apps (play, WAV, MIDI, MP3, delete) and the upload of MIDI songs |
-| `/apps` | The installed apps: install a package, remove an app, the developer mode |
+| `/apps` | The installed apps: install a package, remove an app, connect your agents to PING, the developer mode |
 | `/files` | The files of the board and of the SD card |
 | `/pad` | The profiles and the Bluetooth name of the gamepad |
 | `/walkie` | talk with the board from the browser, and the state of TALKIE |
@@ -470,6 +470,19 @@ the same with the web socket `/ws/media` (the messages: `main/media_hub.h`).
 **The face COMPUTER** shows the load of that computer: the processor, each graphics card with its memory, the RAM, the
 temperatures and the disks. A value in amber is high (85 % or 88 degrees). The agent reads the load only while a board
 shows this face. It needs no more setup; after an update of the agent, copy the file again and restart the service.
+
+### 10.4 PING: your coding agents
+
+PING (from the STORE, for the round boards) lets a coding agent on your computer show you a message or ask you a
+question. The agent waits, you choose an answer on the board, and it goes on. It works with the screen off too. In DO NOT DISTURB a
+question still opens, with no sound, and a message goes only into the list.
+
+1. Open `http://<board address>/apps` on the computer and click **Connect agents** at PING.
+2. Click **Show the setup**, look at the board, and tap GIVE.
+3. Copy the command for Claude Code or OpenCode (or the JSON for another MCP client) and run it.
+
+The address of the board is in the setup: give the board a fixed address in your router, else the agent loses it. NEW KEY
+in PING disconnects all agents. SETUP > NOTIFICATIONS > PING SERVICE stops it; while it runs, the WiFi stays on.
 
 ## 11. The console
 

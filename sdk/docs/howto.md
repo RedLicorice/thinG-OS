@@ -697,8 +697,12 @@ a pin (`libs/rfpulse`) and the decoders (`libs/rfdecode`, `libs/irdecode`, pure 
 
 BOOKS has a page on the board (`apps/books/books_web.c`: upload a book, list, delete). BOOKS is a firmware app: the
 firmware registers its handlers. The ABI of the app files has the request functions (`httpd_req_*`, `httpd_resp_*`,
-`httpd_register_uri_handler`) but no name that gives the handle of the web server of the board. A web page of an app
-file thus needs a new ABI name (raw.md section 6) and a firmware release first.
+`httpd_register_uri_handler`) but no name that gives the handle of the web server of the board.
+
+An app file answers web requests with its background part: `tfn_web_serve()` (`tfn/web.h`, ABI rev 44) gives it the
+requests of `http://<board>/x/<id>`, also with another app open and with the screen off. This is for programs (an MCP
+server, a hook of a home server), not for pages in a browser: each request needs the key of the app. See notify.md
+section 4.1; the example is PING.
 
 ---
 

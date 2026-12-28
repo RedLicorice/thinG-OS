@@ -17,6 +17,7 @@
 // (NVS); two such resets with no clean close in between stop the app (TFN_STOPPED). The safe mode: the BOOT key of the
 // 3.49 held at start: no installed app loads.
 #include "tfn_app_priv.h"
+#include "app_web.h"
 #include "tfn_speech.h"
 #include "tfn_listen.h"
 #define N_BUILTIN_MAX 128  // (the most built-in app names in /api/apps)
@@ -1508,6 +1509,11 @@ int tfn_json_locked(char *o, int max)
                       e->place == TFN_CARD ? "card" : "board", ST[e->state], (unsigned long)e->bytes,
                       (unsigned long)e->ram, loaded ? "true" : "false", tfn_store_required(e->id) ? "true" : "false",
                       (unsigned)e->rev, (unsigned long)e->perms, e->form ? "true" : "false", (unsigned)e->watch_min);
+        const int wi = app_web_find(e->id);
+        if (wi >= 0 && k > 0 && k < max - 48) {  // (it answers web requests: tfn/web.h)
+            k--;                                 // (in place of the "}" of the entry)
+            k += snprintf(o + k, max - k, ",\"web\":\"%s\"}", watch_svc_tab[wi].kind);
+        }
         if (e->pub[0] && k > 0 && k < max - 48) {  // (a key of the publisher list: its name and the kind of pass)
             static const char *const PS[] = {"", "", "store", "test", "not_reviewed"};
             k--;  // (in place of the "}" of the entry)

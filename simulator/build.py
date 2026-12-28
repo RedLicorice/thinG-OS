@@ -44,7 +44,7 @@ ZIG_URL = f"https://ziglang.org/download/{ZIG_VERSION}/{ZIG_FOLDER}.zip"
 ZIG_SHA256 = "554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c"   # (ziglang.org/download/index.json)
 
 # the real files of the firmware that the host fuzz does not compile (main/apps.json host_skip), but the simulator does
-REAL = ["main.c", "main_saver.c", "main_keys.c", "main_selftest.c", "input.c", "audio.c", "settings.c", "sysui.c", "sysui_layout.c", "sysui_panel.c", "storage.c", "export.c"]
+REAL = ["main.c", "app_web.c", "main_saver.c", "main_keys.c", "main_selftest.c", "input.c", "audio.c", "settings.c", "sysui.c", "sysui_layout.c", "sysui_panel.c", "storage.c", "export.c"]
 QRCODE = ROOT / "managed_components" / "espressif__qrcode"      # (after an ESP-IDF build: real QR codes in SETUP)
 APP_SETS = ("all", "on", "slim")
 # the frames of the boards: the folder of the sdkconfig.h of the host tests, the flags (simulator/idf/sdkconfig.h)
@@ -250,7 +250,8 @@ def watch_sources(srcs, bdir):
             continue
         paths = [Path(p) for p in (apps_gen.locate(str(MAIN), f) for f in w["srcs"]) if p]
         # (only a watcher with a background service: the simulator runs no rounds of the checks)
-        if not any("watch_service(" in p.read_text(encoding="utf-8", errors="replace") for p in paths):
+        if not any(re.search(r"\b(watch_service|tfn_web_serve)\(", p.read_text(encoding="utf-8", errors="replace"))
+                   for p in paths):
             continue
         out += [p for p in paths if p.resolve() not in have and p not in out]
         decl.append("extern const watch_t %s;" % w["sym"])

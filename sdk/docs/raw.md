@@ -98,6 +98,7 @@ Some functions can do harm, show private data, or change the board for the other
 | `bus` | USE THE I2C AND SPI BUSES OF THE BOARD |
 | `pwm` | USE THE PWM OUTPUTS (THE SCREEN LIGHT TOO) |
 | `adc` | READ THE ANALOG INPUTS |
+| `web.serve` | ANSWERS REQUESTS FROM YOUR NETWORK (WITH A KEY) |
 
 What a class does:
 

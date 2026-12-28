@@ -21,6 +21,8 @@
 .ap .note{color:#7c86b8;font-size:.82em;line-height:1.5;margin:.7em 0 0}
 .ap .empty{color:#8a93c0;text-align:center;padding:1.4em .5em}
 .ap label.sw{display:flex;gap:.6em;align-items:center;color:#cfd5ff;cursor:pointer}
+.ap pre{background:#0b0d1a;border:1px solid #232850;border-radius:10px;padding:.7em;margin:.4em 0;color:#cfd5ff;font-size:.82em;white-space:pre-wrap;word-break:break-all;user-select:all}
+.ap .cp{display:flex;justify-content:space-between;align-items:center;margin-top:1em;color:#cfd5ff}
 .ap select,.ap input[type=file]{background:#0b0d1a;color:#e8ecff;border:1px solid #2a3058;border-radius:10px;padding:.5em;font:inherit;max-width:100%}
 </style>
 <div class=ap>
@@ -31,6 +33,13 @@
 <div class=msg id=lm></div>
 <p class=note>An installed app is a file on the board or on the SD card. It opens from the menu as any other app. OPEN opens it
 on the board now. MOVE puts it in the other place. REMOVE deletes its files (its saved scores stay).</p>
+</div>
+<div class=pan id=web hidden><h3><span id=wn></span> <button class="btn g" onclick=webClose()>Close</button></h3>
+<p class=note style="margin-top:0">Your agents reach the board on your network at <code id=wu></code>. They need the key of the app. Who has the
+key can send you messages and questions: keep it to yourself. The app can make a new key at any time; the old one then stops.</p>
+<button class=btn id=wk onclick=webKey()>Show the setup</button>
+<div class=msg id=wm></div>
+<div id=wt></div>
 </div>
 </div>
 <div>
@@ -77,6 +86,7 @@ function draw(){
   var t=document.createElement('span');t.className='tag '+(x.place=='card'?'card':'');t.textContent=x.place=='card'?'SD card':'board';r.appendChild(t);
   if(x.state!='ok'){var s=document.createElement('span');s.className='tag '+(x.state=='dev'?'dev':'bad');s.textContent=ST[x.state]||x.state;r.appendChild(s)}
   function btn(txt,cls,fn){var e=document.createElement('button');e.className='btn '+cls;e.textContent=txt;e.onclick=fn;r.appendChild(e)}
+  if(x.web=='mcp')btn('Connect agents','g',function(){webOpen(x)});
   if(x.form)btn('Account','g',function(){location='app/'+x.id});
   if(x.state=='ok'||x.state=='dev')btn('Open','g',function(){fetch('/api/ctl?open='+encodeURIComponent(x.name)).then(function(){say('lm',x.name+' opens on the board.',true)})});
   if(x.place=='board'?(c.in):true)btn(x.place=='card'?'Move to board':'Move to card','g',function(){say('lm','Moving '+x.name+'...');api('op=move&id='+x.id+'&place='+(x.place=='card'?'board':'card'),'').then(function(j){say('lm',j.msg,j.ok);load()})});
@@ -84,6 +94,38 @@ function draw(){
   L.appendChild(r);
  });
 }
+// CONNECT AGENTS: the address and the key of an app that is an MCP server, as a setup to copy
+var W=null;
+function copy(t,b){
+ function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}
+ if(navigator.clipboard){navigator.clipboard.writeText(t).then(done);return}
+ // (a page with no https has no clipboard object: the older way)
+ var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity=0;document.body.appendChild(a);
+ a.select();if(document.execCommand('copy'))done();a.remove();
+}
+function webShow(j){
+ var k='Bearer '+j.key,T=$('wt');T.textContent='';
+ [['Claude Code (a command)','claude mcp add --transport http --scope user '+j.id+' '+j.url+' --header "Authorization: '+k+'"'],
+  ['OpenCode (a command)','opencode mcp add '+j.id+' --global --url '+j.url+' --header "Authorization='+k+'"'],
+  ['Other clients (JSON)',JSON.stringify({mcpServers:{[j.id]:{type:'http',url:j.url,headers:{Authorization:k}}}},null,1)]
+ ].forEach(function(v){
+  var h=document.createElement('div'),s=document.createElement('span'),b=document.createElement('button'),p=document.createElement('pre');
+  h.className='cp';s.textContent=v[0];b.className='btn g';b.textContent='Copy';b.onclick=function(){copy(v[1],b)};p.textContent=v[1];
+  h.appendChild(s);h.appendChild(b);T.appendChild(h);T.appendChild(p)});
+}
+function webTake(j){
+ $('wu').textContent=j.url||'(no WiFi)';$('wk').hidden=!!j.key||!j.ok||!j.url;
+ if(!j.ok)say('wm',j.msg,false);
+ else if(!j.url)say('wm','The board has no WiFi address now.',false);
+ else say('wm',j.on?(j.key?'Ready. Copy one of these to your computer.':'The board asks you first: answer there with your finger.'):'The service of '+j.name+' is stopped: start it at the board in SETUP > NOTIFICATIONS.',j.on&&j.key?true:j.on?undefined:false);
+ if(j.key)webShow(j);
+}
+function webOpen(x){W=x.id;$('web').hidden=false;$('wn').textContent='Connect agents to '+x.name;$('wt').textContent='';$('wu').textContent='';
+ say('wm','');$('wk').hidden=true;$('web').scrollIntoView({behavior:'smooth'});webAsk(x.id,'')}
+function webAsk(id,q){return fetch('/api/apps/web?id='+id+q).then(function(r){return r.json()}).then(function(j){if(W!=id)return;
+  if(!j.ok&&q){$('wk').hidden=false;say('wm',j.msg,false)}else webTake(j)}).catch(function(){if(W==id){$('wk').hidden=!q;say('wm','The board does not answer.',false)}})}
+window.webKey=function(){$('wk').hidden=true;say('wm','Look at the board: it asks if this page may have the key.');webAsk(W,'&ask=1')};
+window.webClose=function(){W=null;$('web').hidden=true;$('wt').textContent=''};
 var armed=null;
 function confirmRm(x){if(armed===x.id){armed=null;return true}armed=x.id;say('lm','Press Remove again to delete '+x.name+'.');return false}
 function load(){api().then(function(j){S=j;draw()}).catch(function(){say('lm','The board does not answer.',false)})}

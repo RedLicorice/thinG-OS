@@ -1,10 +1,16 @@
 {
  "files": {
+  "ANY /x/*": [
+   "main/app_web_http.c"
+  ],
   "GET /": [
    "main/wifi_web.c"
   ],
   "GET /api/apps": [
    "main/tfn_web.c"
+  ],
+  "GET /api/apps/web": [
+   "main/app_web_http.c"
   ],
   "GET /api/boards": [
    "main/web_walkie.c"
@@ -197,8 +203,10 @@
   ]
  },
  "routes": [
+  "ANY /x/*",
   "GET /",
   "GET /api/apps",
+  "GET /api/apps/web",
   "GET /api/boards",
   "GET /api/cam.jpg",
   "GET /api/comp",

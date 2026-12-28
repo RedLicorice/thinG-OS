@@ -108,6 +108,52 @@ __attribute__((weak)) int watch_service_state(void)
 {
     return 0;
 }
+// (tfn/web.h: no web requests on the PC; the simulator has its own, simulator/src/sim_watch.c)
+#include "web.h"
+__attribute__((weak)) bool tfn_web_serve(const char *kind, void (*fn)(const tfn_web_req_t *))
+{
+    (void)kind;
+    (void)fn;
+    return false;
+}
+__attribute__((weak)) bool tfn_web_answer(uint32_t id, int status, const char *type, const char *body)
+{
+    (void)id;
+    (void)status;
+    (void)type;
+    (void)body;
+    return false;
+}
+__attribute__((weak)) bool tfn_web_hold(uint32_t id, uint32_t ms)
+{
+    (void)id;
+    (void)ms;
+    return false;
+}
+__attribute__((weak)) void tfn_web_wake(uint32_t id)
+{
+    (void)id;
+}
+__attribute__((weak)) int tfn_web_url(char *out, int max)
+{
+    return snprintf(out, (size_t)max, "http://192.168.1.20/x/app");
+}
+__attribute__((weak)) int tfn_web_key(char *out, int max)
+{
+    return snprintf(out, (size_t)max, "K7QM-2F9D-XH4P-T3WN");
+}
+__attribute__((weak)) bool tfn_web_key_new(void)
+{
+    return true;
+}
+__attribute__((weak)) void *tfn_shared(size_t n)
+{
+    static void *mem;
+    if (!mem) {
+        mem = calloc(1, n);
+    }
+    return mem;
+}
 __attribute__((weak)) const char *app_launch_arg(void)
 {
     return "";
