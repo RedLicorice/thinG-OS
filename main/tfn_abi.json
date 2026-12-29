@@ -1,6 +1,6 @@
 {
 "version": 1,
-"rev": 44,
+"rev": 45,
 "about": "TFN OS: the firmware names that app packages can call (made by sdk/tools/abi_gen.py from the built-in apps and main/tfn_abi_extra.json; add-only inside one version). symbols: name -> the board kinds whose firmware has it. revs: the revision that added a name (none = 0). perms: the permission classes. need: name -> the class that an app needs for it.",
 "perms": {
 "adc": {
@@ -1849,6 +1849,7 @@
 "tfn_gatt_rssi": 41,
 "tfn_notify": 41,
 "tfn_notify_alert": 41,
+"tfn_notify_end": 45,
 "tfn_secret_get": 41,
 "tfn_secret_set": 41,
 "tfn_shared": 44,
@@ -15844,6 +15845,16 @@
 "watcher"
 ],
 "tfn_notify_alert": [
+"am175",
+"am18",
+"cores3",
+"crow7",
+"f318",
+"lcd349",
+"tab5",
+"watcher"
+],
+"tfn_notify_end": [
 "am175",
 "am18",
 "cores3",

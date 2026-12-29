@@ -35,6 +35,7 @@
 static const char *TAG = "updater";
 
 #define DAY_S       86400
+#define UPDATED_MS  (10 * 60 * 1000)  // the notice UPDATED goes by itself after this time
 #define AFTER_IP_S  30      // a check waits this long after the network came up (the clock, the other services first)
 #define RETRY_S     3600    // the automatic check again after a fault
 #define NET_MS      12000   // the timeout of the server
@@ -324,6 +325,7 @@ static void check_done(void)
     updater_ver_text(in.ver, v, sizeof v);
     char title[48];
     snprintf(title, sizeof title, "UPDATE READY: %s", v);
+    notify_end_link("SETUP", "updates", 0);  // (only the newest one counts)
     notify_post("SETUP", title, in.notes[0] ? in.notes : "SETUP > UPDATES installs it", "updates");
 }
 void updater_check(void)
@@ -505,6 +507,11 @@ void updater_status(upd_status_t *out)
 static void tell_result(void)
 {
     char want[UPD_VER], v[24], t[64];
+    // (the version of the last UPDATE READY runs now, also when it came another way: that notice is done)
+    text_get("told", want, sizeof want);
+    if (want[0] && !upd_newer(ota_version(), want)) {
+        notify_end_link("SETUP", "updates", 0);
+    }
     text_get("want", want, sizeof want);
     if (!want[0]) {
         return;
@@ -513,8 +520,11 @@ static void tell_result(void)
     updater_ver_text(want, v, sizeof v);
     const bool ok = !strcmp(want, ota_version());
     snprintf(t, sizeof t, ok ? "UPDATED: %s" : "UPDATE %s DID NOT START", v);
-    notify_post("SETUP", t, ok ? "The new firmware runs" : "The board went back to the firmware before", "updates");
-    if (!ok) {
+    const uint32_t id = notify_post(
+            "SETUP", t, ok ? "The new firmware runs" : "The board went back to the firmware before", "updates");
+    if (ok) {
+        notify_end(id, UPDATED_MS);
+    } else {
         text_set("skip", want);
     }
 }

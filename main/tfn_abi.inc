@@ -3,7 +3,7 @@
 // name (the table of main/tfn_app.c has no names). ELFPERM(bit, id, text): the default permission classes;
 // ELFNEED(name, lo, hi, bit): the names that need a class (the default policy).
 #define TFN_ABI_VERSION 1
-#define TFN_ABI_REV 44
+#define TFN_ABI_REV 45
 
 ELFSYM(DRUM_NAMES, 0x88cd06f2, 0x2e34bb86)
 ELFSYM(KF_BIG, 0xaab604d5, 0xf34364de)
@@ -1343,6 +1343,7 @@ ELFSYM(tcm_value, 0x297fc7e9, 0x0dc621c2)
 ELFSYM(tcm_watch, 0xd14e58c3, 0xc83c95c5)
 ELFSYM(tfn_notify, 0x19bdae6d, 0x2b4c7dad)
 ELFSYM(tfn_notify_alert, 0xca2677a4, 0xaa01e08b)
+ELFSYM(tfn_notify_end, 0xd69c7d93, 0xede7234a)
 ELFSYM(tfn_secret_get, 0x874fd837, 0xf6ebd951)
 ELFSYM(tfn_secret_set, 0xe985b963, 0xa443fd51)
 ELFSYM(tfn_shared, 0x70098811, 0x223c31e5)

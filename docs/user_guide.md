@@ -476,14 +476,16 @@ shows this face. It needs no more setup; after an update of the agent, copy the 
 PING (from the STORE, for the round boards) lets a coding agent on your computer show you a message or ask you a
 question. The agent waits, you choose an answer on the board, and it goes on. It works with the screen off too. A board with a
 motor vibrates (SETUP > SOUND > VIBRATION). In DO NOT DISTURB a question still opens and vibrates, with no sound, and a
-message goes only into the list.
+message goes only into the list. The notice of a question goes by itself after the answer.
 
 1. Open `http://<board address>/apps` on the computer and click **Connect agents** at PING.
 2. Click **Show the setup**, look at the board, and tap GIVE.
 3. Copy the command for Claude Code or OpenCode (or the JSON for another MCP client) and run it.
 
 The address of the board is in the setup: give the board a fixed address in your router, else the agent loses it. NEW KEY
-in PING disconnects all agents. SETUP > NOTIFICATIONS > PING SERVICE stops it; while it runs, the WiFi stays on.
+in PING disconnects all agents. With the
+[`ping-questions`](https://github.com/RedLicorice/thinG-OS-apps/tree/main/plugins/ping-questions) add-on you can answer the
+questions of OpenCode and Claude Code in the chat or on the board. SETUP > NOTIFICATIONS > PING SERVICE stops it; while it runs, the WiFi stays on.
 
 ## 11. The console
 

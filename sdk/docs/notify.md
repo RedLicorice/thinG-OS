@@ -123,6 +123,9 @@ const watch_t watch_mine = {60, init, check};
 | `TFN_NOTIFY_CALM` | (rev 44) A calm notice: in DO NOT DISTURB it only goes into the list, but with `TFN_NOTIFY_OPEN` (somebody waits for an answer) the app still opens, with no sound. It never opens the app over a game. |
 | `TFN_NOTIFY_OPEN` | The app opens with the link as its argument (`app_launch_arg()`). Only from the watcher or its service; nothing when the app is open already. |
 
+`tfn_notify_end(id, after_ms)` (rev 45) takes a notice of the app out of the list by itself when its matter is closed,
+for example 10 s after a question got its answer. `id` is the result of `tfn_notify()` or `tfn_notify_alert()`.
+
 The app then shows the event and plays its own sound (HOME FRONT: the red screen and the siren). When the app is
 open, it can watch by itself (its `update()`), and the service and the app must not act two times for one event:
 share a key of the store for the last event (HOME FRONT: `oref_seen`).

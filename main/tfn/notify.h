@@ -36,3 +36,7 @@ uint32_t tfn_notify(const char *title, const char *text, const char *link);
 #define TFN_NOTIFY_OPEN  0x4u
 #define TFN_NOTIFY_CALM  0x8u
 uint32_t tfn_notify_alert(const char *title, const char *text, const char *link, uint32_t flags);
+
+// THE END OF A NOTICE: its matter is closed (a question has its answer, a download is ready), so it goes from the list by
+// itself after after_ms (0 = now). id = the result of tfn_notify() or tfn_notify_alert(); only a notice of the same app.
+void tfn_notify_end(uint32_t id, uint32_t after_ms);

@@ -838,6 +838,11 @@ uint32_t tfn_notify_alert(const char *title, const char *text, const char *link,
     (void)flags;
     return 1;
 }
+void tfn_notify_end(uint32_t id, uint32_t after_ms)
+{
+    (void)id;
+    (void)after_ms;
+}
 void notify_alert_tick(int64_t now)
 {
     (void)now;

@@ -58,6 +58,18 @@ static void lifecycle(void)
     CHECK(ST == 200 && has("\"protocolVersion\":\"2025-11-25\""));
     old("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
     CHECK(ST == 202 && !O[0]);
+    // a request that its client takes back: only with an id that is a text
+    CHECK(old("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/"
+              "cancelled\",\"params\":{\"requestId\":\"a-1\",\"reason\":"
+              "\"Answered in the chat\"}}") == MCP_CANCEL);
+    CHECK(ST == 202 && !O[0] && !strcmp(C.id, "\"a-1\"") && !strcmp(C.text, "Answered in the chat"));
+    CHECK(old("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":\"a-1\"}}") ==
+          MCP_CANCEL);
+    CHECK(ST == 202 && !C.text[0]);
+    CHECK(old("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":7}}") ==
+          MCP_ANSWER);
+    CHECK(ST == 202 && !O[0]);
+    CHECK(old("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}") == MCP_ANSWER && ST == 202);
     old("{\"jsonrpc\":\"2.0\",\"id\":\"a-1\",\"method\":\"ping\"}");
     CHECK(ST == 200 && !strcmp(O, "{\"jsonrpc\":\"2.0\",\"id\":\"a-1\",\"result\":{}}"));
     old("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}");

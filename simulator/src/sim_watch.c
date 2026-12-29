@@ -308,6 +308,11 @@ uint32_t tfn_notify_alert(const char *title, const char *text, const char *link,
     return 1;
 }
 
+void tfn_notify_end(uint32_t id, uint32_t after_ms)
+{
+    ESP_LOGW(TAG, "notice %u ends in %u ms", (unsigned)id, (unsigned)after_ms);
+}
+
 void notify_alert_tick(int64_t now)
 {
     (void)now;

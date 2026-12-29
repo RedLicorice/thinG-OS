@@ -2,7 +2,7 @@
 
 > A tool makes this file. Do not change it by hand. To make it again: `python sdk/tools/gen_api_doc.py`.
 
-**ABI version 1 rev 44: 1630 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
+**ABI version 1 rev 45: 1631 names.** An app file can call only these names. `sdk/tools/mk_app.py` stops when an app needs another name and writes a request for it ([raw.md](raw.md)). Inside one ABI version, the list only gets new names; each addition gives the next revision.
 
 The source of each entry is the public header in `main/tfn/` and the comment above the declaration. A name that only some board kinds have shows the kinds. All 5 kinds have each other name (lcd349, cores3, am18, watcher, tab5).
 
@@ -3730,6 +3730,14 @@ uint32_t tfn_notify_alert(const char *title, const char *text, const char *link,
 ```
 
 AN ALERT (the permission class "sound.alert"): a notice, and what the flags ask. The flags act only when the user keeps the notices of the app ON (SETUP > NOTIFICATIONS; LIST ONLY and OFF stop them), also in DO NOT DISTURB: - TFN_NOTIFY_WAKE: the screen comes on (also from off), and a board with a motor vibrates (SETUP > VIBRATION); - TFN_NOTIFY_SOUND: the alert sound of the system, also with the sound off (not when the user turns SOUND of the app off); - TFN_NOTIFY_OPEN: the app opens with the link as its argument (app_launch_arg()); only from a watcher or its service (watch.h), and not when the app is open already. - TFN_NOTIFY_CALM: in DO NOT DISTURB there is no sound, and TFN_NOTIFY_WAKE acts only with TFN_NOTIFY_OPEN (somebody waits for an answer); no app opens over a game. The notice stays in the list. An app can send 30 alerts in an hour. Returns the id of the notice, or 0.
+
+#### `tfn_notify_end`
+
+```c
+void tfn_notify_end(uint32_t id, uint32_t after_ms);
+```
+
+THE END OF A NOTICE: its matter is closed (a question has its answer, a download is ready), so it goes from the list by itself after after_ms (0 = now). id = the result of tfn_notify() or tfn_notify_alert(); only a notice of the same app.
 
 ## Other: rf_native.h
 

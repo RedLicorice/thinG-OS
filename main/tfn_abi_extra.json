@@ -350,6 +350,7 @@
 {"name": "watch_service", "perm": "service", "why": "the background service of a watcher: a short tick, also in another app and with the screen off (tfn/watch.h)", "by": "TFN OS"},
 {"name": "watch_service_state", "why": "the state of the background service of an app: runs, stopped by the user, off after a fault (tfn/watch.h)", "by": "TFN OS"},
 {"name": "tfn_notify_alert", "perm": "sound.alert", "why": "an alert of an app or its service: the notice, the wake of the screen, the alert sound, the open of the app (tfn/notify.h)", "by": "TFN OS"},
+{"name": "tfn_notify_end", "why": "a notice of the app that calls goes from the list by itself: its matter is closed (tfn/notify.h)", "by": "thinG OS"},
 {"name": "theme_id", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the active theme of the system (tfn/theme.h): an app looks like the system in CLASSIC and in AMOLED NERO", "by": "TFN OS"},
 {"name": "theme_name", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "the name of a theme (tfn/theme.h)", "by": "TFN OS"},
 {"name": "theme_glass", "kinds": ["am175"], "if": "CONFIG_TFN_THEMES", "why": "true when the active theme draws glass on black (tfn/theme.h)", "by": "TFN OS"},

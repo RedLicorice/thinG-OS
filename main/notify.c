@@ -48,8 +48,10 @@ typedef struct {
     uint32_t t;
 } nans_t;
 
-static notice_t *s_n;    // PSRAM, NT_MAX places; [0] = the newest
-static int64_t *s_mono;  // the board time (ms) of each notice (the rate)
+static notice_t *s_n;               // PSRAM, NT_MAX places; [0] = the newest
+static int64_t *s_mono;             // the board time (ms) of each notice (the rate)
+static int64_t *s_end;              // the board time (ms) when each notice goes by itself (0 = it stays)
+static esp_timer_handle_t s_end_t;  // one shot, at the first of these times
 static int s_cnt;
 static uint32_t s_next = 1, s_gen;  // the next id; + 1 for each change of the list
 static nans_t s_ans[NT_NANS];
@@ -246,7 +248,12 @@ static void file_load(void)
             memcpy(s_n, p, h.cnt * sizeof(notice_t)), p += h.cnt * sizeof(notice_t);
             memcpy(s_ans, p, h.nans * sizeof(nans_t)), p += h.nans * sizeof(nans_t);
             memcpy(s_apps, p, h.napps * NT_NAME);
-            s_cnt = (int)h.cnt;
+            s_cnt = 0;
+            for (int i = 0; i < (int)h.cnt; i++) {
+                if (!s_n[i].ends) {  // (a notice that goes by itself went with the restart)
+                    s_n[s_cnt++] = s_n[i];
+                }
+            }
             s_nans = (int)h.nans;
             s_napps = (int)h.napps;
             s_next = h.next ? h.next : 1;
@@ -268,12 +275,16 @@ static void file_load(void)
     heap_caps_free(b);
 }
 
+static void ends_run(void *arg);
+
 void notify_init(void)
 {
     s_lock = xSemaphoreCreateMutex();
     s_n = heap_caps_calloc(NT_MAX, sizeof *s_n, MALLOC_CAP_SPIRAM);
     s_mono = heap_caps_calloc(NT_MAX, sizeof *s_mono, MALLOC_CAP_SPIRAM);
-    if (!s_lock || !s_n || !s_mono) {
+    s_end = heap_caps_calloc(NT_MAX, sizeof *s_end, MALLOC_CAP_SPIRAM);
+    const esp_timer_create_args_t end = {.callback = ends_run, .name = "nt_end"};
+    if (!s_lock || !s_n || !s_mono || !s_end || esp_timer_create(&end, &s_end_t) != ESP_OK) {
         ESP_LOGE(TAG, "no memory for the notices");
         heap_caps_free(s_n);
         s_n = NULL;
@@ -319,6 +330,8 @@ static uint32_t post(const char *app, const char *title, const char *text, const
     }
     memmove(&s_n[1], &s_n[0], (size_t)s_cnt * sizeof *s_n);
     memmove(&s_mono[1], &s_mono[0], (size_t)s_cnt * sizeof *s_mono);
+    memmove(&s_end[1], &s_end[0], (size_t)s_cnt * sizeof *s_end);
+    s_end[0] = 0;
     notice_t *n = &s_n[0];
     memset(n, 0, sizeof *n);
     n->id = s_next++;
@@ -379,14 +392,18 @@ uint32_t notify_post(const char *app, const char *title, const char *text, const
     return notify_post_ex(app, title, text, link, NULL, NULL);
 }
 
+// the app that calls: a watcher of an app on the watch task (watch.h), or the open app
+static const char *caller(void)
+{
+    const char *w = tfn_watch_app_now();
+    const app_t *a = app_current();
+    return w ? w : a ? a->name : NULL;
+}
+
 uint32_t tfn_notify(const char *title, const char *text, const char *link)
 {
-    const char *w = tfn_watch_app_now();  // (a watcher of an app on the watch task: watch.h)
-    if (w) {
-        return notify_post(w, title, text, link);
-    }
-    const app_t *a = app_current();
-    return a && a->name ? notify_post(a->name, title, text, link) : 0;
+    const char *app = caller();
+    return app ? notify_post(app, title, text, link) : 0;
 }
 
 // ---------------------------------------------------------------- the alerts (tfn_notify_alert)
@@ -402,9 +419,8 @@ static const tune_note_t AL_TUNE[] = {
 
 uint32_t tfn_notify_alert(const char *title, const char *text, const char *link, uint32_t flags)
 {
-    const char *w = tfn_watch_app_now();  // (a watcher or its service: watch.h)
-    const app_t *a = app_current();
-    const char *app = w ? w : a && a->name ? a->name : NULL;
+    const bool w = tfn_watch_app_now();  // (a watcher or its service: watch.h)
+    const char *app = caller();
     if (!app || !s_n) {
         return 0;
     }
@@ -519,6 +535,15 @@ static bool find_copy(uint32_t id, notice_t *out)
     return ok;
 }
 
+static void remove_at(int i)  // (under the lock)
+{
+    memmove(&s_n[i], &s_n[i + 1], (size_t)(s_cnt - i - 1) * sizeof *s_n);
+    memmove(&s_mono[i], &s_mono[i + 1], (size_t)(s_cnt - i - 1) * sizeof *s_mono);
+    memmove(&s_end[i], &s_end[i + 1], (size_t)(s_cnt - i - 1) * sizeof *s_end);
+    s_cnt--;
+    changed();
+}
+
 void notify_remove(uint32_t id)
 {
     if (!s_n) {
@@ -526,16 +551,81 @@ void notify_remove(uint32_t id)
     }
     LOCK();
     for (int i = 0; i < s_cnt; i++) {
-        if (s_n[i].id != id) {
-            continue;
+        if (s_n[i].id == id) {
+            remove_at(i);
+            break;
         }
-        memmove(&s_n[i], &s_n[i + 1], (size_t)(s_cnt - i - 1) * sizeof *s_n);
-        memmove(&s_mono[i], &s_mono[i + 1], (size_t)(s_cnt - i - 1) * sizeof *s_mono);
-        s_cnt--;
-        changed();
-        break;
     }
     UNLOCK();
+}
+
+// ---------------------------------------------------------------- the notices that go by themselves
+// the notices whose time is over go; the timer waits for the next one
+static void ends_run(void *arg)
+{
+    (void)arg;
+    LOCK();
+    const int64_t now = mono_ms();
+    int64_t next = 0;
+    for (int i = s_cnt - 1; i >= 0; i--) {
+        if (s_end[i] && s_end[i] <= now) {
+            ESP_LOGI(TAG, "%s: %s: it goes by itself", s_n[i].app, s_n[i].title);
+            remove_at(i);
+        } else if (s_end[i] && (!next || s_end[i] < next)) {
+            next = s_end[i];
+        }
+    }
+    esp_timer_stop(s_end_t);
+    if (next) {
+        esp_timer_start_once(s_end_t, (uint64_t)(next - now) * 1000);
+    }
+    UNLOCK();
+}
+
+// app NULL = any app, link NULL = any link, id 0 = any id
+static void end_match(uint32_t id, const char *app, const char *link, uint32_t after_ms)
+{
+    if (!s_n) {
+        return;
+    }
+    const int64_t end = mono_ms() + after_ms;
+    bool any = false;
+    LOCK();
+    for (int i = 0; i < s_cnt; i++) {
+        if ((!id || s_n[i].id == id) && (!app || !strcmp(s_n[i].app, app)) && (!link || !strcmp(s_n[i].link, link)) &&
+            (!s_end[i] || end < s_end[i])) {
+            s_end[i] = end;
+            s_n[i].ends = 1;
+            any = true;
+        }
+    }
+    if (any) {
+        changed();
+    }
+    UNLOCK();
+    if (any) {
+        ends_run(NULL);
+    }
+}
+
+void notify_end(uint32_t id, uint32_t after_ms)
+{
+    if (id) {
+        end_match(id, NULL, NULL, after_ms);
+    }
+}
+
+void notify_end_link(const char *app, const char *link, uint32_t after_ms)
+{
+    end_match(0, app, link, after_ms);
+}
+
+void tfn_notify_end(uint32_t id, uint32_t after_ms)
+{
+    const char *app = caller();
+    if (id && app) {
+        end_match(id, app, NULL, after_ms);
+    }
 }
 
 void notify_clear(void)

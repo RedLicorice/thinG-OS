@@ -54,18 +54,18 @@ def main():
             Path(a.shots).mkdir(parents=True, exist_ok=True)
             board.screenshot(Path(a.shots) / f"{a.frame}_{name}.png")
 
-    def post(method, params=None, new=False):
+    def post(method, params=None, new=False, rid=None):
         params = dict(params or {})
         if new:
             params["_meta"] = META
-        body = json.dumps({"jsonrpc": "2.0", "id": next(ids), "method": method, "params": params}, ensure_ascii=False)
+        body = json.dumps({"jsonrpc": "2.0", "id": rid or next(ids), "method": method, "params": params}, ensure_ascii=False)
         if new:
             return board.web("PING", body, "", META["io.modelcontextprotocol/protocolVersion"], method,
                              params.get("name", ""))
         return board.web("PING", body, "claude-code/2.1 (cli)", "2025-11-25")
 
-    def call(tool, new=False, **args):
-        return post("tools/call", {"name": tool, "arguments": args}, new)
+    def call(tool, new=False, id=None, **args):
+        return post("tools/call", {"name": tool, "arguments": args}, new, id)
 
     def answer(i, ms=1000):
         """(status, the JSON of the answer) when it is whole in ms, else (0, the text so far)"""
@@ -129,6 +129,41 @@ def main():
     tap(233, 300)
     r = answer(q)
     check(said(r) == "The user chose: Knob e orologio", "a second tap answers: " + said(r))
+    board.run(2500)
+    # the user answered in the chat: the client takes the question back
+    q = call("ask", question="In the chat too?", timeout_s=600, id="a-1")
+    board.run(1500)
+    check(board.app() == "PING", "the question is on the board")
+    r = answer(board.web("PING", json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params":
+                                             {"requestId": "a-1", "reason": "Answered in the chat"}}),
+                         "claude-code/2.1 (cli)", "2025-11-25"))
+    check(r[0] == 202, "a notification has no answer: %s" % (r,))
+    ends = board.log().count("ends in 10000 ms")
+    check(said(answer(q)) == "Cancelled", "the question that was taken back ends at once")
+    check(ends >= 2, "the notice of a question that is answered or taken back goes by itself (%d)" % ends)
+    board.run(200)
+    shot("chat")
+    board.run(2500)
+    check(board.app() != "PING", "PING closes then (now: %s)" % board.app())
+    # the notice of a message goes too, when its client takes it back
+    answer(call("notify", text="Name? (answer in the chat)", id="n-1"))
+    answer(board.web("PING", json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled", "params":
+                                         {"requestId": "n-1"}}), "claude-code/2.1 (cli)", "2025-11-25"))
+    check("ends in 0 ms" in board.log(), "a message that is taken back leaves the list")
+    # a question that waits for long lets the screen go off, and is there again after a wake
+    q = call("ask", question="Still there?", timeout_s=3600)
+    for _ in range(120):
+        board.run(5000)
+        if board.backlight() == 0:
+            break
+    check(board.backlight() == 0 and not board.web_read(q)[0], "the screen goes off while the question waits")
+    tap(233, 100)
+    board.run(1500)
+    shot("again")
+    check(board.app() == "PING", "after a wake the question is there (now: %s)" % board.app())
+    tap(150, 316)
+    r = answer(q)
+    check(said(r) == "The user chose: YES", "and it takes its answer: " + said(r))
     board.run(2500)
     # nobody answers; the screen off before it
     dark = False

@@ -27,6 +27,7 @@ typedef struct {
     char act[NT_NACT][NT_ACT];  // the buttons ("" = none)
     char cb[NT_LINK];           // the manager reads the answer of a button with this key ("" = no answer)
     uint8_t read;               // 1 = seen (no badge, no banner)
+    uint8_t ends;               // 1 = it goes by itself (notify_end): it does not come back after a restart
 } notice_t;
 
 void notify_init(void);  // main.c, after the storage and the settings: the notices of the file
@@ -48,6 +49,9 @@ int notify_count(void);                 // the notices that the board keeps
 int notify_unread(const char *app);     // the unread notices of an app (NULL: of all apps): the badge
 bool notify_get(int i, notice_t *out);  // a copy of the notice i (0 = the newest)
 void notify_remove(uint32_t id);
+// A notice whose matter is closed goes by itself after after_ms (0 = now); a second call can only make it shorter.
+void notify_end(uint32_t id, uint32_t after_ms);
+void notify_end_link(const char *app, const char *link, uint32_t after_ms);  // all notices of an app with this link
 void notify_clear(void);
 void notify_seen_app(const char *app);  // the app opened: its notices are read (main.c)
 // The answers of the buttons for the manager (web_sys.c, GET /api/notify): JSON; clear = they go after this read.

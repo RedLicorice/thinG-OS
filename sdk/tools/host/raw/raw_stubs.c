@@ -98,6 +98,11 @@ __attribute__((weak)) uint32_t tfn_notify_alert(const char *title, const char *t
     (void)flags;
     return 0;
 }
+__attribute__((weak)) void tfn_notify_end(uint32_t id, uint32_t after_ms)
+{
+    (void)id;
+    (void)after_ms;
+}
 __attribute__((weak)) bool watch_service(uint32_t period_ms, void (*tick)(void))
 {
     (void)period_ms;
