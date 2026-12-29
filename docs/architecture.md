@@ -49,6 +49,7 @@ The board layer has one driver file for each kind (it compiles only for its own 
 | `main/haptic.c` | The vibration (tfn/haptic.h): the patterns and the settings; a board with a motor gives `board_haptic()` |
 | `main/led_ring.c` | The ring of lights around a desk knob: the settings and the task; `led_ring_core.h` has the pictures; a board with a ring gives `board_led_ring()` |
 | `main/bat_rail.h` | The battery of a board that measures its supply and not its cell (the JC3636F318): the source, the charge as an estimate on USB, and a calibration that needs no help (the full and the empty cell, the speed of the charger, no battery) |
+| `main/fat_mirror.h` | The two copies of the file table of `/data`: after a power loss in a write, the whole copy repairs the torn one at the mount (`main/storage.c`) |
 | `boards/watcher/board_watcher.c` | The driver of the Seeed SenseCAP Watcher (kind `watcher`) |
 | `boards/tab5/board_tab5.c` | The driver of the M5Stack Tab5, ESP32-P4 (kind `tab5`) |
 | `main/board_common.c` | The weak default functions for the parts that a board does not have |

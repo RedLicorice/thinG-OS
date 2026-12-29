@@ -103,6 +103,8 @@ TESTS = [
     # the ring of lights of a desk knob (main/led_ring_core.h), the battery of a board that sees its supply (main/bat_rail.h)
     ('test_led_ring.c', [], []),
     ('test_bat_rail.c', [], []),
+    # the two copies of the file table of /data (main/fat_mirror.h): a power loss in a write
+    ('test_fat_mirror.c', [], []),
     # the knob with a lever switch (main/knob_core.h): a recording of its contacts, and the speeds
     ('test_knob.c', [], []),
     # the updater (main/updater_core.h): the list file, the order of the versions, the addresses, the night
